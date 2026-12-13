@@ -1,0 +1,58 @@
+{
+  "name": "rap-lens-spike",
+  "displayName": "RAP Lens Spike (throwaway)",
+  "description": "Throwaway host spike for RAP Lens, questions A1-A8. Not for distribution.",
+  "version": "0.0.1",
+  "publisher": "nexform",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Nexform/rap-lens"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "rapLensSpike.dump",
+        "title": "RAP Lens Spike: Dump host info"
+      },
+      {
+        "command": "rapLensSpike.listFolder",
+        "title": "RAP Lens Spike: List folder of active file"
+      },
+      {
+        "command": "rapLensSpike.readPool",
+        "title": "RAP Lens Spike: Read behavior pool of active BDEF"
+      },
+      {
+        "command": "rapLensSpike.flowMap",
+        "title": "RAP Lens Spike: Open flow map"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --target=node18 --format=cjs --external:vscode --outfile=dist/extension.js && node -e \"require('fs').copyFileSync('../server/dist/server.js','dist/server.js')\"",
+    "typecheck": "tsc --noEmit",
+    "package": "vsce package --no-dependencies --skip-license --out rap-lens-spike-0.0.1.vsix"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.95.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}
