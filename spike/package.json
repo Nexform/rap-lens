@@ -1,0 +1,13 @@
+{
+  "name": "rap-lens-spike",
+  "private": true,
+  "description": "Throwaway host spike for RAP Lens (ARCHITECTURE.md section 8). Never merged.",
+  "workspaces": [
+    "server",
+    "vscode"
+  ],
+  "scripts": {
+    "build": "npm run build -w server && npm run build -w vscode",
+    "typecheck": "npm run typecheck --workspaces"
+  }
+}

@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.vsix
+target/
+eclipse/plugin/server/
