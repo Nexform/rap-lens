@@ -268,9 +268,6 @@ function badgesOf(element: Element): string[] {
   if (typeof flags.features === "string") {
     badges.push(`features: ${flags.features}`);
   }
-  if (element.kind === "determination") {
-    badges.push(`on ${element.timing}`);
-  }
   if (element.kind === "draftAction" && element.additionalImplementation) {
     badges.push("additional implementation");
   }

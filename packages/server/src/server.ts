@@ -226,10 +226,14 @@ export function startServer(connection: Connection): void {
     if (!isBdef(uri) || !documents.get(uri)) {
       return null;
     }
-    if (refresh) {
+    // Analysis publishes diagnostics, and clients refresh the map on diagnostics:
+    // only an explicit refresh or a first request may analyze again.
+    if (refresh || !analyses.has(uri)) {
       fetched.delete(uri);
+      await enqueue(() => analyzeBdef(uri));
+    } else {
+      await queue;
     }
-    await enqueue(() => analyzeBdef(uri));
     const analysis = analyses.get(uri);
     return analysis ? { graph: analysis.graph, findings: analysis.findings } : null;
   });
