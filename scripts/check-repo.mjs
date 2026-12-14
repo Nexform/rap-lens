@@ -39,7 +39,9 @@ for (const [file, pattern] of eclipse.filter(([name]) => existsSync(name))) {
 const feature = "clients/eclipse/feature/feature.xml";
 if (existsSync(feature)) {
   const shown = readFileSync(feature, "utf8");
-  const license = readFileSync("LICENSE", "utf8").split("\n").filter((line) => line.trim() !== "");
+  const license = readFileSync("LICENSE", "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "");
   if (!license.every((line) => shown.includes(line))) {
     problems.push(`${feature}: the license text differs from LICENSE`);
   }
