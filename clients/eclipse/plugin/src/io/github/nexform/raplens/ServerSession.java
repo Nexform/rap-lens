@@ -31,6 +31,7 @@ final class ServerSession {
     private static final String NODE_PROPERTY = "raplens.node";
     private static final String SERVER_SCRIPT = "server/server.cjs";
     private static final int START_TIMEOUT_SECONDS = 30;
+    private static final int STOP_TIMEOUT_SECONDS = 2;
 
     private final Process process;
     private final Protocol.Server server;
@@ -74,6 +75,20 @@ final class ServerSession {
 
     boolean isAlive() {
         return process.isAlive();
+    }
+
+    /** Asks the server to shut down and ends the process in any case. */
+    void close() {
+        try {
+            server.shutdown().get(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            server.exit();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | TimeoutException | RuntimeException e) {
+            // Not answering is fine: the process ends below.
+        } finally {
+            process.destroy();
+        }
     }
 
     private static String nodeExecutable() throws IOException {

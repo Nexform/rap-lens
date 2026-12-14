@@ -12,6 +12,7 @@ import org.eclipse.swt.browser.Browser;
 import org.eclipse.swt.browser.BrowserFunction;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.IPartListener2;
@@ -33,12 +34,14 @@ public final class FlowMapView extends ViewPart {
 
     private final RapLens rapLens = RapLens.get();
     private Browser browser;
+    /** Kept apart from the browser, which other threads must not ask once it is disposed. */
+    private Display display;
     private boolean pageReady;
     private volatile String target;
     private int requests;
     private final Consumer<String> onAnalysis = uri -> {
-        if (uri.equals(target) && browser != null && !browser.isDisposed()) {
-            browser.getDisplay().asyncExec(() -> load(false));
+        if (uri.equals(target)) {
+            onUiThread(() -> load(false));
         }
     };
     private final IPartListener2 onPartActivated = new IPartListener2() {
@@ -52,6 +55,7 @@ public final class FlowMapView extends ViewPart {
 
     @Override
     public void createPartControl(Composite parent) {
+        display = parent.getDisplay();
         try {
             browser = new Browser(parent, SWT.NONE);
             new BrowserFunction(browser, HOST_FUNCTION) {
@@ -134,6 +138,18 @@ public final class FlowMapView extends ViewPart {
         }
     }
 
+    /** Runs on the UI thread, unless the view or the workbench is gone by then. */
+    private void onUiThread(Runnable action) {
+        if (display == null || display.isDisposed()) {
+            return;
+        }
+        display.asyncExec(() -> {
+            if (browser != null && !browser.isDisposed()) {
+                action.run();
+            }
+        });
+    }
+
     private void load(boolean refresh) {
         if (!pageReady || browser.isDisposed()) {
             return;
@@ -144,8 +160,8 @@ public final class FlowMapView extends ViewPart {
             return;
         }
         int request = ++requests;
-        rapLens.flowMap(uri, refresh).whenComplete((result, error) -> browser.getDisplay().asyncExec(() -> {
-            if (request != requests || browser.isDisposed()) {
+        rapLens.flowMap(uri, refresh).whenComplete((result, error) -> onUiThread(() -> {
+            if (request != requests) {
                 return;
             }
             if (error != null) {

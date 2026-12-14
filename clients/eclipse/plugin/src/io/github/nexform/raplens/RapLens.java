@@ -120,6 +120,26 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
         }
     }
 
+    /** Stops following file buffers and ends the language server. Called when the plug-in stops. */
+    void stop() {
+        if (!started.compareAndSet(true, false)) {
+            return;
+        }
+        ITextFileBufferManager manager = FileBuffers.getTextFileBufferManager();
+        if (manager != null) {
+            manager.removeFileBufferListener(this);
+        }
+        byBuffer.values().forEach(tracked -> tracked.document.removeDocumentListener(tracked.listener));
+        byBuffer.clear();
+        byUri.clear();
+        worker.execute(() -> {
+            if (session != null) {
+                session.close();
+                session = null;
+            }
+        });
+    }
+
     /** Listeners get the URI of each document whose analysis has just finished. */
     void addAnalysisListener(Consumer<String> listener) {
         analysisListeners.add(listener);
@@ -143,6 +163,10 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
     CompletableFuture<JsonObject> flowMap(String uri, boolean refresh) {
         CompletableFuture<JsonObject> result = new CompletableFuture<>();
         worker.execute(() -> {
+            if (refresh) {
+                // Refresh is the user's way to try again after the server has failed.
+                serverStarts = 0;
+            }
             synchronize();
             if (session == null) {
                 result.completeExceptionally(new IllegalStateException(failure == null ? "The language server is not running." : failure));
