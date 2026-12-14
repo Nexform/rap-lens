@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+   <extension id="problem" name="RAP Lens Problem" point="org.eclipse.core.resources.markers">
+      <super type="org.eclipse.core.resources.problemmarker"/>
+      <super type="org.eclipse.core.resources.textmarker"/>
+      <persistent value="false"/>
+   </extension>
+
+   <!-- Diagnostics appear as soon as a behavior definition is open, without opening the view first. -->
+   <extension point="org.eclipse.ui.startup">
+      <startup class="io.github.nexform.raplens.Startup"/>
+   </extension>
+
+   <extension point="org.eclipse.ui.views">
+      <category id="io.github.nexform.raplens" name="RAP Lens"/>
+      <view id="io.github.nexform.raplens.flowMap" name="RAP Flow Map" category="io.github.nexform.raplens" class="io.github.nexform.raplens.FlowMapView"/>
+   </extension>
+
+   <extension point="org.eclipse.ui.commands">
+      <category id="io.github.nexform.raplens" name="RAP Lens"/>
+      <command id="io.github.nexform.raplens.showFlowMap" categoryId="io.github.nexform.raplens" name="Show RAP Flow Map"/>
+   </extension>
+
+   <extension point="org.eclipse.ui.handlers">
+      <handler class="io.github.nexform.raplens.ShowFlowMapHandler" commandId="io.github.nexform.raplens.showFlowMap"/>
+   </extension>
+
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution locationURI="popup:org.eclipse.ui.popup.any?after=additions">
+         <command commandId="io.github.nexform.raplens.showFlowMap">
+            <visibleWhen checkEnabled="false">
+               <with variable="activePartId">
+                  <equals value="com.sap.wbobj.bdef.ui.editors.BdefSourceEditor"/>
+               </with>
+            </visibleWhen>
+         </command>
+      </menuContribution>
+   </extension>
+</plugin>

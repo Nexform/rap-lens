@@ -1,0 +1,55 @@
+managed implementation in class z_bp_rl_travel unique;
+strict ( 2 );
+with draft;
+
+define behavior for Z_R_RL_TRAVEL alias Travel
+persistent table z_rl_travel
+draft table z_rl_travel_d
+lock master
+total etag LastChangedAt
+authorization master ( global, instance )
+etag master LocalLastChangedAt
+{
+  create;
+  update;
+  delete;
+
+  field ( numbering : managed, readonly ) TravelUUID;
+  field ( readonly ) TravelID, OverallStatus, TotalPrice;
+  field ( mandatory ) BeginDate, EndDate, CurrencyCode;
+
+  action ( features : instance, authorization : update ) acceptTravel result [1] $self;
+  action ( features : instance, authorization : update ) rejectTravel result [1] $self;
+  internal action recalcTotalPrice;
+
+  determination setTravelId on save { create; }
+  determination setStatusOpen on modify { create; }
+  determination calculateTotalPrice on modify { create; field BookingFee, CurrencyCode; }
+
+  validation validateDates on save { create; field BeginDate, EndDate; }
+  validation validateCurrency on save { create; field CurrencyCode; }
+
+  determine action ( authorization : update ) checkDates { validation validateDates; }
+
+  side effects
+  {
+    field BookingFee affects field TotalPrice;
+    determine action checkDates executed on field BeginDate, field EndDate affects messages;
+  }
+
+  draft action Edit;
+  draft action Activate optimized;
+  draft action Discard;
+  draft action Resume;
+  draft determine action Prepare
+  {
+    validation validateDates;
+    validation validateCurrency;
+  }
+
+  mapping for z_rl_travel
+  {
+    TravelUUID = travel_uuid;
+    TravelID   = travel_id;
+  }
+}

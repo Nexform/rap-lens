@@ -1,0 +1,15 @@
+{
+  "name": "@rap-lens/webview",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The RAP Lens flow-map UI: one bundle for both IDEs behind a small host bridge.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --format=iife --target=es2020 --minify --outfile=dist/flowmap.js && esbuild src/flowmap.css --minify --outfile=dist/flowmap.css",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@rap-lens/core": "*"
+  }
+}

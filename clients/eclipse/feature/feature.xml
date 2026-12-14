@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feature
+      id="io.github.nexform.raplens.feature"
+      label="RAP Lens"
+      version="0.1.0.qualifier"
+      provider-name="Nexform Consulting">
+
+   <description url="https://github.com/Nexform/rap-lens">
+      Flow map and RAP-specific lint for ABAP RAP business objects in ABAP Development Tools. Read-only and offline. Not affiliated with SAP.
+   </description>
+
+   <license url="https://github.com/Nexform/rap-lens/blob/main/LICENSE">
+      MIT License
+   </license>
+
+   <plugin id="io.github.nexform.raplens" version="0.0.0"/>
+   <plugin id="org.eclipse.lsp4j" version="0.0.0"/>
+   <plugin id="org.eclipse.lsp4j.jsonrpc" version="0.0.0"/>
+   <plugin id="com.google.gson" version="0.0.0"/>
+</feature>

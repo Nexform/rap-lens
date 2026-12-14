@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<site>
+   <feature id="io.github.nexform.raplens.feature" version="0.0.0">
+      <category name="raplens"/>
+   </feature>
+   <category-def name="raplens" label="RAP Lens"/>
+   <!-- The Node.js runtime for the language server comes from the Wild Web Developer embedder. -->
+   <repository-reference location="https://download.eclipse.org/wildwebdeveloper/updates/release" enabled="true"/>
+</site>

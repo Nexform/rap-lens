@@ -1,0 +1,47 @@
+import type { Comment } from "../bdef/ast";
+import type { BusinessObject } from "../model";
+import { rap001 } from "./rap001";
+import { rap002 } from "./rap002";
+import { rap003 } from "./rap003";
+import type { Finding, Rule } from "./rule";
+
+export const rules: readonly Rule[] = [rap001, rap002, rap003];
+
+const SUPPRESSION = /rap-lens-disable(-next-line)?\s+(RAP\d{3}(?:\s*,\s*RAP\d{3})*)/i;
+
+/**
+ * Runs all rules on a managed or unmanaged BO. A BDEF comment switches rules off:
+ * `// rap-lens-disable-next-line RAP001` for the element on the next line,
+ * `// rap-lens-disable RAP001, RAP002` for the whole BDEF.
+ */
+export function runRules(bo: BusinessObject): Finding[] {
+  const type = bo.document.implementationType;
+  if (type !== "managed" && type !== "unmanaged") {
+    return [];
+  }
+  const suppressed = suppressions(bo.document.comments);
+  return rules.flatMap((rule) =>
+    rule
+      .check(bo)
+      .filter((finding) => !suppressed(rule.id, finding.anchor.start.line))
+      .map((finding) => ({ ruleId: rule.id, severity: rule.severity, ...finding })),
+  );
+}
+
+function suppressions(comments: Comment[]): (ruleId: string, line: number) => boolean {
+  const everywhere = new Set<string>();
+  const byLine = new Map<number, Set<string>>();
+  for (const comment of comments) {
+    const match = SUPPRESSION.exec(comment.text);
+    if (!match) {
+      continue;
+    }
+    const ids = (match[2] as string).toUpperCase().split(/\s*,\s*/);
+    const target = match[1] ? (byLine.get(comment.range.end.line + 1) ?? new Set<string>()) : everywhere;
+    ids.forEach((id) => target.add(id));
+    if (match[1]) {
+      byLine.set(comment.range.end.line + 1, target);
+    }
+  }
+  return (ruleId, line) => everywhere.has(ruleId) || (byLine.get(line)?.has(ruleId) ?? false);
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@rap-lens/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RAP Lens language server: diagnostics, hover and the flow map over core.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node20 --format=cjs --minify --keep-names --outfile=dist/server.cjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@rap-lens/core": "*",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-textdocument": "^1.0.12"
+  }
+}

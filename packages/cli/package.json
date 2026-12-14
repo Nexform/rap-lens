@@ -1,0 +1,18 @@
+{
+  "name": "@rap-lens/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RAP Lens for abapGit folders and CI: text, JSON and SARIF output.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "rap-lens": "dist/rap-lens.cjs"
+  },
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/rap-lens.cjs --banner:js=\"#!/usr/bin/env node\"",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@rap-lens/core": "*"
+  }
+}

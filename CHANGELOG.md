@@ -8,3 +8,15 @@ and both IDE clients.
 
 - Repository skeleton: npm workspaces, strict TypeScript, ESLint import bans
   for core and server, Prettier, Vitest and CI.
+- core: tolerant BDEF parser with source positions for every element.
+- core: behavior pool handlers through @abaplint/core, name normalizer for
+  abapGit, ABAP file formats and ADT for Eclipse, BO model and flow graph.
+- Rules RAP001, RAP002 and RAP003 with fixtures and documentation.
+- cli: `rap-lens <folder>` for abapGit folders with text, JSON and SARIF
+  output and `--fail-on`.
+- server: language server with diagnostics, hover, `rapLens/flowMap` and
+  `rapLens/readObject`; sources come only from the client.
+- webview: flow-map UI with lanes for interaction, draft and the save
+  sequence, related-element highlighting and links into the sources.
+- Eclipse client: follows the file buffers of ADT editors, shows findings as
+  problem markers and the flow map in a view; built with Tycho in CI.

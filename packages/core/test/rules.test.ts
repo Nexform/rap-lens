@@ -1,0 +1,64 @@
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { analyze, rules } from "../src/index";
+
+const fixtures = new URL("./fixtures/", import.meta.url);
+
+/** What each positive fixture must report; every other fixture of a rule must report nothing. */
+const expected: Record<string, string[]> = {
+  "RAP001/positive": ["validateStatus", "validateProduct"],
+  "RAP002/positive": ["Action cancel", "Determination setNumber"],
+  "RAP003/positive": ["validateStatus"],
+};
+
+function run(rule: string, name: string) {
+  const read = (suffix: string) => {
+    const url = new URL(`${rule}/${name}${suffix}`, fixtures);
+    return existsSync(url) ? [{ uri: `${name}${suffix}`, text: readFileSync(url, "utf8") }] : [];
+  };
+  const [bdef] = read(".bdef.asbdef");
+  if (!bdef) {
+    throw new Error(`missing BDEF for ${rule}/${name}`);
+  }
+  const pool = [...read(".clas.locals_imp.abap"), ...read(".clas.abap")];
+  return analyze(bdef, () => pool).findings.filter((finding) => finding.ruleId === rule);
+}
+
+describe.each(rules.map((rule) => rule.id))("%s fixtures", (rule) => {
+  const names = readdirSync(new URL(`${rule}/`, fixtures))
+    .filter((file) => file.endsWith(".bdef.asbdef"))
+    .map((file) => file.replace(".bdef.asbdef", ""));
+
+  it("has a positive and a negative fixture", () => {
+    expect(names).toContain("positive");
+    expect(names.some((name) => name.startsWith("negative"))).toBe(true);
+  });
+
+  it.each(names)("%s", (name) => {
+    const findings = run(rule, name);
+    const subjects = expected[`${rule}/${name}`] ?? [];
+    expect(findings.map((finding) => finding.message)).toHaveLength(subjects.length);
+    subjects.forEach((subject, index) => expect(findings[index]?.message).toContain(subject));
+  });
+});
+
+describe("findings", () => {
+  it("point at the element name in the BDEF", () => {
+    const [finding] = run("RAP001", "positive");
+    expect(finding).toMatchObject({ severity: "info", uri: "positive.bdef.asbdef" });
+    expect(finding?.range).toEqual({ start: { line: 16, character: 13 }, end: { line: 16, character: 27 } });
+  });
+
+  it("of RAP003 point at the MODIFY statement in the pool and anchor at the validation", () => {
+    const [finding] = run("RAP003", "positive");
+    expect(finding).toMatchObject({ severity: "warning", uri: "positive.clas.locals_imp.abap" });
+    expect(finding?.range.start).toEqual({ line: 27, character: 4 });
+    expect(finding?.anchor.start.line).toBe(13);
+  });
+
+  it("are not reported for abstract or projection BDEFs", () => {
+    const source =
+      "projection; with draft;\ndefine behavior for Z_C_X { use create; validation v on save { create; } }";
+    expect(analyze({ uri: "z_c_x.bdef.asbdef", text: source }, () => []).findings).toEqual([]);
+  });
+});
