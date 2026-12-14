@@ -1,0 +1,179 @@
+import type { Range } from "../text";
+
+/** An identifier as written in the source, with its position. */
+export interface Name {
+  text: string;
+  range: Range;
+}
+
+export interface Comment {
+  text: string;
+  range: Range;
+}
+
+/** A place where the parser had to recover. Not shown to users; ADT reports syntax errors itself. */
+export interface ParseIssue {
+  message: string;
+  range: Range;
+}
+
+export type ImplementationType =
+  "managed" | "unmanaged" | "abstract" | "projection" | "interface" | "unknown";
+export type FeatureControl = "instance" | "global";
+
+export interface Triggers {
+  create: boolean;
+  update: boolean;
+  delete: boolean;
+  fields: Name[];
+}
+
+/** A validation or determination listed in a determine action or in Prepare. */
+export interface ExecutionRef {
+  kind: "validation" | "determination";
+  /** Alias or name of the child entity for `Child~name`; undefined for the declaring entity. */
+  entity?: string;
+  name: Name;
+}
+
+/** `group <name> implementation in class <class> unique { ... }` around an element. */
+export interface Group {
+  name: Name;
+  implementationClass?: Name;
+}
+
+interface ElementBase {
+  range: Range;
+  group?: Group;
+}
+
+export interface Operation extends ElementBase {
+  kind: "operation";
+  operation: "create" | "update" | "delete";
+  name: Name;
+  internal: boolean;
+  features?: FeatureControl;
+  precheck: boolean;
+}
+
+export interface FieldAttributes extends ElementBase {
+  kind: "field";
+  attributes: string[];
+  features?: FeatureControl;
+  fields: Name[];
+}
+
+export interface Association extends ElementBase {
+  kind: "association";
+  name: Name;
+  create: boolean;
+  createFeatures?: FeatureControl;
+  withDraft: boolean;
+}
+
+export interface Action extends ElementBase {
+  kind: "action";
+  flavor: "action" | "function";
+  name: Name;
+  internal: boolean;
+  static: boolean;
+  factory: boolean;
+  features?: FeatureControl;
+  precheck: boolean;
+  parameter?: Name;
+  result?: string;
+}
+
+export interface Determination extends ElementBase {
+  kind: "determination";
+  name: Name;
+  timing: "modify" | "save";
+  triggers: Triggers;
+}
+
+export interface Validation extends ElementBase {
+  kind: "validation";
+  name: Name;
+  triggers: Triggers;
+}
+
+export interface DetermineAction extends ElementBase {
+  kind: "determineAction";
+  name: Name;
+  executes: ExecutionRef[];
+}
+
+export interface DraftAction extends ElementBase {
+  kind: "draftAction";
+  name: Name;
+  optimized: boolean;
+  additionalImplementation: boolean;
+  features?: FeatureControl;
+}
+
+/** `draft determine action Prepare { ... }` */
+export interface Prepare extends ElementBase {
+  kind: "prepare";
+  name: Name;
+  executes: ExecutionRef[];
+}
+
+/** One side of a side effect, for example `field TotalPrice`, `entity _Booking` or `messages`. */
+export interface SideEffectItem {
+  kind: string;
+  name?: string;
+}
+
+export interface SideEffect {
+  sources: SideEffectItem[];
+  /** Set for `determine action <name> executed on ...`. */
+  determineAction?: Name;
+  targets: SideEffectItem[];
+  range: Range;
+}
+
+export interface SideEffects extends ElementBase {
+  kind: "sideEffects";
+  effects: SideEffect[];
+}
+
+/** A statement the parser does not model, such as `mapping for` or `event`. */
+export interface UnknownElement extends ElementBase {
+  kind: "unknown";
+  keyword: string;
+}
+
+export type Element =
+  | Operation
+  | FieldAttributes
+  | Association
+  | Action
+  | Determination
+  | Validation
+  | DetermineAction
+  | DraftAction
+  | Prepare
+  | SideEffects
+  | UnknownElement;
+
+export interface Entity {
+  name: Name;
+  alias?: Name;
+  implementationClass?: Name;
+  persistentTable?: Name;
+  draftTable?: Name;
+  authorizationMaster: string[];
+  elements: Element[];
+  range: Range;
+}
+
+export interface BdefDocument {
+  implementationType: ImplementationType;
+  /** `implementation in class` from the header. */
+  implementationClass?: Name;
+  strict: boolean;
+  draft: boolean;
+  entities: Entity[];
+  comments: Comment[];
+  issues: ParseIssue[];
+}

@@ -1,0 +1,215 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parseBdef } from "../src/index";
+import type { Element, Entity } from "../src/index";
+
+const travel = readFileSync(new URL("./fixtures/travel/z_r_rl_travel.bdef.asbdef", import.meta.url), "utf8");
+
+function pick<K extends Element["kind"]>(entity: Entity, kind: K): Extract<Element, { kind: K }>[] {
+  return entity.elements.filter((element): element is Extract<Element, { kind: K }> => element.kind === kind);
+}
+
+function only(source: string): Entity {
+  const document = parseBdef(source);
+  expect(document.entities).toHaveLength(1);
+  return document.entities[0] as Entity;
+}
+
+describe("parseBdef on a complete BDEF", () => {
+  const document = parseBdef(travel);
+  const entity = document.entities[0] as Entity;
+
+  it("reads the header", () => {
+    expect(document.issues).toEqual([]);
+    expect(document.implementationType).toBe("managed");
+    expect(document.implementationClass?.text).toBe("z_bp_rl_travel");
+    expect(document.strict).toBe(true);
+    expect(document.draft).toBe(true);
+  });
+
+  it("reads the entity header", () => {
+    expect(entity.name.text).toBe("Z_R_RL_TRAVEL");
+    expect(entity.alias?.text).toBe("Travel");
+    expect(entity.persistentTable?.text).toBe("z_rl_travel");
+    expect(entity.draftTable?.text).toBe("z_rl_travel_d");
+    expect(entity.authorizationMaster).toEqual(["global", "instance"]);
+    expect(entity.name.range).toEqual({ start: { line: 4, character: 20 }, end: { line: 4, character: 33 } });
+  });
+
+  it("reads operations, fields and actions", () => {
+    expect(pick(entity, "operation").map((operation) => operation.operation)).toEqual([
+      "create",
+      "update",
+      "delete",
+    ]);
+    expect(pick(entity, "field")[0]).toMatchObject({ attributes: ["numbering", "readonly"] });
+    const actions = pick(entity, "action");
+    expect(actions.map((action) => action.name.text)).toEqual([
+      "acceptTravel",
+      "rejectTravel",
+      "recalcTotalPrice",
+    ]);
+    expect(actions[0]).toMatchObject({ features: "instance", internal: false, result: "[ 1 ] $self" });
+    expect(actions[2]).toMatchObject({ internal: true });
+  });
+
+  it("reads determinations and validations with triggers and positions", () => {
+    const determinations = pick(entity, "determination");
+    expect(determinations.map((determination) => [determination.name.text, determination.timing])).toEqual([
+      ["setTravelId", "save"],
+      ["setStatusOpen", "modify"],
+      ["calculateTotalPrice", "modify"],
+    ]);
+    expect(determinations[2]?.triggers.create).toBe(true);
+    expect(determinations[2]?.triggers.fields.map((field) => field.text)).toEqual([
+      "BookingFee",
+      "CurrencyCode",
+    ]);
+    expect(determinations[0]?.name.range.start).toEqual({ line: 24, character: 16 });
+    expect(pick(entity, "validation").map((validation) => validation.name.text)).toEqual([
+      "validateDates",
+      "validateCurrency",
+    ]);
+  });
+
+  it("reads determine actions, draft actions and Prepare", () => {
+    expect(pick(entity, "determineAction")[0]).toMatchObject({
+      name: { text: "checkDates" },
+      executes: [{ kind: "validation", name: { text: "validateDates" } }],
+    });
+    expect(pick(entity, "draftAction").map((action) => [action.name.text, action.optimized])).toEqual([
+      ["Edit", false],
+      ["Activate", true],
+      ["Discard", false],
+      ["Resume", false],
+    ]);
+    expect(pick(entity, "prepare")[0]?.executes.map((ref) => ref.name.text)).toEqual([
+      "validateDates",
+      "validateCurrency",
+    ]);
+  });
+
+  it("reads side effects", () => {
+    expect(pick(entity, "sideEffects")[0]?.effects).toMatchObject([
+      { sources: [{ kind: "field", name: "BookingFee" }], targets: [{ kind: "field", name: "TotalPrice" }] },
+      {
+        determineAction: { text: "checkDates" },
+        sources: [
+          { kind: "field", name: "BeginDate" },
+          { kind: "field", name: "EndDate" },
+        ],
+        targets: [{ kind: "messages" }],
+      },
+    ]);
+  });
+
+  it("keeps statements it does not model", () => {
+    expect(pick(entity, "unknown").map((element) => element.keyword)).toEqual(["mapping"]);
+  });
+});
+
+describe("parseBdef on special syntax", () => {
+  it("ignores an implementation class that is only named in a comment", () => {
+    const document = parseBdef(
+      "implementation abstract ; // implementation in class bp_x unique;\ndefine behavior for I_X alias X { create; }",
+    );
+    expect(document.implementationType).toBe("abstract");
+    expect(document.implementationClass).toBeUndefined();
+    expect(document.comments).toHaveLength(1);
+  });
+
+  it("reads namespaces, child references and per-entity classes", () => {
+    const document = parseBdef(`managed; with draft;
+define behavior for /DMO/R_Travel_D alias Travel implementation in class /dmo/bp_travel_d unique
+{
+  draft determine action Prepare { validation validateDates; validation Booking~validateStatus; }
+}
+define behavior for /DMO/R_Booking_D alias Booking implementation in class /dmo/bp_booking_d unique
+{
+  validation validateStatus on save { create; field BookingStatus; }
+}`);
+    expect(document.implementationClass).toBeUndefined();
+    expect(document.entities.map((entity) => entity.implementationClass?.text)).toEqual([
+      "/dmo/bp_travel_d",
+      "/dmo/bp_booking_d",
+    ]);
+    const prepare = pick(document.entities[0] as Entity, "prepare")[0];
+    expect(prepare?.executes[1]).toMatchObject({ entity: "Booking", name: { text: "validateStatus" } });
+  });
+
+  it("flattens implementation groups", () => {
+    const entity = only(`managed; define behavior for Z_X {
+  group checks implementation in class zbp_x_checks unique { validation v1 on save { create; } }
+}`);
+    expect(pick(entity, "validation")[0]?.group).toMatchObject({
+      name: { text: "checks" },
+      implementationClass: { text: "zbp_x_checks" },
+    });
+  });
+
+  it("reads static factory actions, functions, prechecks and associations", () => {
+    const entity = only(`managed; define behavior for Z_X {
+  create ( precheck, features : global );
+  static factory action ( precheck ) copy parameter Z_A_COPY [1];
+  function getTotal result [1] Z_A_TOTAL;
+  association _Item { create ( features : instance ); with draft; }
+}`);
+    expect(pick(entity, "operation")[0]).toMatchObject({ precheck: true, features: "global" });
+    const [copy, getTotal] = pick(entity, "action");
+    expect(copy).toMatchObject({
+      static: true,
+      factory: true,
+      precheck: true,
+      parameter: { text: "Z_A_COPY" },
+    });
+    expect(getTotal).toMatchObject({ flavor: "function", result: "[ 1 ] Z_A_TOTAL" });
+    expect(pick(entity, "association")[0]).toMatchObject({
+      create: true,
+      createFeatures: "instance",
+      withDraft: true,
+    });
+  });
+});
+
+describe("parseBdef on broken input", () => {
+  it("never throws and returns no entities for empty or random text", () => {
+    for (const source of [
+      "",
+      "   \n",
+      "}}}{;;(",
+      "define behavior for",
+      "'unterminated",
+      "/* open comment",
+    ]) {
+      expect(parseBdef(source).entities).toEqual([]);
+    }
+  });
+
+  it("keeps earlier elements when the file ends inside a block", () => {
+    const entity = only(
+      "managed;\ndefine behavior for Z_X alias X {\n  create;\n  validation v1 on save { create; field A",
+    );
+    expect(pick(entity, "operation")).toHaveLength(1);
+    expect(pick(entity, "validation")[0]?.triggers.fields.map((field) => field.text)).toEqual(["A"]);
+  });
+
+  it("recovers at the next entity when a closing brace is missing", () => {
+    const document = parseBdef(`managed;
+define behavior for Z_A alias A {
+  determination d1 on modify { create;
+define behavior for Z_B alias B {
+  validation v1 on save { create; }
+}`);
+    expect(document.entities.map((entity) => entity.alias?.text)).toEqual(["A", "B"]);
+    expect(pick(document.entities[0] as Entity, "determination")).toHaveLength(1);
+    expect(pick(document.entities[1] as Entity, "validation")).toHaveLength(1);
+    expect(document.issues.length).toBeGreaterThan(0);
+  });
+
+  it("keeps the following statements when a name is missing", () => {
+    const entity = only(
+      "managed; define behavior for Z_X { validation on save { create; } determination d1 on save { create; } }",
+    );
+    expect(pick(entity, "determination")).toHaveLength(1);
+  });
+});
