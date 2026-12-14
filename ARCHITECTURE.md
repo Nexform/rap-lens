@@ -496,10 +496,13 @@ Run with the plug-in built from `main` on Eclipse 2026-12, Java 25 and ADT
   cards of the map, and the map refreshes after each analysis.
 - Table source syntax differs by release: the test system needs
   `@AbapCatalog.enhancementCategory`. Fixtures stay release-neutral.
+- The ABAP syntax check reports a determination without a handler method
+  itself, as a warning on the implementation class. RAP002 overlaps with
+  it and is therefore informational; it stays because the CLI has no
+  syntax check to rely on.
 
-Still to verify in ADT: whether ADT itself reports a determination without
-a handler method when declaration and implementation are both missing
-(RAP002), and what an EML MODIFY in a validation does at runtime (RAP003).
+Still to verify in ADT: what an EML MODIFY in a validation does at runtime
+(RAP003).
 
 ### VS Code (A1 to A8)
 
