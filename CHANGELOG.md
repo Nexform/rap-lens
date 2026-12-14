@@ -14,3 +14,5 @@ and both IDE clients.
 - Rules RAP001, RAP002 and RAP003 with fixtures and documentation.
 - cli: `rap-lens <folder>` for abapGit folders with text, JSON and SARIF
   output and `--fail-on`.
+- server: language server with diagnostics, hover, `rapLens/flowMap` and
+  `rapLens/readObject`; sources come only from the client.
