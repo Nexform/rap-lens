@@ -123,8 +123,9 @@ scheme to it in a single place.
 ADT for Eclipse keeps each open object as an `IFile` in its semantic file
 system (B1). A BDEF is
 `semanticfs:/<project>/.adt/wbobj2/bo/bdef/<name>/<name>.asbdef`, with the
-name in lower case. Class includes and namespaced names in Eclipse are
-still open (B1, checked on the test BO's behavior pool).
+name in lower case. Each include of a class is a file of its own below a
+folder that carries the class name; core matches a class by that name in
+the path, so it does not depend on the names of the include files.
 
 - ADT for VS Code lists "File explorer integration (ABAP file format
   (AFF))", so the AFF column is expected there; A3 confirms it.
@@ -433,7 +434,8 @@ and a synthetic test BO (`Z_R_RL_TRAVEL`).
   `SynchronizableDocument`; the annotation model is
   `ResourceMarkerAnnotationModel`. Decision: read text and changes through
   `ITextEditor` and `IDocument`; take object identity from the `IFile`
-  path. Class includes: open, checked on the test BO.
+  path. Class includes: each include is a file buffer of its own and is
+  matched by the class name in its path; confirmed on the test BO.
 - **B2 Content types.** ADT declares no content type for BDEF sources; the
   `IFile` has none. ADT's only related content types are generic XML and
   JSON object types, not text. Decision: LSP4E can bind only through a
@@ -446,8 +448,8 @@ and a synthetic test BO (`Z_R_RL_TRAVEL`).
 - **B4 Glue.** Our part and document listeners plus LSP4J over stdio work:
   `didOpen` with a `semanticfs:` URI, diagnostics back to the editor, hover
   on request. ADT's editor shows no tooltip from us, which the ruler hover
-  of our markers covers. `didChange` on an editable BDEF: open, checked on
-  the test BO.
+  of our markers covers. Unsaved edits in ADT editors reach the server
+  through the document listener; confirmed on the test BO.
 - **B5 Markers.** Our own problem marker type on the `IFile` shows in the
   Problems view, in the ruler and in the ruler hover, next to ADT's own
   markers. Decision: own marker type, no ADT SDK.
@@ -479,6 +481,28 @@ and a synthetic test BO (`Z_R_RL_TRAVEL`).
   comments.
 - Abstract BDEFs for action parameters exist in large numbers. The model
   handles a BDEF without an implementation class.
+
+### End-to-end test of the Eclipse client
+
+Run with the plug-in built from `main` on Eclipse 2026-12, Java 25 and ADT
+3.62.1, on a synthetic draft BO with one entity and its behavior pool.
+
+- The flow map shows the three lanes, links every element to its handler
+  method once the pool is open with its Local Types, and lists the feature
+  control and authorization handlers.
+- Links reveal the element in the BDEF editor and the handler method in the
+  Local Types include of the class editor.
+- RAP001, RAP002 and RAP003 report on unsaved edits, as markers and on the
+  cards of the map, and the map refreshes after each analysis.
+- Table source syntax differs by release: the test system needs
+  `@AbapCatalog.enhancementCategory`. Fixtures stay release-neutral.
+- The ABAP syntax check reports a determination without a handler method
+  itself, as a warning on the implementation class. RAP002 overlaps with
+  it and is therefore informational; it stays because the CLI has no
+  syntax check to rely on.
+
+Still to verify in ADT: what an EML MODIFY in a validation does at runtime
+(RAP003).
 
 ### VS Code (A1 to A8)
 
