@@ -1,8 +1,10 @@
 # RAP Lens architecture
 
 Status: draft. Sections 1 to 7 describe the target design. Section 8 is the
-host spike plan and section 9 records its results. Everything marked
-"open (Ax)" or "open (Bx)" is decided by the spike, not before it.
+host spike plan and section 9 records its results. The Eclipse spike (B1 to
+B9) has been run; the VS Code spike (A1 to A8) runs after the Eclipse client
+ships. Everything still marked "open (Ax)" or "open (Bx)" is decided by the
+spike, not before it.
 
 ## 1. What RAP Lens is
 
@@ -104,9 +106,9 @@ Rule fixtures live next to the tests in
 
 ### 4.2 Object names and file names
 
-Two file naming schemes exist, and @abaplint/core knows only one of them.
-Core defines one canonical identity, (type, name, part), and maps both
-schemes to it in a single place.
+Three naming schemes exist, and @abaplint/core knows only one of them.
+Core defines one canonical identity, (type, name, part), and maps every
+scheme to it in a single place.
 
 | Part                         | ADT for VS Code (AFF)              | abapGit                        |
 | ---------------------------- | ---------------------------------- | ------------------------------ |
@@ -118,6 +120,12 @@ schemes to it in a single place.
 | Test classes                 | `<name>.clas.testclasses.abap`     | `<name>.clas.testclasses.abap` |
 | Namespace `/DMO/X`           | `(dmo)x`                           | `#dmo#x`                       |
 
+ADT for Eclipse keeps each open object as an `IFile` in its semantic file
+system (B1). A BDEF is
+`semanticfs:/<project>/.adt/wbobj2/bo/bdef/<name>/<name>.asbdef`, with the
+name in lower case. Class includes and namespaced names in Eclipse are
+still open (B1, checked on the test BO's behavior pool).
+
 - ADT for VS Code lists "File explorer integration (ABAP file format
   (AFF))", so the AFF column is expected there; A3 confirms it.
 - @abaplint/core 2.120.145 recognizes `.asbdef` and `.clas.locals_imp.abap`
@@ -125,28 +133,34 @@ schemes to it in a single place.
   abapGit names before handing them to abaplint.
 - Object identity of an opened document comes from the file name in its URI.
   For a BDEF, the root entity name in the text is the fallback, since a BDEF
-  carries its root entity's name. Whether Eclipse URIs carry a usable file
-  name is open (B1).
+  carries its root entity's name. In Eclipse the object type and name come
+  from the semantic file system path (B1).
 
 ### 4.3 packages/server
 
 - Built on vscode-languageserver, talks LSP over stdio, bundled by esbuild
-  into one `server.js` used by both IDEs.
+  into one `server.cjs` used by both IDEs.
 - Standard LSP: `initialize`, `textDocument/didOpen`, `didChange`,
   `didClose`, `publishDiagnostics`, `hover`.
 - Custom requests:
-  - `rapLens/flowMap`, client to server. Params `{ uri }`. Result
-    `FlowGraph`.
+  - `rapLens/flowMap`, client to server. Params `{ uri, refresh? }`.
+    Result `{ graph, findings }` or `null`.
   - `rapLens/readObject`, server to client. Params
-    `{ type: "BDEF" | "CLAS", name, part, near }`, where `near` is the URI
-    of the document that needs it. Result `{ uri, text }` or `null`. The
-    server asks for what it needs by identity, and each client maps that to
-    its host. `null` means "not reachable here": the graph marks the
-    reference as unresolved and no error is raised.
+    `{ type: "CLAS", name, near }`, where `near` is the URI of the document
+    that needs it. Result: a list of `{ uri, text }`, one per include the
+    client can reach. The server asks by identity and each client maps that
+    to its host; core finds the handler classes in whatever comes back. An
+    empty list or `null` means "not reachable here": the graph marks the
+    class as unresolved and no error is raised.
+- Clients synchronize every ABAP source that is open, not only BDEFs. A
+  class that is open is taken from its documents; `readObject` is only
+  asked for classes that are not.
+- Documents see each other only inside one scope: one ABAP project in
+  Eclipse.
 - The server never reads disk or network. Its only inputs are the text from
   `didOpen` and `didChange` and the results of `rapLens/readObject`.
   Objects read with `readObject` are read again when the flow map is
-  refreshed.
+  refreshed with `refresh`.
 
 ### 4.4 packages/webview
 
@@ -168,6 +182,7 @@ schemes to it in a single place.
 
 ### 4.6 clients/vscode
 
+- Built after the Eclipse client ships; A1 to A8 run first.
 - vscode-languageclient starts `server.js` on the extension host's own
   Node, so the developer needs no Node install.
 - Document selector and activation events: open (A2).
@@ -183,16 +198,26 @@ schemes to it in a single place.
 - Java 21 bytecode, so the plug-in runs on Java 21 and 25. Maven Tycho
   builds the plug-in, a feature and a p2 update site.
 - Target platform baseline: Eclipse 2026-06 (4.40), the oldest release ADT
-  currently supports. The install test runs on the newest one (2026-12).
-- Editor integration through LSP4E or our own glue: open (B1 to B4).
-- Diagnostics as markers of a custom problem marker type: open where they
-  attach (B5).
-- Flow map in a view with an SWT Browser, loading packages/webview from the
-  plug-in (B8).
-- Node runtime for `server.js`: open (B7).
-- ADT is not a build dependency. If B6 shows that a public ADT SDK API is
-  required, we check the SDK license before CI resolves anything from SAP's
-  update site, and ADT bundles are never redistributed.
+  currently supports. Verified to install and run on Eclipse 2026-12 (4.42)
+  with Java 25 and ADT 3.62.1 (B9).
+- Editor integration is our own glue, not LSP4E (B3). ADT keeps every open
+  source, including each include of a class, in a text file buffer below
+  the project's `.adt` folder. The client follows file buffers
+  (`IFileBufferListener`) and sends their documents to the server. It uses
+  only the Eclipse text and resource API, never ADT classes.
+- Diagnostics are markers of our own problem marker type on the `IFile`
+  behind the ADT editor. They show in the Problems view, the ruler and the
+  ruler hover (B5).
+- Flow map in a view with an SWT Browser (Edge on Windows), loading
+  packages/webview from the plug-in; JavaScript calls Java through
+  `BrowserFunction` (B8).
+- Node runtime: the Wild Web Developer Node.js embedder, a p2 dependency
+  (B7).
+- `rapLens/readObject` answers from editors that are open in ADT. An object
+  that is not open, or that the user may not read (HTTP 403 from the
+  backend), comes back as `null` and shows as unresolved, with a hint to
+  open it. No ADT SDK in v1 (B6).
+- ADT is not a build dependency, and ADT bundles are never redistributed.
 
 ## 5. Request flow
 
@@ -374,38 +399,90 @@ Where one of these fails, the reason and the chosen fallback are recorded.
 
 ### 8.4 After the spike
 
-One pull request records the results and decisions in section 9 and
-updates sections 4.6 and 4.7. The spike branches are then deleted. Product
-work follows in small slices, each planned and approved before code:
-repository skeleton and CI; core BDEF parser and model; server diagnostics;
-graph and webview; the two clients; CLI; first rules.
+The Eclipse client ships first; the VS Code client follows with its own
+spike (A1 to A8). `spike/eclipse-adt` can be deleted; `spike/vscode-adt`
+stays until the VS Code phase. Product work follows in
+small slices, each planned and approved before code:
+
+1. Repository skeleton and CI, including the Tycho build of
+   `clients/eclipse`.
+2. core: tolerant BDEF parser with positions.
+3. core: BO model, behavior pool through @abaplint/core, name normalizer.
+4. core: flow graph with phases.
+5. cli: core over abapGit folders, the corpus runner for rule precision.
+6. server: diagnostics, hover, `rapLens/flowMap`, `rapLens/readObject`.
+7. webview: the flow-map UI.
+8. clients/eclipse.
+9. First rules.
+10. Release 0.1.0 for Eclipse.
 
 ## 9. Spike results and decisions
 
-Filled in after the spike, with placeholders instead of system names.
+Environment: Eclipse IDE for Java Developers 2026-12 (4.42.0), Java 25.0.5
+(Temurin), ADT 3.62.1, Windows x86_64, a corporate machine without Node.js.
+Test objects: SAP-delivered BDEFs that were read-only for the test user,
+and a synthetic test BO (`Z_R_RL_TRAVEL`).
 
-Environment: ADT for VS Code `<version>`, VS Code `<version>`, ADT for
-Eclipse `<version>`, Eclipse `<version>`, OS `<os>`.
+### Eclipse (B1 to B9)
 
-| ID  | Result | Decision |
-| --- | ------ | -------- |
-| A1  | open   |          |
-| A2  | open   |          |
-| A3  | open   |          |
-| A4  | open   |          |
-| A5  | open   |          |
-| A6  | open   |          |
-| A7  | open   |          |
-| A8  | open   |          |
-| B1  | open   |          |
-| B2  | open   |          |
-| B3  | open   |          |
-| B4  | open   |          |
-| B5  | open   |          |
-| B6  | open   |          |
-| B7  | open   |          |
-| B8  | open   |          |
-| B9  | open   |          |
+- **B1 Editor and document.** A BDEF opens in
+  `com.sap.adt.bdef.ui.internal.editor.BdefSourceEditor`, a multi-page
+  editor (id `com.sap.wbobj.bdef.ui.editors.BdefSourceEditor`). Its page
+  `BdefSourcePage` is the `ITextEditor`. The input is a `FileEditorInput`
+  on an `IFile` in ADT's semantic file system; the document is a file-buffer
+  `SynchronizableDocument`; the annotation model is
+  `ResourceMarkerAnnotationModel`. Decision: read text and changes through
+  `ITextEditor` and `IDocument`; take object identity from the `IFile`
+  path. Class includes: open, checked on the test BO.
+- **B2 Content types.** ADT declares no content type for BDEF sources; the
+  `IFile` has none. ADT's only related content types are generic XML and
+  JSON object types, not text. Decision: LSP4E can bind only through a
+  content type of our own (B3).
+- **B3 LSP4E.** LSP4E 0.20.1 ships with Eclipse IDE for Java Developers
+  2026-12, but it has nothing to bind to (B2), and ADT's own editors would
+  show none of its editor features such as hover. Decision: glue. It needs
+  one dependency less and already gives us documents, markers and
+  navigation.
+- **B4 Glue.** Our part and document listeners plus LSP4J over stdio work:
+  `didOpen` with a `semanticfs:` URI, diagnostics back to the editor, hover
+  on request. ADT's editor shows no tooltip from us, which the ruler hover
+  of our markers covers. `didChange` on an editable BDEF: open, checked on
+  the test BO.
+- **B5 Markers.** Our own problem marker type on the `IFile` shows in the
+  Problems view, in the ruler and in the ruler hover, next to ADT's own
+  markers. Decision: own marker type, no ADT SDK.
+- **B6 Objects that are not open.** The workspace holds only objects that
+  were opened (18 resources in the test project), so a workspace search
+  does not find a behavior pool that is not open. Reading an object the
+  user may not read fails with HTTP 403 from the backend. The ADT SDK has a
+  resource framework that could read sources through ADT's own connection,
+  but it means a compile dependency on SAP bundles and a license check.
+  Decision: no ADT SDK in v1; see 4.7.
+- **B7 Node runtime.** No Node.js on PATH on the corporate machine. The Wild
+  Web Developer Node.js embedder 1.0.9 installed and ran Node v26.13.1 from
+  the Eclipse folder; the server initialized in 572 ms. Decision: depend on
+  the embedder. Still to check: an Eclipse installed in a read-only folder.
+- **B8 Flow map view.** The SWT Browser is Edge. The page talks to Java
+  through `BrowserFunction`, and a click selects the line in the ADT editor
+  through `ITextEditor.selectAndReveal`. Decision: as in 4.7.
+- **B9 Build and install.** Tycho 5.0.3 builds against Eclipse 2026-06; the
+  p2 archive installs into Eclipse 2026-12 with ADT 3.62.1 and brings LSP4J
+  1.0.0 and Gson 2.14.0. On one machine an Eclipse 2026-09 stopped starting
+  after an install on the same day (SWT not resolved); a clean Eclipse
+  2026-12 worked, and the cause was not isolated.
+
+### Other findings
+
+- ADT already reports some RAP issues itself, for example the obsolete
+  `lock dependent ( <ForeignKeys> )`. Rules must not repeat ADT's checks.
+- `implementation in class` can sit in a comment. The parser ignores
+  comments.
+- Abstract BDEFs for action parameters exist in large numbers. The model
+  handles a BDEF without an implementation class.
+
+### VS Code (A1 to A8)
+
+Deferred until the Eclipse client ships.
 
 ## 10. References
 
