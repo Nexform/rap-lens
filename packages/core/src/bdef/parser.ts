@@ -50,7 +50,9 @@ interface Statement {
   range: Range;
 }
 
+// `extension` comes first: `extension using interface ...` is an extension, not an interface BDEF.
 const IMPLEMENTATION_TYPES: readonly ImplementationType[] = [
+  "extension",
   "managed",
   "unmanaged",
   "abstract",
@@ -270,6 +272,10 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
     { kind: "unknown", keyword: statement.head[0]?.text.toLowerCase() ?? "", ...base },
   ];
 
+  const modifiers = new Set<string>();
+  while (MODIFIERS.has(lower(cursor.peek()))) {
+    modifiers.add(lower(cursor.next()));
+  }
   if (cursor.accept("group")) {
     const name = cursor.word();
     const implementationClass = cursor.accept("implementation", "in", "class") ? cursor.word() : undefined;
@@ -303,7 +309,17 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
   if (cursor.accept("determine", "action")) {
     cursor.attributes();
     const name = cursor.word();
-    return name ? [{ kind: "determineAction", name, executes: parseExecutes(block), ...base }] : unknown();
+    return name
+      ? [
+          {
+            kind: "determineAction",
+            name,
+            internal: modifiers.has("internal"),
+            executes: parseExecutes(block),
+            ...base,
+          },
+        ]
+      : unknown();
   }
   if (cursor.accept("determination")) {
     const name = cursor.word();
@@ -352,10 +368,6 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
       : unknown();
   }
 
-  const modifiers = new Set<string>();
-  while (MODIFIERS.has(lower(cursor.peek()))) {
-    modifiers.add(lower(cursor.next()));
-  }
   const keyword = cursor.peek();
   const word = lower(keyword);
   if (keyword && (word === "create" || word === "update" || word === "delete")) {
@@ -431,14 +443,16 @@ function parseTriggers(block: Statement[]): Triggers {
 function parseExecutes(block: Statement[]): ExecutionRef[] {
   const refs: ExecutionRef[] = [];
   for (const statement of block) {
-    const kind = lower(statement.head[0]);
-    const [, first, tilde, second] = statement.head;
-    if ((kind !== "validation" && kind !== "determination") || first?.kind !== "word") {
+    const cursor = new Cursor(statement.head);
+    const kind = lower(cursor.next());
+    const always = cursor.attributes().has("always");
+    const first = cursor.word();
+    if ((kind !== "validation" && kind !== "determination") || !first) {
       continue;
     }
     // `Child ~ name` addresses an element of a child entity.
-    const child = isPunct(tilde, "~") && second?.kind === "word";
-    refs.push({ kind, ...(child ? { entity: first.text } : {}), name: toName(child ? second : first) });
+    const second = isPunct(cursor.next(), "~") ? cursor.word() : undefined;
+    refs.push({ kind, ...(second ? { entity: first.text } : {}), name: second ?? first, always });
   }
   return refs;
 }

@@ -18,7 +18,7 @@ export interface ParseIssue {
 }
 
 export type ImplementationType =
-  "managed" | "unmanaged" | "abstract" | "projection" | "interface" | "unknown";
+  "managed" | "unmanaged" | "abstract" | "projection" | "interface" | "extension" | "unknown";
 export type FeatureControl = "instance" | "global";
 
 export interface Triggers {
@@ -34,6 +34,8 @@ export interface ExecutionRef {
   /** Alias or name of the child entity for `Child~name`; undefined for the declaring entity. */
   entity?: string;
   name: Name;
+  /** `( always )`: executed regardless of the trigger conditions. */
+  always: boolean;
 }
 
 /** `group <name> implementation in class <class> unique { ... }` around an element. */
@@ -102,6 +104,7 @@ export interface Validation extends ElementBase {
 export interface DetermineAction extends ElementBase {
   kind: "determineAction";
   name: Name;
+  internal: boolean;
   executes: ExecutionRef[];
 }
 

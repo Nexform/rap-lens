@@ -111,8 +111,34 @@ ENDCLASS.`;
     expect(result.saverMethods).toMatchObject([{ className: "lsc_x", method: { text: "save_modified" } }]);
   });
 
+  it("counts only classes that inherit from the RAP handler or saver class", () => {
+    const text = `CLASS lcl_base DEFINITION INHERITING FROM cl_abap_behavior_handler ABSTRACT.
+ENDCLASS.
+CLASS lhc_x DEFINITION INHERITING FROM lcl_base.
+  PRIVATE SECTION.
+    METHODS check FOR VALIDATE ON SAVE IMPORTING keys FOR X~check.
+ENDCLASS.
+CLASS lcl_listener DEFINITION.
+  PUBLIC SECTION.
+    METHODS on_done FOR EVENT done OF cl_gui_alv_grid.
+    METHODS save_modified REDEFINITION.
+ENDCLASS.
+CLASS ltc_x DEFINITION FOR TESTING.
+  PRIVATE SECTION.
+    METHODS first FOR TESTING.
+ENDCLASS.`;
+    const result = parsePool({ uri: "x", text });
+    expect(result.behaviorClasses).toEqual(["lcl_base", "lhc_x"]);
+    expect(result.handlers.map((handler) => handler.method.text)).toEqual(["check"]);
+    expect(result.saverMethods).toEqual([]);
+  });
+
   it("returns nothing for text that is not ABAP", () => {
-    expect(parsePool({ uri: "x", text: "{ not abap ~~ ( " })).toEqual({ handlers: [], saverMethods: [] });
+    expect(parsePool({ uri: "x", text: "{ not abap ~~ ( " })).toEqual({
+      behaviorClasses: [],
+      handlers: [],
+      saverMethods: [],
+    });
   });
 });
 
@@ -182,6 +208,35 @@ describe("analyze on the travel BO", () => {
   });
 });
 
+describe("analyze with parts of a behavior pool", () => {
+  const bdef = {
+    uri: "z_x.bdef.asbdef",
+    text: `managed implementation in class zbp_x unique;
+define behavior for Z_X alias X
+{
+  determination init on modify { create; }
+  determine action run { determination ( always ) init; }
+}`,
+  };
+  const tests = `CLASS ltc_x DEFINITION FOR TESTING.
+  PRIVATE SECTION.
+    METHODS first FOR TESTING.
+ENDCLASS.`;
+
+  it("does not take a test classes include for the handler classes", () => {
+    const { graph, findings } = analyze(bdef, () => [{ uri: "zbp_x.clas.testclasses.abap", text: tests }]);
+    expect(graph.entities[0]).toMatchObject({ poolState: "partial" });
+    expect(graph.entities[0]?.nodes[0]).toMatchObject({ name: "init", handlerState: "unknown" });
+    expect(findings).toEqual([]);
+  });
+
+  it("labels executions with the always flag", () => {
+    expect(analyze(bdef, () => []).graph.edges).toMatchObject([
+      { kind: "executes", label: "always executes" },
+    ]);
+  });
+});
+
 describe("analyze on detected writes", () => {
   it("links a determination to the determinations its handler triggers", () => {
     const source = `managed implementation in class zbp_x unique;
@@ -226,5 +281,10 @@ ENDCLASS.`;
     );
     expect(graph).toMatchObject({ supported: false, entities: [], edges: [] });
     expect(parseBdef("interface;").implementationType).toBe("interface");
+    const extension = analyze(
+      { uri: "z_x_ext.bdef.asbdef", text: "extension using interface z_i_x;\nextend behavior for X { }" },
+      () => [],
+    );
+    expect(extension.graph).toMatchObject({ supported: false, implementationType: "extension" });
   });
 });
