@@ -18,7 +18,7 @@ const needsHandler = (element: Element): element is Implemented =>
 export const rap002: Rule = {
   id: "RAP002",
   title: "Declared behavior has no handler method",
-  severity: "warning",
+  severity: "info",
   check(bo) {
     return bo.document.entities.flatMap((entity) =>
       entity.elements.filter(needsHandler).flatMap((element) => {

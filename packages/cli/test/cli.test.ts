@@ -16,6 +16,8 @@ const POOL = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
 ENDCLASS.
 CLASS lhc_x IMPLEMENTATION.
   METHOD check.
+    MODIFY ENTITIES OF z_x IN LOCAL MODE
+      ENTITY X UPDATE FIELDS ( Status ) WITH VALUE #( ( %tky = keys[ 1 ]-%tky Status = 'E' ) ).
   ENDMETHOD.
 ENDCLASS.`;
 
@@ -43,8 +45,10 @@ describe("rap-lens cli", () => {
   it("prints findings as text and fails on warnings", () => {
     const result = cli(folder);
     expect(result.out).toBe(
-      "src/z_x.bdef.asbdef:5:17 warning RAP002 Determination init has no handler method in ZBP_X.\n" +
-        "1 finding(s) in 1 behavior definition(s)\n",
+      "src/z_x.bdef.asbdef:5:17 info RAP002 Determination init has no handler method in ZBP_X.\n" +
+        "src/zbp_x.clas.locals_imp.abap:7:5 warning RAP003 The handler of validation check changes data " +
+        "with EML MODIFY. Validations run in the save sequence and must not modify instances.\n" +
+        "2 finding(s) in 1 behavior definition(s)\n",
     );
     expect(result.code).toBe(1);
   });
@@ -59,7 +63,10 @@ describe("rap-lens cli", () => {
     const parsed = JSON.parse(cli("--format", "json", folder).out);
     expect(parsed).toMatchObject({
       behaviorDefinitions: 1,
-      findings: [{ ruleId: "RAP002", severity: "warning" }],
+      findings: [
+        { ruleId: "RAP002", severity: "info" },
+        { ruleId: "RAP003", severity: "warning" },
+      ],
     });
   });
 
@@ -73,7 +80,7 @@ describe("rap-lens cli", () => {
     ]);
     expect(sarif.runs[0].results[0]).toMatchObject({
       ruleId: "RAP002",
-      level: "warning",
+      level: "note",
       locations: [
         {
           physicalLocation: {
