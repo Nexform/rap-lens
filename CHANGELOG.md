@@ -11,7 +11,9 @@ and both IDE clients.
 - core: tolerant BDEF parser with source positions for every element.
 - core: behavior pool handlers through @abaplint/core, name normalizer for
   abapGit, ABAP file formats and ADT for Eclipse, BO model and flow graph.
-- Rules RAP001, RAP002 and RAP003 with fixtures and documentation.
+- Rules RAP001, RAP002 and RAP003 with fixtures and documentation. RAP002
+  is informational, because the ABAP syntax check reports the same gap on
+  the implementation class.
 - cli: `rap-lens <folder>` for abapGit folders with text, JSON and SARIF
   output and `--fail-on`.
 - server: language server with diagnostics, hover, `rapLens/flowMap` and

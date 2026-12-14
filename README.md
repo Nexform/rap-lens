@@ -52,7 +52,7 @@ SARIF 2.1.0 for code scanning.
 | ID                            | Default | Title                                                        |
 | ----------------------------- | ------- | ------------------------------------------------------------ |
 | [RAP001](docs/rules/RAP001.md) | info    | Validation is not part of the draft determine action Prepare |
-| [RAP002](docs/rules/RAP002.md) | warning | Declared behavior has no handler method                      |
+| [RAP002](docs/rules/RAP002.md) | info    | Declared behavior has no handler method                      |
 | [RAP003](docs/rules/RAP003.md) | warning | Validation handler changes data with EML MODIFY              |
 
 A comment in the behavior definition switches a rule off:

@@ -49,6 +49,10 @@ describe("findings", () => {
     expect(finding?.range).toEqual({ start: { line: 16, character: 13 }, end: { line: 16, character: 27 } });
   });
 
+  it("of RAP002 are informational, because the ABAP syntax check reports the same gap", () => {
+    expect(run("RAP002", "positive").map((finding) => finding.severity)).toEqual(["info", "info"]);
+  });
+
   it("of RAP003 point at the MODIFY statement in the pool and anchor at the validation", () => {
     const [finding] = run("RAP003", "positive");
     expect(finding).toMatchObject({ severity: "warning", uri: "positive.clas.locals_imp.abap" });
