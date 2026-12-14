@@ -114,7 +114,10 @@ export function renderMessage(root: HTMLElement, text: string): void {
   root.replaceChildren(h("p", "message", text));
 }
 
-/** Renders the flow map into `root`. The view keeps no state besides the pinned card. */
+/** The pinned card of each view. It is the only state of a view and survives a refresh of the same BDEF. */
+const pins = new WeakMap<HTMLElement, { uri: string; id: string }>();
+
+/** Renders the flow map into `root`. */
 export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapResult, post: Post): void {
   if (!graph.supported) {
     renderMessage(
@@ -130,6 +133,8 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
     );
     return;
   }
+  const root0 = graph.entities[0] as FlowEntity;
+  const isDraft = (node: FlowNode): boolean => node.kind === "draftAction" || node.kind === "prepare";
   const link = (text: string, location: FlowLocation, className = "link"): HTMLButtonElement => {
     const button = h("button", className, text);
     button.type = "button";
@@ -162,7 +167,17 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
         finding.anchor.start.character === node.location.range.start.character,
     );
   const cards = new Map<string, HTMLElement>();
-  let pinned: string | undefined;
+  const pin = pins.get(root);
+  let pinned = pin?.uri === graph.uri ? pin.id : undefined;
+  const setPinned = (id: string | undefined): void => {
+    pinned = id;
+    if (id === undefined) {
+      pins.delete(root);
+    } else {
+      pins.set(root, { uri: graph.uri, id });
+    }
+    highlight(pinned);
+  };
 
   const highlight = (id: string | undefined): void => {
     const related = new Map<string, string[]>();
@@ -224,9 +239,13 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
     element.addEventListener("mouseleave", () => highlight(pinned));
     element.addEventListener("focusin", () => highlight(node.id));
     element.addEventListener("focusout", () => highlight(pinned));
-    element.addEventListener("click", () => {
-      pinned = pinned === node.id ? undefined : node.id;
-      highlight(pinned);
+    const togglePin = (): void => setPinned(pinned === node.id ? undefined : node.id);
+    element.addEventListener("click", togglePin);
+    element.addEventListener("keydown", (event) => {
+      if (event.target === element && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        togglePin();
+      }
     });
     cards.set(node.id, element);
     return element;
@@ -235,6 +254,14 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
   const lane = (definition: Lane, entity: FlowEntity): HTMLElement | false => {
     if (definition.draftOnly && !graph.draft) {
       return false;
+    }
+    if (definition.draftOnly && entity !== root0 && !entity.nodes.some((node) => isDraft(node))) {
+      return h(
+        "div",
+        "lane",
+        h("h3", "", definition.title),
+        h("p", "lane-note", `Draft actions and Prepare are declared on ${root0.alias ?? root0.name}.`),
+      );
     }
     const groups = definition.groups.map((group): Section => ({
       title: group.title,
@@ -293,6 +320,7 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
     return steps.map((step, index) => ({ ...step, title: `${index + 1}. ${step.title}` }));
   };
 
+  const sections = new Map<FlowEntity, HTMLElement>();
   const entity = (model: FlowEntity): HTMLElement => {
     const pool = model.implementationClass?.toUpperCase();
     const hints: Record<FlowEntity["poolState"], string> = {
@@ -301,7 +329,7 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
       unresolved: `Open ${pool} to link handler methods.`,
       partial: `Open the Local Types of ${pool} to link handler methods.`,
     };
-    return h(
+    const section = h(
       "section",
       "entity",
       h(
@@ -330,12 +358,21 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
           ),
         ),
     );
+    sections.set(model, section);
+    return section;
   };
 
-  const refresh = h("button", "refresh", "Refresh");
-  refresh.type = "button";
-  refresh.addEventListener("click", () => post({ type: "refresh" }));
-  const root0 = graph.entities[0] as FlowEntity;
+  const button = (className: string, text: string, title: string, onClick: () => void): HTMLButtonElement => {
+    const element = h("button", className, text);
+    element.type = "button";
+    element.title = title;
+    element.addEventListener("click", onClick);
+    return element;
+  };
+  const show = (element: Element | null | undefined): void =>
+    element?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  const entities = graph.entities.map(entity);
+  const count = `${findings.length} finding${findings.length === 1 ? "" : "s"}`;
   root.replaceChildren(
     h(
       "header",
@@ -344,19 +381,35 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
       h("span", "chip", graph.implementationType),
       graph.draft && h("span", "chip", "draft"),
       graph.strict && h("span", "chip", "strict"),
-      h(
-        "span",
-        `summary${findings.length > 0 ? " has-findings" : ""}`,
-        `${findings.length} finding${findings.length === 1 ? "" : "s"}`,
+      graph.entities.length > 1 &&
+        h(
+          "nav",
+          "jump",
+          ...graph.entities.map((model) =>
+            button("link jump-to", model.alias ?? model.name, "Scroll to this entity", () =>
+              show(sections.get(model)),
+            ),
+          ),
+        ),
+      findings.length > 0
+        ? button("link summary has-findings", count, "Scroll to the first finding", () =>
+            show(root.querySelector(".finding")?.closest(".card")),
+          )
+        : h("span", "summary", count),
+      button("refresh", "Refresh", "Analyze again and read the behavior pool again", () =>
+        post({ type: "refresh" }),
       ),
-      refresh,
     ),
-    ...graph.entities.map(entity),
+    ...entities,
   );
-  root.addEventListener("click", (event) => {
+  if (pinned !== undefined && !cards.has(pinned)) {
+    setPinned(undefined);
+  }
+  highlight(pinned);
+  // Assigned, not added: every render replaces the handler of the one before.
+  root.onclick = (event) => {
     if (event.target === root) {
-      pinned = undefined;
-      highlight(undefined);
+      setPinned(undefined);
     }
-  });
+  };
 }
