@@ -12,3 +12,5 @@ and both IDE clients.
 - core: behavior pool handlers through @abaplint/core, name normalizer for
   abapGit, ABAP file formats and ADT for Eclipse, BO model and flow graph.
 - Rules RAP001, RAP002 and RAP003 with fixtures and documentation.
+- cli: `rap-lens <folder>` for abapGit folders with text, JSON and SARIF
+  output and `--fail-on`.
