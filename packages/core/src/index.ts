@@ -14,4 +14,4 @@ export {
 export type * from "./graph";
 export type { Finding, Rule, Severity } from "./rules/rule";
 export { rules } from "./rules";
-export { analyze, type Analysis } from "./analyze";
+export { analyze, type Analysis, type FlowMapResult } from "./analyze";

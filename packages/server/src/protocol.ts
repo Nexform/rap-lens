@@ -1,4 +1,6 @@
-import type { Finding, FlowGraph, SourceFile } from "@rap-lens/core";
+import type { SourceFile } from "@rap-lens/core";
+
+export type { FlowMapResult } from "@rap-lens/core";
 
 /** Client to server: the flow map of an open BDEF. `refresh` reads objects that are not open again. */
 export const FLOW_MAP = "rapLens/flowMap";
@@ -6,11 +8,6 @@ export const FLOW_MAP = "rapLens/flowMap";
 export interface FlowMapParams {
   uri: string;
   refresh?: boolean;
-}
-
-export interface FlowMapResult {
-  graph: FlowGraph;
-  findings: Finding[];
 }
 
 /**

@@ -15,3 +15,9 @@ export function analyze(bdef: SourceFile, lookup: PoolLookup): Analysis {
   const bo = buildBusinessObject(bdef, lookup);
   return { bo, findings: runRules(bo), graph: buildGraph(bo) };
 }
+
+/** What a flow map view needs: the graph and the findings to mark on it. */
+export interface FlowMapResult {
+  graph: FlowGraph;
+  findings: Finding[];
+}

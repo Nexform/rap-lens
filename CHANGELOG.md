@@ -16,3 +16,5 @@ and both IDE clients.
   output and `--fail-on`.
 - server: language server with diagnostics, hover, `rapLens/flowMap` and
   `rapLens/readObject`; sources come only from the client.
+- webview: flow-map UI with lanes for interaction, draft and the save
+  sequence, related-element highlighting and links into the sources.
