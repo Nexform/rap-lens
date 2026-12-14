@@ -86,8 +86,11 @@ describe("parsePool", () => {
   });
 
   it("reads chained declarations, prechecks, functions and saver methods", () => {
-    const text = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+    const text = `CLASS ltc_x DEFINITION DEFERRED FOR TESTING.
+CLASS lhc_x DEFINITION
+  INHERITING FROM cl_abap_behavior_handler FINAL.
   PRIVATE SECTION.
+    METHODS validatename FOR VALIDATE ON SAVE IMPORTING keys FOR /dmo/agency~/dmo/validatename.
     METHODS: precheck_update FOR PRECHECK IMPORTING entities FOR UPDATE Item,
       get_total FOR READ IMPORTING keys FOR FUNCTION Item~getTotal RESULT result,
       helper IMPORTING value TYPE i.
@@ -98,6 +101,10 @@ CLASS lsc_x DEFINITION INHERITING FROM cl_abap_behavior_saver.
 ENDCLASS.`;
     const result = parsePool({ uri: "x", text });
     expect(result.handlers).toMatchObject([
+      {
+        className: "lhc_x",
+        targets: [{ kind: "validation", entity: "/dmo/agency", name: "/dmo/validatename" }],
+      },
       { kind: "precheck", entity: "Item", operations: ["update"] },
       { kind: "function", targets: [{ kind: "function", entity: "Item", name: "getTotal" }] },
     ]);

@@ -59,7 +59,8 @@ export interface BehaviorPool {
 
 // abaplint picks the parser by file name; this one marks the text as local class implementations.
 const FILE_NAME = "rap_lens_pool.clas.locals_imp.abap";
-const CLASS_DEFINITION = /^CLASS\s+([\w/]+)\s+DEFINITION\b(?:.*?\bINHERITING\s+FROM\s+([\w/]+))?/i;
+const CLASS_DEFINITION =
+  /^CLASS\s+([\w/]+)\s+DEFINITION\b(?!\s+(?:DEFERRED|LOCAL\s+FRIENDS)\b)(?:.*?\bINHERITING\s+FROM\s+([\w/]+))?/is;
 const CLASS_IMPLEMENTATION = /^CLASS\s+([\w/]+)\s+IMPLEMENTATION\b/i;
 const METHODS = /^(?:CLASS-)?METHODS\s+([\w/]+)\s+(.*)$/is;
 const METHOD = /^METHOD\s+([\w/~]+)\s*\./i;
@@ -162,25 +163,25 @@ function toHandler(uri: string, className: string, method: Name, declaration: st
   const guard = /^FOR\s+(INSTANCE|GLOBAL)\s+(FEATURES|AUTHORIZATION)\b/i.exec(declaration);
   if (/^FOR\s+DETERMINE\s+ON\s+(?:MODIFY|SAVE)\b/i.test(declaration)) {
     handler.kind = "determination";
-    handler.targets = targets("determination", /\bFOR\s+([\w/]+)~(\w+)/gi);
+    handler.targets = targets("determination", /\bFOR\s+([\w/]+)~([\w/]+)/gi);
   } else if (/^FOR\s+VALIDATE\s+ON\s+SAVE\b/i.test(declaration)) {
     handler.kind = "validation";
-    handler.targets = targets("validation", /\bFOR\s+([\w/]+)~(\w+)/gi);
+    handler.targets = targets("validation", /\bFOR\s+([\w/]+)~([\w/]+)/gi);
   } else if (guard) {
     handler.kind = guard[2]?.toUpperCase() === "FEATURES" ? "features" : "authorization";
     handler.scope = guard[1]?.toUpperCase() === "GLOBAL" ? "global" : "instance";
     assignEntity(handler, /\bREQUEST\s+\w+\s+FOR\s+([\w/]+)/i.exec(declaration)?.[1]);
   } else if (/^FOR\s+PRECHECK\b/i.test(declaration)) {
     handler.kind = "precheck";
-    handler.targets = targets("action", /\bFOR\s+ACTION\s+([\w/]+)~(\w+)/gi);
+    handler.targets = targets("action", /\bFOR\s+ACTION\s+([\w/]+)~([\w/]+)/gi);
     const operations = [...declaration.matchAll(/\bFOR\s+(CREATE|UPDATE|DELETE)\s+([\w/]+)/gi)];
     handler.operations = operations.map((operation) => (operation[1] as string).toLowerCase());
     assignEntity(handler, operations[0]?.[2] ?? handler.targets[0]?.entity);
   } else if (/^FOR\s+MODIFY\b/i.test(declaration)) {
-    handler.targets = targets("action", /\bFOR\s+ACTION\s+([\w/]+)~(\w+)/gi);
+    handler.targets = targets("action", /\bFOR\s+ACTION\s+([\w/]+)~([\w/]+)/gi);
     handler.kind = handler.targets.length > 0 ? "action" : "other";
   } else if (/^FOR\s+READ\b/i.test(declaration)) {
-    handler.targets = targets("function", /\bFOR\s+FUNCTION\s+([\w/]+)~(\w+)/gi);
+    handler.targets = targets("function", /\bFOR\s+FUNCTION\s+([\w/]+)~([\w/]+)/gi);
     handler.kind = handler.targets.length > 0 ? "function" : "other";
   }
   return handler;

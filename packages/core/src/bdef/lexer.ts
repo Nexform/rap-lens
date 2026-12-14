@@ -12,9 +12,8 @@ export interface LexResult {
   comments: Comment[];
 }
 
-// Words include namespaces (/DMO/R_Travel), paths (_Travel.TotalPrice),
-// child references (Booking~validate) and $self.
-const WORD = /[A-Za-z0-9_$/~.]/;
+// Words include namespaces (/DMO/R_Travel), paths (_Travel.TotalPrice) and $self.
+const WORD = /[A-Za-z0-9_$/.]/;
 const WHITESPACE = /\s/;
 
 /** Splits BDEF source into tokens and comments. Never fails: unknown characters become punctuation. */

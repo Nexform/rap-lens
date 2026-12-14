@@ -25,10 +25,7 @@ const ECLIPSE_BDEF_EXTENSIONS = new Set(["asbdef", "apbdef"]);
  * and ADT for Eclipse (`<project>/.adt/.../<name>/<name>.asbdef`).
  */
 export function identifyDocument(uri: string): DocumentIdentity | undefined {
-  const segments = uri
-    .replace(/\?.*$/, "")
-    .split(/[\\/]/)
-    .map(decodeSegment);
+  const segments = uri.replace(/\?.*$/, "").split(/[\\/]/).map(decodeSegment);
   const file = segments.at(-1) ?? "";
   const adtAt = segments.indexOf(".adt");
   if (adtAt >= 0) {

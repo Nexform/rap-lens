@@ -122,7 +122,7 @@ describe("parseBdef on special syntax", () => {
     const document = parseBdef(`managed; with draft;
 define behavior for /DMO/R_Travel_D alias Travel implementation in class /dmo/bp_travel_d unique
 {
-  draft determine action Prepare { validation validateDates; validation Booking~validateStatus; }
+  draft determine action Prepare { validation validateDates; validation Booking~validateStatus; validation Booking ~ validateDate; }
 }
 define behavior for /DMO/R_Booking_D alias Booking implementation in class /dmo/bp_booking_d unique
 {
@@ -134,7 +134,9 @@ define behavior for /DMO/R_Booking_D alias Booking implementation in class /dmo/
       "/dmo/bp_booking_d",
     ]);
     const prepare = pick(document.entities[0] as Entity, "prepare")[0];
+    expect(prepare?.executes[0]?.entity).toBeUndefined();
     expect(prepare?.executes[1]).toMatchObject({ entity: "Booking", name: { text: "validateStatus" } });
+    expect(prepare?.executes[2]).toMatchObject({ entity: "Booking", name: { text: "validateDate" } });
   });
 
   it("flattens implementation groups", () => {

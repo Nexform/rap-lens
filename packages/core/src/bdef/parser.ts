@@ -432,15 +432,13 @@ function parseExecutes(block: Statement[]): ExecutionRef[] {
   const refs: ExecutionRef[] = [];
   for (const statement of block) {
     const kind = lower(statement.head[0]);
-    const target = statement.head[1];
-    if ((kind === "validation" || kind === "determination") && target?.kind === "word") {
-      const separator = target.text.indexOf("~");
-      refs.push({
-        kind,
-        ...(separator > 0 ? { entity: target.text.slice(0, separator) } : {}),
-        name: { text: target.text.slice(separator + 1), range: target.range },
-      });
+    const [, first, tilde, second] = statement.head;
+    if ((kind !== "validation" && kind !== "determination") || first?.kind !== "word") {
+      continue;
     }
+    // `Child ~ name` addresses an element of a child entity.
+    const child = isPunct(tilde, "~") && second?.kind === "word";
+    refs.push({ kind, ...(child ? { entity: first.text } : {}), name: toName(child ? second : first) });
   }
   return refs;
 }
