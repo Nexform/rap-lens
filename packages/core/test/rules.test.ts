@@ -60,6 +60,29 @@ describe("findings", () => {
     expect(finding?.anchor.start.line).toBe(13);
   });
 
+  it("of RAP003 report a statement once, also when it changes several entities", () => {
+    const bdef = `managed implementation in class zbp_x unique;
+define behavior for Z_X alias X
+{
+  validation check on save { create; }
+}`;
+    const pool = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+  PRIVATE SECTION.
+    METHODS check FOR VALIDATE ON SAVE IMPORTING keys FOR X~check.
+ENDCLASS.
+CLASS lhc_x IMPLEMENTATION.
+  METHOD check.
+    MODIFY ENTITIES OF z_x IN LOCAL MODE
+      ENTITY X UPDATE FIELDS ( Status ) WITH VALUE #( ( Status = 'E' ) )
+      ENTITY Item UPDATE FIELDS ( Status ) WITH VALUE #( ( Status = 'E' ) ).
+  ENDMETHOD.
+ENDCLASS.`;
+    const { findings } = analyze({ uri: "z_x.bdef.asbdef", text: bdef }, () => [
+      { uri: "zbp_x.clas.locals_imp.abap", text: pool },
+    ]);
+    expect(findings.map((finding) => [finding.ruleId, finding.range.start.line])).toEqual([["RAP003", 6]]);
+  });
+
   it("are not reported for abstract or projection BDEFs", () => {
     const source =
       "projection; with draft;\ndefine behavior for Z_C_X { use create; validation v on save { create; } }";
