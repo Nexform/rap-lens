@@ -8,5 +8,8 @@
   "exports": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@abaplint/core": "^2.120.146"
   }
 }

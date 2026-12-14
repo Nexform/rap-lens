@@ -1,0 +1,75 @@
+/** One source text with the URI the host knows it by. */
+export interface SourceFile {
+  uri: string;
+  text: string;
+}
+
+export type ObjectType = "BDEF" | "CLAS" | "ABAP";
+
+/** What a URI says about the object behind it. `ABAP` is an ADT source whose type the path does not reveal. */
+export interface DocumentIdentity {
+  type: ObjectType;
+  /** Candidate object names in lower case, namespaces as `/ns/name`. */
+  names: string[];
+  /** Documents only see each other inside one scope, for example one ABAP project in Eclipse. */
+  scope: string;
+}
+
+const BDEF_FILE = /^(.+)\.bdef\.(?:asbdef|abdl)$/;
+const CLASS_FILE = /^(.+)\.clas(?:\.[a-z_]+)?\.abap$/;
+const ECLIPSE_BDEF_EXTENSIONS = new Set(["asbdef", "apbdef"]);
+
+/**
+ * Maps the naming schemes of ARCHITECTURE.md 4.2 to one identity:
+ * abapGit (`#ns#name.bdef.asbdef`), ABAP file formats (`(ns)name.bdef.abdl`)
+ * and ADT for Eclipse (`<project>/.adt/.../<name>/<name>.asbdef`).
+ */
+export function identifyDocument(uri: string): DocumentIdentity | undefined {
+  const segments = uri
+    .replace(/\?.*$/, "")
+    .split(/[\\/]/)
+    .map(decodeSegment);
+  const file = segments.at(-1) ?? "";
+  const adtAt = segments.indexOf(".adt");
+  if (adtAt >= 0) {
+    const dot = file.lastIndexOf(".");
+    const stem = dot > 0 ? file.slice(0, dot) : file;
+    const scope = segments.slice(0, adtAt).join("/");
+    if (ECLIPSE_BDEF_EXTENSIONS.has(file.slice(dot + 1))) {
+      return { type: "BDEF", names: [stem], scope };
+    }
+    return { type: "ABAP", names: [...new Set([stem, ...segments.slice(adtAt + 1, -1)])], scope };
+  }
+  const bdef = BDEF_FILE.exec(file);
+  if (bdef?.[1]) {
+    return { type: "BDEF", names: [decodeNamespace(bdef[1])], scope: "" };
+  }
+  const clas = CLASS_FILE.exec(file);
+  if (clas?.[1]) {
+    return { type: "CLAS", names: [decodeNamespace(clas[1])], scope: "" };
+  }
+  return undefined;
+}
+
+/** True if the document can hold source of the given class. */
+export function isSourceOfClass(identity: DocumentIdentity | undefined, className: string): boolean {
+  return (
+    identity !== undefined && identity.type !== "BDEF" && identity.names.includes(className.toLowerCase())
+  );
+}
+
+function decodeSegment(segment: string): string {
+  let current = segment;
+  for (let round = 0; round < 2 && /%[0-9a-f]{2}/i.test(current); round++) {
+    try {
+      current = decodeURIComponent(current);
+    } catch {
+      break;
+    }
+  }
+  return current.toLowerCase();
+}
+
+function decodeNamespace(stem: string): string {
+  return stem.replace(/^#([^#]+)#/, "/$1/").replace(/^\(([^)]+)\)/, "/$1/");
+}

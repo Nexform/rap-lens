@@ -78,6 +78,8 @@ export interface Action extends ElementBase {
   internal: boolean;
   static: boolean;
   factory: boolean;
+  /** `default factory action`: the framework can provide the implementation. */
+  default: boolean;
   features?: FeatureControl;
   precheck: boolean;
   parameter?: Name;

@@ -9,3 +9,6 @@ and both IDE clients.
 - Repository skeleton: npm workspaces, strict TypeScript, ESLint import bans
   for core and server, Prettier, Vitest and CI.
 - core: tolerant BDEF parser with source positions for every element.
+- core: behavior pool handlers through @abaplint/core, name normalizer for
+  abapGit, ABAP file formats and ADT for Eclipse, BO model and flow graph.
+- Rules RAP001, RAP002 and RAP003 with fixtures and documentation.

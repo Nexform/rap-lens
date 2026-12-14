@@ -1,0 +1,44 @@
+managed implementation in class zbp_rl_order unique;
+strict ( 2 );
+with draft;
+
+define behavior for Z_R_RL_ORDER alias Order
+persistent table z_rl_order
+draft table z_rl_order_d
+lock master total etag LastChangedAt
+authorization master ( instance )
+{
+  create;
+  update;
+  delete;
+  association _Item { create; with draft; }
+
+  validation validateCustomer on save { create; field CustomerID; }
+  // rap-lens-disable-next-line RAP001
+  validation validateStatus on save { create; field Status; }
+
+  draft action Edit;
+  draft action Activate optimized;
+  draft action Discard;
+  draft action Resume;
+  draft determine action Prepare
+  {
+    validation validateCustomer;
+    validation Item~validateQuantity;
+  }
+}
+
+define behavior for Z_R_RL_ORDER_ITEM alias Item
+persistent table z_rl_order_i
+draft table z_rl_order_i_d
+lock dependent by _Order
+authorization dependent by _Order
+{
+  update;
+  delete;
+  association _Order { with draft; }
+
+  validation validateQuantity on save { create; field Quantity; }
+  // Checked on the active instance only. rap-lens-disable-next-line RAP001
+  validation validateProduct on save { create; field ProductID; }
+}

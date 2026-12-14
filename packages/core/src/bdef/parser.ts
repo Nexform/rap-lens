@@ -390,6 +390,7 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
             internal: modifiers.has("internal"),
             static: modifiers.has("static"),
             factory: modifiers.has("factory"),
+            default: modifiers.has("default"),
             ...featuresOf(attributes),
             precheck: attributes.has("precheck"),
             ...(parameter?.kind === "word" ? { parameter: toName(parameter) } : {}),
