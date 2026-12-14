@@ -139,22 +139,28 @@ still open (B1, checked on the test BO's behavior pool).
 ### 4.3 packages/server
 
 - Built on vscode-languageserver, talks LSP over stdio, bundled by esbuild
-  into one `server.js` used by both IDEs.
+  into one `server.cjs` used by both IDEs.
 - Standard LSP: `initialize`, `textDocument/didOpen`, `didChange`,
   `didClose`, `publishDiagnostics`, `hover`.
 - Custom requests:
-  - `rapLens/flowMap`, client to server. Params `{ uri }`. Result
-    `FlowGraph`.
+  - `rapLens/flowMap`, client to server. Params `{ uri, refresh? }`.
+    Result `{ graph, findings }` or `null`.
   - `rapLens/readObject`, server to client. Params
-    `{ type: "BDEF" | "CLAS", name, part, near }`, where `near` is the URI
-    of the document that needs it. Result `{ uri, text }` or `null`. The
-    server asks for what it needs by identity, and each client maps that to
-    its host. `null` means "not reachable here": the graph marks the
-    reference as unresolved and no error is raised.
+    `{ type: "CLAS", name, near }`, where `near` is the URI of the document
+    that needs it. Result: a list of `{ uri, text }`, one per include the
+    client can reach. The server asks by identity and each client maps that
+    to its host; core finds the handler classes in whatever comes back. An
+    empty list or `null` means "not reachable here": the graph marks the
+    class as unresolved and no error is raised.
+- Clients synchronize every ABAP source that is open, not only BDEFs. A
+  class that is open is taken from its documents; `readObject` is only
+  asked for classes that are not.
+- Documents see each other only inside one scope: one ABAP project in
+  Eclipse.
 - The server never reads disk or network. Its only inputs are the text from
   `didOpen` and `didChange` and the results of `rapLens/readObject`.
   Objects read with `readObject` are read again when the flow map is
-  refreshed.
+  refreshed with `refresh`.
 
 ### 4.4 packages/webview
 
@@ -194,9 +200,11 @@ still open (B1, checked on the test BO's behavior pool).
 - Target platform baseline: Eclipse 2026-06 (4.40), the oldest release ADT
   currently supports. Verified to install and run on Eclipse 2026-12 (4.42)
   with Java 25 and ADT 3.62.1 (B9).
-- Editor integration: the client works on ADT's editors through the plain
-  Eclipse text API (`ITextEditor`, `IDocument`), never ADT internals. LSP4E
-  or our own glue: open (B3). The glue path is proven (B4).
+- Editor integration is our own glue, not LSP4E (B3). ADT keeps every open
+  source, including each include of a class, in a text file buffer below
+  the project's `.adt` folder. The client follows file buffers
+  (`IFileBufferListener`) and sends their documents to the server. It uses
+  only the Eclipse text and resource API, never ADT classes.
 - Diagnostics are markers of our own problem marker type on the `IFile`
   behind the ADT editor. They show in the Problems view, the ruler and the
   ruler hover (B5).
@@ -392,8 +400,8 @@ Where one of these fails, the reason and the chosen fallback are recorded.
 ### 8.4 After the spike
 
 The Eclipse client ships first; the VS Code client follows with its own
-spike (A1 to A8). `spike/eclipse-adt` is deleted once B3 is answered;
-`spike/vscode-adt` stays until the VS Code phase. Product work follows in
+spike (A1 to A8). `spike/eclipse-adt` can be deleted; `spike/vscode-adt`
+stays until the VS Code phase. Product work follows in
 small slices, each planned and approved before code:
 
 1. Repository skeleton and CI, including the Tycho build of
@@ -431,7 +439,10 @@ and a synthetic test BO (`Z_R_RL_TRAVEL`).
   JSON object types, not text. Decision: LSP4E can bind only through a
   content type of our own (B3).
 - **B3 LSP4E.** LSP4E 0.20.1 ships with Eclipse IDE for Java Developers
-  2026-12. Test with our own `*.asbdef` content type: open.
+  2026-12, but it has nothing to bind to (B2), and ADT's own editors would
+  show none of its editor features such as hover. Decision: glue. It needs
+  one dependency less and already gives us documents, markers and
+  navigation.
 - **B4 Glue.** Our part and document listeners plus LSP4J over stdio work:
   `didOpen` with a `semanticfs:` URI, diagnostics back to the editor, hover
   on request. ADT's editor shows no tooltip from us, which the ruler hover
