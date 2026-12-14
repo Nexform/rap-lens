@@ -132,9 +132,9 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
       void related.set(other, [...(related.get(other) ?? []), text]);
     for (const edge of id ? graph.edges : []) {
       if (edge.from === id && edge.to !== id) {
-        note(edge.to, `← ${edge.label}`);
+        note(edge.to, `\u2190 ${edge.label}`);
       } else if (edge.to === id && edge.from !== id) {
-        note(edge.from, `${edge.label} →`);
+        note(edge.from, `${edge.label} \u2192`);
       }
     }
     for (const [cardId, card] of cards) {
@@ -168,7 +168,7 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
           "ul",
           "leads",
           ...outgoing.map((edge) =>
-            h("li", `lead lead-${edge.kind}`, `→ ${names.get(edge.to) ?? "?"} (${edge.label})`),
+            h("li", `lead lead-${edge.kind}`, `\u2192 ${names.get(edge.to) ?? "?"} (${edge.label})`),
           ),
         ),
       node.handler && handlerLink(node.handler),
@@ -258,7 +258,7 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
           "side-effects",
           h("h4", "", "Side effects"),
           ...model.sideEffects.map((effect) =>
-            link(`${effect.when} → ${effect.then}`, effect.location, "link side-effect"),
+            link(`${effect.when} \u2192 ${effect.then}`, effect.location, "link side-effect"),
           ),
         ),
     );

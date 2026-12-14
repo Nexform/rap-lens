@@ -64,14 +64,14 @@ describe("renderFlowMap", () => {
     card("Prepare").dispatchEvent(new MouseEvent("mouseenter"));
     expect(card("Prepare").classList.contains("is-active")).toBe(true);
     expect(card("validateDates").classList.contains("is-related")).toBe(true);
-    expect(card("validateDates").querySelector(".relation")?.textContent).toBe("← executes");
+    expect(card("validateDates").querySelector(".relation")?.textContent).toBe("\u2190 executes");
     expect(card("setTravelId").classList.contains("is-dim")).toBe(true);
     card("Prepare").dispatchEvent(new MouseEvent("mouseleave"));
     expect(root.querySelectorAll(".is-dim")).toHaveLength(0);
     card("create").click();
     card("Prepare").dispatchEvent(new MouseEvent("mouseenter"));
     card("Prepare").dispatchEvent(new MouseEvent("mouseleave"));
-    expect(card("setStatusOpen").querySelector(".relation")?.textContent).toBe("← create");
+    expect(card("setStatusOpen").querySelector(".relation")?.textContent).toBe("\u2190 create");
   });
 
   it("shows findings, missing handlers and a hint for an unresolved pool", () => {
