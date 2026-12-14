@@ -8,6 +8,7 @@ const PHASES: Record<FlowNode["lane"], string> = {
 };
 const KINDS: Record<FlowNode["kind"], string> = {
   operation: "operation",
+  association: "create by association",
   action: "action",
   function: "function",
   determination: "determination",
@@ -19,8 +20,14 @@ const KINDS: Record<FlowNode["kind"], string> = {
 
 /** Markdown that explains where one BDEF element sits in the flow of its business object. */
 export function describeNode(graph: FlowGraph, entity: FlowEntity, node: FlowNode): string {
+  // Nodes of other entities are named as the BDEF writes them: `Child~name`.
   const names = new Map(
-    graph.entities.flatMap((owner) => owner.nodes.map((other) => [other.id, other.name] as const)),
+    graph.entities.flatMap((owner) =>
+      owner.nodes.map(
+        (other) =>
+          [other.id, owner === entity ? other.name : `${owner.alias ?? owner.name}~${other.name}`] as const,
+      ),
+    ),
   );
   const related = (edges: FlowEdge[], pick: (edge: FlowEdge) => string): string =>
     edges.map((edge) => `\`${names.get(pick(edge)) ?? "?"}\` (${edge.label})`).join(", ");

@@ -1,5 +1,14 @@
-import type { HandlerMethod } from "./abap/pool";
-import type { Element, Entity, ImplementationType, Name, SideEffectItem, Triggers } from "./bdef/ast";
+import type { EmlModify, HandlerMethod } from "./abap/pool";
+import type {
+  Element,
+  Entity,
+  ImplementationType,
+  Name,
+  Numbering,
+  SaveOption,
+  SideEffectItem,
+  Triggers,
+} from "./bdef/ast";
 import { pick, refersTo, sameName, type BusinessObject, type PoolState } from "./model";
 import type { Range } from "./text";
 
@@ -10,6 +19,8 @@ export interface FlowLocation {
 
 export type FlowNodeKind =
   | "operation"
+  /** A create by association, declared as `association _Child { create; }`. */
+  | "association"
   | "action"
   | "function"
   | "determination"
@@ -49,7 +60,8 @@ export interface FlowEdge {
   label: string;
 }
 
-export interface FlowGuard {
+/** A handler of the entity as a whole, for example `instance features` or `early numbering`. */
+export interface FlowEntityHandler {
   label: string;
   handler: FlowHandler;
 }
@@ -66,8 +78,12 @@ export interface FlowEntity {
   location: FlowLocation;
   implementationClass?: string;
   poolState: PoolState;
+  /** `managed` unless the entity or the header asks for an additional or unmanaged save. */
+  save: "managed" | SaveOption;
+  numbering?: Numbering;
   nodes: FlowNode[];
-  guards: FlowGuard[];
+  entityHandlers: FlowEntityHandler[];
+  /** Redefined methods of the saver class, in the order of the save sequence. */
   saverMethods: FlowHandler[];
   sideEffects: FlowSideEffect[];
 }
@@ -78,7 +94,7 @@ export interface FlowGraph {
   implementationType: ImplementationType;
   draft: boolean;
   strict: boolean;
-  /** False for BDEF types the flow map does not cover (projection, interface and extension BDEFs). */
+  /** False for BDEF types without a flow of their own: projection, interface, extension and abstract BDEFs. */
   supported: boolean;
   entities: FlowEntity[];
   edges: FlowEdge[];
@@ -90,10 +106,20 @@ const LANES: Partial<Record<Element["kind"], FlowLane>> = {
   prepare: "prepare",
   validation: "checkBeforeSave",
 };
+const UNSUPPORTED: readonly ImplementationType[] = ["projection", "interface", "extension", "abstract"];
+const SAVE_SEQUENCE = [
+  "finalize",
+  "check_before_save",
+  "adjust_numbers",
+  "save",
+  "save_modified",
+  "cleanup",
+  "cleanup_finalize",
+];
 
 export function buildGraph(bo: BusinessObject): FlowGraph {
   const { document, source } = bo;
-  const supported = !["projection", "interface", "extension"].includes(document.implementationType);
+  const supported = !UNSUPPORTED.includes(document.implementationType);
   const edges: FlowEdge[] = [];
   const ids = new Map<Element, string>();
   const idOf = (entity: Entity, element: Named): string =>
@@ -107,7 +133,7 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
   const entities = document.entities.map((entity): FlowEntity => {
     const pool = bo.poolFor(entity);
     const nodes = entity.elements.flatMap((element): FlowNode[] => {
-      if (!("name" in element) || element.kind === "association") {
+      if (!("name" in element) || (element.kind === "association" && !element.create)) {
         return [];
       }
       const id = idOf(entity, element);
@@ -143,18 +169,18 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
       ...(pool.className ? { implementationClass: pool.className } : {}),
       poolState: pool.state,
       nodes,
-      guards: bo.guardsFor(entity).map((handler) => ({
-        label:
-          handler.kind === "precheck"
-            ? `precheck ${[...handler.operations, ...handler.targets.map((target) => target.name)].join(", ")}`
-            : `${handler.scope} ${handler.kind}`,
-        handler: toHandler(handler),
-      })),
-      saverMethods: pool.saverMethods.map((saver) => ({
-        className: saver.className,
-        method: saver.method.text,
-        location: { uri: saver.uri, range: saver.method.range },
-      })),
+      save: entity.saveOption ?? document.saveOption ?? "managed",
+      ...(entity.numbering ? { numbering: entity.numbering } : {}),
+      entityHandlers: bo
+        .entityHandlersFor(entity)
+        .map((handler) => ({ label: describeEntityHandler(handler), handler: toHandler(handler) })),
+      saverMethods: pool.saverMethods
+        .map((saver) => ({
+          className: saver.className,
+          method: saver.method.text,
+          location: { uri: saver.uri, range: saver.implementation ?? saver.method.range },
+        }))
+        .sort((left, right) => sequenceOf(left.method) - sequenceOf(right.method)),
       sideEffects: pick(entity, "sideEffects").flatMap((sideEffects) =>
         sideEffects.effects.map((effect) => ({
           when: describeItems(effect.sources),
@@ -166,6 +192,14 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
   });
 
   const reactive = (entity: Entity) => [...pick(entity, "determination"), ...pick(entity, "validation")];
+  /** The entity of this BO that an EML MODIFY part changes; undefined for other BOs and dynamic EML. */
+  const writtenEntity = (modify: EmlModify): Entity | undefined => {
+    const root = document.entities[0];
+    if (!modify.entity || !root || (modify.root !== undefined && !sameName(modify.root, root.name.text))) {
+      return undefined;
+    }
+    return document.entities.find((candidate) => refersTo(candidate, modify.entity as string));
+  };
   for (const entity of document.entities) {
     // Operations trigger determinations and validations of their own entity.
     for (const operation of pick(entity, "operation")) {
@@ -196,12 +230,13 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
         }
       }
     }
-    // Fields written by a handler trigger determinations and validations on those fields.
+    // What a handler changes with EML triggers determinations and validations of the changed entity.
     for (const element of [...pick(entity, "determination"), ...pick(entity, "action")]) {
       for (const modify of bo.handlerFor(entity, element)?.modifies ?? []) {
-        const written = modify.entity
-          ? (document.entities.find((candidate) => refersTo(candidate, modify.entity as string)) ?? entity)
-          : entity;
+        const written = writtenEntity(modify);
+        if (!written) {
+          continue;
+        }
         for (const target of reactive(written)) {
           const fields = modify.fields.filter((field) =>
             target.triggers.fields.some((trigger) => sameName(trigger.text, field)),
@@ -209,9 +244,7 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
           const label =
             fields.length > 0
               ? `writes ${fields.join(", ")}`
-              : target.triggers.update && modify.fields.length > 0
-                ? "update"
-                : "";
+              : (modify.operations.find((operation) => target.triggers[operation]) ?? "");
           if (label) {
             edges.push({
               from: ids.get(element) as string,
@@ -255,6 +288,28 @@ function describeTriggers(triggers: Triggers): string[] {
   ];
 }
 
+function describeEntityHandler(handler: HandlerMethod): string {
+  const association = handler.association ? ` ${handler.association}` : "";
+  switch (handler.kind) {
+    case "precheck":
+      return `precheck ${[...handler.operations, ...handler.targets.map((target) => target.name)].join(", ")}`;
+    case "numbering":
+      return `early numbering${association}`;
+    case "lock":
+      return "lock";
+    case "read":
+      return `read${association}`;
+    default:
+      return `${handler.scope} ${handler.kind}`;
+  }
+}
+
+/** Position of a saver method in the save sequence; unknown methods come last. */
+function sequenceOf(method: string): number {
+  const index = SAVE_SEQUENCE.indexOf(method.toLowerCase());
+  return index < 0 ? SAVE_SEQUENCE.length : index;
+}
+
 function describeItems(items: SideEffectItem[]): string {
   return items.map((item) => (item.name ? `${item.kind} ${item.name}` : item.kind)).join(", ");
 }
@@ -264,8 +319,9 @@ function badgesOf(element: Element): string[] {
   const badges = ["internal", "static", "factory", "precheck", "optimized"].filter(
     (flag) => flags[flag] === true,
   );
-  if (typeof flags.features === "string") {
-    badges.push(`features: ${flags.features}`);
+  const features = flags.features ?? flags.createFeatures;
+  if (typeof features === "string") {
+    badges.push(`features: ${features}`);
   }
   if (element.kind === "draftAction" && element.additionalImplementation) {
     badges.push("additional implementation");
