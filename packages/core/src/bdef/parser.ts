@@ -203,6 +203,15 @@ class Cursor {
   }
 }
 
+/** Consumes `internal`, `static` and the other words that can precede an element keyword. */
+function readModifiers(cursor: Cursor): Set<string> {
+  const modifiers = new Set<string>();
+  while (MODIFIERS.has(lower(cursor.peek()))) {
+    modifiers.add(lower(cursor.next()));
+  }
+  return modifiers;
+}
+
 function featuresOf(attributes: Map<string, string>): { features?: FeatureControl } {
   const value = attributes.get("features");
   return value === "instance" || value === "global" ? { features: value } : {};
@@ -295,10 +304,7 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
     { kind: "unknown", keyword: statement.head[0]?.text.toLowerCase() ?? "", ...base },
   ];
 
-  const modifiers = new Set<string>();
-  while (MODIFIERS.has(lower(cursor.peek()))) {
-    modifiers.add(lower(cursor.next()));
-  }
+  const modifiers = readModifiers(cursor);
   if (cursor.accept("group")) {
     const name = cursor.word();
     const implementationClass = cursor.accept("implementation", "in", "class") ? cursor.word() : undefined;
@@ -371,17 +377,22 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
   }
   if (cursor.accept("association")) {
     const name = cursor.word();
-    const create = block.find((inner) => lower(inner.head[0]) === "create");
-    const createFeatures = create
-      ? featuresOf(new Cursor(create.head.slice(1)).attributes()).features
-      : undefined;
+    // `[internal] create [( features : instance )];` inside the block.
+    const create = block
+      .map((inner) => {
+        const inside = new Cursor(inner.head);
+        const internal = readModifiers(inside).has("internal");
+        return inside.accept("create") ? { internal, ...featuresOf(inside.attributes()) } : undefined;
+      })
+      .find((candidate) => candidate !== undefined);
     return name
       ? [
           {
             kind: "association",
             name,
             create: create !== undefined,
-            ...(createFeatures ? { createFeatures } : {}),
+            internal: create?.internal ?? false,
+            ...(create?.features ? { features: create.features } : {}),
             withDraft: block.some(
               (inner) => lower(inner.head[0]) === "with" && lower(inner.head[1]) === "draft",
             ),

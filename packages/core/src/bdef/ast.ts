@@ -72,8 +72,12 @@ export interface FieldAttributes extends ElementBase {
 export interface Association extends ElementBase {
   kind: "association";
   name: Name;
+  /** `{ create; }`: instances of the child entity can be created through the association. */
   create: boolean;
-  createFeatures?: FeatureControl;
+  /** `internal create`. */
+  internal: boolean;
+  /** Feature control of the create. */
+  features?: FeatureControl;
   withDraft: boolean;
 }
 

@@ -189,6 +189,8 @@ define behavior for Z_R_X alias X
   static factory action ( precheck ) copy parameter Z_A_COPY [1];
   function getTotal result [1] Z_A_TOTAL;
   association _Item { create ( features : instance ); with draft; }
+  association _Note { internal create; }
+  association _Parent { with draft; }
 }`);
     expect(pick(entity, "operation")[0]).toMatchObject({ precheck: true, features: "global" });
     const [copy, getTotal] = pick(entity, "action");
@@ -201,9 +203,17 @@ define behavior for Z_R_X alias X
     expect(getTotal).toMatchObject({ flavor: "function", result: "[ 1 ] Z_A_TOTAL" });
     expect(pick(entity, "association")[0]).toMatchObject({
       create: true,
-      createFeatures: "instance",
+      internal: false,
+      features: "instance",
       withDraft: true,
     });
+    expect(
+      pick(entity, "association").map((association) => [association.create, association.internal]),
+    ).toEqual([
+      [true, false],
+      [true, true],
+      [false, false],
+    ]);
   });
 });
 

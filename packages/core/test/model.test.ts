@@ -367,7 +367,7 @@ ENDCLASS.`;
       graph.edges.filter((edge) => edge.kind === "writes").map((edge) => [edge.from, edge.to, edge.label]),
     ).toEqual([
       ["0:determination:calcnet", "0:determination:calcgross", "writes NetAmount"],
-      ["0:determination:calcnet", "0:validation:checkgross", "update"],
+      ["0:determination:calcnet", "0:validation:checkgross", "on update"],
       ["0:determination:calcgross", "0:validation:checkgross", "writes GrossAmount"],
     ]);
   });
@@ -414,9 +414,9 @@ ENDCLASS.`;
       graph.edges.filter((edge) => edge.kind === "writes").map((edge) => [edge.from, edge.to, edge.label]),
     ).toEqual([
       // The fields of UPDATE SET FIELDS are not known, so only the update trigger is certain.
-      ["0:action:close", "0:validation:onchange", "update"],
+      ["0:action:close", "0:validation:onchange", "on update"],
       ["0:action:close", "1:determination:onquantity", "writes Quantity"],
-      ["0:action:purge", "0:validation:ondelete", "delete"],
+      ["0:action:purge", "0:validation:ondelete", "on delete"],
       // "copy" changes another business object.
     ]);
   });
