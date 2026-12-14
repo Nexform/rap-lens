@@ -1,10 +1,11 @@
 # RAP Lens architecture
 
-Status: draft. Sections 1 to 7 describe the target design. Section 8 is the
-host spike plan and section 9 records its results. The Eclipse spike (B1 to
-B9) has been run; the VS Code spike (A1 to A8) runs after the Eclipse client
-ships. Everything still marked "open (Ax)" or "open (Bx)" is decided by the
-spike, not before it.
+Status: sections 1 to 7 describe the design. Core, server, webview, CLI and
+the Eclipse client are built as described; the VS Code client is not built
+yet. Section 8 is the host spike plan and section 9 records its results.
+The Eclipse spike (B1 to B9) has been run; the VS Code spike (A1 to A8) runs
+after the Eclipse client ships. Everything still marked "open (Ax)" is
+decided by that spike, not before it.
 
 ## 1. What RAP Lens is
 
@@ -12,8 +13,8 @@ RAP Lens reads a RAP business object (behavior definition plus behavior
 pool) and shows two things inside the IDE:
 
 - A flow map: which determinations and validations run, on which trigger
-  and in which phase (interaction, save, draft Prepare), plus actions, side
-  effects and feature control.
+  and in which phase (interaction, save, draft Prepare), plus operations,
+  actions, side effects, feature control, numbering and the save option.
 - RAP-specific lint with stable rule IDs (RAP001, RAP002, ...).
 
 Hosts: SAP's ABAP Development Tools (ADT) for VS Code, ADT for Eclipse, and
@@ -36,7 +37,7 @@ Not in v1: writing to SAP, auto-fixes, projection and extension BDEFs.
    VS Code + ADT              Eclipse + ADT              abapGit folder / CI
  +--------------------+     +----------------------+     +------------------+
  | clients/vscode     |     | clients/eclipse      |     | packages/cli     |
- | LSP client,        |     | LSP4E or ADT glue,   |     | reads files,     |
+ | LSP client,        |     | editor glue,         |     | reads files,     |
  | webview panel      |     | markers, SWT Browser |     | SARIF / JSON     |
  +---------+----------+     +-----------+----------+     +--------+---------+
            |                            |                         |
@@ -57,7 +58,7 @@ Not in v1: writing to SAP, auto-fixes, projection and extension BDEFs.
  +------------------------------------------------------------------------+
 ```
 
-Both IDEs run the same `server.js` and the same webview bundle, built once.
+Both IDEs run the same `server.cjs` and the same webview bundle, built once.
 The clients only connect the host to these shared pieces.
 
 ## 3. Repository layout
@@ -79,26 +80,32 @@ Rule fixtures live next to the tests in
 
 ### 4.1 packages/core
 
-- Input is in-memory source text keyed by object: type, name and part (see
-  4.2). Core never sees paths or URIs and does no I/O.
+- Input is in-memory source text with the URI the host knows it by. Core
+  derives the object behind a URI (see 4.2) and does no I/O: it never opens
+  a path or a URI.
 - Tolerant BDEF parser. It recovers from syntax errors and keeps a source
   range on every node, so diagnostics and flow-map links point at the right
   line. A BDEF that is being edited is broken most of the time, so the
   parser must still return everything it understood. @abaplint/core has a
   BDEF parser, but it is strict: checked with 2.120.145, a single syntax
   error returns no tree, only a fallback list of entity names.
-- Behavior pool via @abaplint/core. It parses the class includes; core
-  extracts the handler and saver classes and their method declarations
-  (FOR DETERMINE, FOR VALIDATE, FOR MODIFY ... ACTION, FOR INSTANCE
-  FEATURES, ...). Checked with 2.120.145 on a synthetic pool: these
-  declarations parse with no unknown statements.
-- BO model: entities and aliases, implementation classes, determinations,
-  validations, actions, side effects, feature control and draft actions,
-  each with its source range.
+- Behavior pool via @abaplint/core. It splits the class includes into
+  statements; core extracts the classes that inherit from the RAP handler
+  and saver classes and their method declarations (FOR DETERMINE, FOR
+  VALIDATE, FOR MODIFY ... ACTION | CREATE | UPDATE | DELETE, FOR INSTANCE
+  FEATURES, FOR NUMBERING, FOR LOCK, FOR READ, ...) and the EML MODIFY
+  statements inside handler methods. Test methods and event handlers are
+  declared with FOR as well and are not handlers. Checked with 2.120.145 on
+  a synthetic pool: these declarations parse with no unknown statements.
+  The last result per include is kept, because parsing ABAP is the slowest
+  step and most analyses follow an edit of the BDEF only.
+- BO model: entities and aliases, implementation classes, operations,
+  determinations, validations, actions, side effects, feature control,
+  draft actions, numbering and the save option, each with its source range.
 - Rules are pure functions from model to findings. Each rule has an ID, a
   title, a default severity, a rationale, `docs/rules/<ID>.md`, fixtures,
-  and can be suppressed with a BDEF comment (syntax decided with the first
-  rule).
+  and can be suppressed with a BDEF comment: `// rap-lens-disable-next-line
+  RAP001` for the next line, `// rap-lens-disable RAP001` for the BDEF.
 - Graph: model to `FlowGraph` (nodes, edges, source ranges and unresolved
   references), with a `schemaVersion` field.
 - RAP semantics follow SAP's RAP documentation. Anything uncertain is
@@ -107,8 +114,9 @@ Rule fixtures live next to the tests in
 ### 4.2 Object names and file names
 
 Three naming schemes exist, and @abaplint/core knows only one of them.
-Core defines one canonical identity, (type, name, part), and maps every
-scheme to it in a single place.
+Core maps every scheme to one identity in a single place
+(`identifyDocument`): the object type, the candidate object names and the
+scope inside which documents see each other.
 
 | Part                         | ADT for VS Code (AFF)              | abapGit                        |
 | ---------------------------- | ---------------------------------- | ------------------------------ |
@@ -130,12 +138,12 @@ the path, so it does not depend on the names of the include files.
 - ADT for VS Code lists "File explorer integration (ABAP file format
   (AFF))", so the AFF column is expected there; A3 confirms it.
 - @abaplint/core 2.120.145 recognizes `.asbdef` and `.clas.locals_imp.abap`
-  and does not parse `.bdef.abdl`. Core's abaplint adapter renames parts to
-  abapGit names before handing them to abaplint.
-- Object identity of an opened document comes from the file name in its URI.
-  For a BDEF, the root entity name in the text is the fallback, since a BDEF
-  carries its root entity's name. In Eclipse the object type and name come
-  from the semantic file system path (B1).
+  and does not parse `.bdef.abdl`. Core parses BDEFs itself and hands every
+  class include to abaplint under one abapGit file name, whatever the host
+  calls it.
+- Object identity of an opened document comes from its URI: from the file
+  name for abapGit and AFF, from the semantic file system path in Eclipse
+  (B1).
 
 ### 4.3 packages/server
 
@@ -155,7 +163,8 @@ the path, so it does not depend on the names of the include files.
     class as unresolved and no error is raised.
 - Clients synchronize every ABAP source that is open, not only BDEFs. A
   class that is open is taken from its documents; `readObject` is only
-  asked for classes that are not.
+  asked for classes that are not. A change of a source re-analyzes only the
+  open BDEFs that are implemented in it.
 - Documents see each other only inside one scope: one ABAP project in
   Eclipse.
 - The server never reads disk or network. Its only inputs are the text from
@@ -168,12 +177,13 @@ the path, so it does not depend on the names of the include files.
 - One bundle (script and style) loaded by both IDEs, no network access:
   the page sets a strict Content Security Policy with no remote sources.
 - Small host bridge, the only host-specific seam in the UI:
-  - host to view: `graph`, `theme`
-  - view to host: `ready`, `refresh`, `reveal { uri, range }`
+  - host to view: `flowMap { result }`, `empty { text? }`, `theme { dark }`
+  - view to host: `ready`, `refresh`, `reveal { location }`
 - VS Code implements the bridge with `acquireVsCodeApi().postMessage`,
   Eclipse with `BrowserFunction` and `Browser.execute`.
-- Graph layout library: decided in the webview slice, with a one-line
-  justification like every dependency.
+- No graph layout library. The map is plain DOM: one lane per phase, one
+  card per element, relations as text on the cards and as highlighting.
+  The only state of the view is the pinned card.
 
 ### 4.5 packages/cli
 
@@ -184,7 +194,7 @@ the path, so it does not depend on the names of the include files.
 ### 4.6 clients/vscode
 
 - Built after the Eclipse client ships; A1 to A8 run first.
-- vscode-languageclient starts `server.js` on the extension host's own
+- vscode-languageclient starts `server.cjs` on the extension host's own
   Node, so the developer needs no Node install.
 - Document selector and activation events: open (A2).
 - `rapLens/readObject` resolves objects through `vscode.workspace.fs` only:
@@ -213,7 +223,8 @@ the path, so it does not depend on the names of the include files.
   packages/webview from the plug-in; JavaScript calls Java through
   `BrowserFunction` (B8).
 - Node runtime: the Wild Web Developer Node.js embedder, a p2 dependency
-  (B7).
+  (B7). The server starts with the first open BDEF and is shut down when
+  the plug-in stops.
 - `rapLens/readObject` answers from editors that are open in ADT. An object
   that is not open, or that the user may not read (HTTP 403 from the
   backend), comes back as `null` and shows as unresolved, with a hint to
@@ -237,15 +248,16 @@ the path, so it does not depend on the names of the include files.
 ## 6. Build, CI and release
 
 - npm workspaces, TypeScript strict, esbuild, Vitest, ESLint and Prettier.
-- `npm run build` produces `server.js` and the webview bundle once. The
+- `npm run build` produces `server.cjs` and the webview bundle once. The
   VSIX and the Eclipse plug-in copy the same files, so both IDEs ship
   identical server and UI code.
-- CI on every pull request: lint, test, build the VSIX with @vscode/vsce,
-  then `mvn verify` in `clients/eclipse` to build the p2 site. Both are kept
-  as workflow artifacts.
+- CI on every pull request: check, lint, test and build, then `mvn verify`
+  in `clients/eclipse` to build the p2 site, which is kept as a workflow
+  artifact. The VSIX build with @vscode/vsce joins with the VS Code client.
 - One SemVer version for all packages and both clients, and one
   CHANGELOG.md. Publishing to the VS Code Marketplace, Open VSX and the
-  Eclipse update site is done by the maintainer, not by CI.
+  Eclipse update site is done by the maintainer, not by CI; the steps are
+  in `docs/RELEASING.md`.
 
 ## 7. Invariants and how they are enforced
 
@@ -260,7 +272,9 @@ the path, so it does not depend on the names of the include files.
   justified in one line in its pull request.
 - ASCII-only source files: a CI check for non-ASCII bytes.
 - One version everywhere: a CI check that the package.json files,
-  MANIFEST.MF and pom.xml carry the same version.
+  MANIFEST.MF, feature.xml and the pom.xml files carry the same version.
+- One license text: the same check compares feature.xml with LICENSE.
+- One code style: Prettier formats and checks TypeScript and Java.
 
 ## 8. Spike plan
 

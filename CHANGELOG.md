@@ -27,3 +27,5 @@ and both IDE clients.
   unmanaged save), late numbering and the saver methods of each step.
 - Eclipse client: follows the file buffers of ADT editors, shows findings as
   problem markers and the flow map in a view; built with Tycho in CI.
+- Contributor documentation: CONTRIBUTING.md, SECURITY.md, issue forms and
+  the release steps in docs/RELEASING.md.
