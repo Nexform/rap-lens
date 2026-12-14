@@ -99,8 +99,8 @@ Rule fixtures live next to the tests in
   rule).
 - Graph: model to `FlowGraph` (nodes, edges, source ranges and unresolved
   references), with a `schemaVersion` field.
-- RAP semantics follow greltel/abap-llm-rulebook (abap_rap_patterns.md) and
-  SAP's RAP documentation. Anything uncertain is marked "verify in ADT".
+- RAP semantics follow SAP's RAP documentation. Anything uncertain is
+  marked "verify in ADT" and checked on a real system before a rule ships.
 
 ### 4.2 Object names and file names
 
