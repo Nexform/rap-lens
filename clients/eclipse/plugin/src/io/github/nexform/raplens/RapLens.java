@@ -1,5 +1,6 @@
 package io.github.nexform.raplens;
 
+import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Arrays;
@@ -19,7 +20,6 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
-
 import org.eclipse.core.filebuffers.FileBuffers;
 import org.eclipse.core.filebuffers.IFileBuffer;
 import org.eclipse.core.filebuffers.IFileBufferListener;
@@ -53,8 +53,6 @@ import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.ide.IDE;
 import org.eclipse.ui.texteditor.ITextEditor;
 
-import com.google.gson.JsonObject;
-
 /**
  * The Eclipse client. ADT keeps every open source in a text file buffer below
  * the project's ".adt" folder, so the client follows file buffers: it sends
@@ -72,6 +70,7 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
 
     /** One ADT source that is open in a file buffer. */
     private static final class Tracked {
+
         final String uri;
         final IFile file;
         final IDocument document;
@@ -104,8 +103,7 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
     private int serverStarts;
     private volatile String failure;
 
-    private RapLens() {
-    }
+    private RapLens() {}
 
     public static RapLens get() {
         return INSTANCE;
@@ -157,7 +155,12 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
     /** The URI of the behavior definition shown in an editor, if it is one. */
     Optional<String> behaviorDefinitionOf(IEditorPart editor) {
         IFile file = fileOf(editor);
-        return byUri.values().stream().filter(tracked -> tracked.bdef && tracked.file.equals(file)).map(tracked -> tracked.uri).findFirst();
+        return byUri
+            .values()
+            .stream()
+            .filter(tracked -> tracked.bdef && tracked.file.equals(file))
+            .map(tracked -> tracked.uri)
+            .findFirst();
     }
 
     CompletableFuture<JsonObject> flowMap(String uri, boolean refresh) {
@@ -169,16 +172,23 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
             }
             synchronize();
             if (session == null) {
-                result.completeExceptionally(new IllegalStateException(failure == null ? "The language server is not running." : failure));
+                result.completeExceptionally(
+                    new IllegalStateException(
+                        failure == null ? "The language server is not running." : failure
+                    )
+                );
                 return;
             }
-            session.server().flowMap(new Protocol.FlowMapParams(uri, refresh)).whenComplete((graph, error) -> {
-                if (error == null) {
-                    result.complete(graph);
-                } else {
-                    result.completeExceptionally(error);
-                }
-            });
+            session
+                .server()
+                .flowMap(new Protocol.FlowMapParams(uri, refresh))
+                .whenComplete((graph, error) -> {
+                    if (error == null) {
+                        result.complete(graph);
+                    } else {
+                        result.completeExceptionally(error);
+                    }
+                });
         });
         return result;
     }
@@ -202,7 +212,10 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
                 }
             }
             // Not the visible page of any editor, for example an include of a class: let the editor navigate.
-            IMarker marker = tracked.file.createMarker(IMarker.TEXT, Map.of(IMarker.CHAR_START, from, IMarker.CHAR_END, from + length));
+            IMarker marker = tracked.file.createMarker(
+                IMarker.TEXT,
+                Map.of(IMarker.CHAR_START, from, IMarker.CHAR_END, from + length)
+            );
             try {
                 IDE.openEditor(page, marker, true);
             } finally {
@@ -223,7 +236,11 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
     @Override
     public void bufferCreated(IFileBuffer buffer) {
         IPath location = buffer.getLocation();
-        if (!(buffer instanceof ITextFileBuffer textBuffer) || location == null || !Arrays.asList(location.segments()).contains(ADT_FOLDER)) {
+        if (
+            !(buffer instanceof ITextFileBuffer textBuffer) ||
+            location == null ||
+            !Arrays.asList(location.segments()).contains(ADT_FOLDER)
+        ) {
             return;
         }
         IFile file = FileBuffers.getWorkspaceFileAtLocation(location);
@@ -232,8 +249,14 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
         }
         URI locationUri = file.getLocationURI();
         String uri = locationUri == null ? "platform:/resource" + file.getFullPath() : locationUri.toString();
-        String extension = file.getFileExtension() == null ? "" : file.getFileExtension().toLowerCase(Locale.ROOT);
-        Tracked tracked = new Tracked(uri, file, textBuffer.getDocument(), BDEF_EXTENSIONS.contains(extension));
+        String extension =
+            file.getFileExtension() == null ? "" : file.getFileExtension().toLowerCase(Locale.ROOT);
+        Tracked tracked = new Tracked(
+            uri,
+            file,
+            textBuffer.getDocument(),
+            BDEF_EXTENSIONS.contains(extension)
+        );
         tracked.listener = new IDocumentListener() {
             @Override
             public void documentAboutToBeChanged(DocumentEvent event) {
@@ -264,7 +287,10 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
         Markers.clear(tracked.file);
         worker.execute(() -> {
             if (session != null && tracked.open) {
-                session.server().getTextDocumentService().didClose(new DidCloseTextDocumentParams(new TextDocumentIdentifier(tracked.uri)));
+                session
+                    .server()
+                    .getTextDocumentService()
+                    .didClose(new DidCloseTextDocumentParams(new TextDocumentIdentifier(tracked.uri)));
             }
         });
     }
@@ -318,7 +344,13 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
             byUri.values().forEach(tracked -> tracked.open = false);
         }
         if (session == null) {
-            if (serverStarts >= MAX_SERVER_STARTS || byUri.values().stream().noneMatch(tracked -> tracked.bdef)) {
+            if (
+                serverStarts >= MAX_SERVER_STARTS ||
+                byUri
+                    .values()
+                    .stream()
+                    .noneMatch(tracked -> tracked.bdef)
+            ) {
                 return;
             }
             serverStarts++;
@@ -328,7 +360,13 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
-            } catch (IOException | ExecutionException | TimeoutException | RuntimeException | LinkageError e) {
+            } catch (
+                IOException
+                | ExecutionException
+                | TimeoutException
+                | RuntimeException
+                | LinkageError e
+            ) {
                 failure = "The RAP Lens language server did not start: " + e.getMessage();
                 Log.error(failure, e);
                 return;
@@ -337,8 +375,19 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
         for (Tracked tracked : byUri.values()) {
             if (!tracked.open) {
                 tracked.open = true;
-                session.server().getTextDocumentService().didOpen(new DidOpenTextDocumentParams(
-                        new TextDocumentItem(tracked.uri, tracked.bdef ? "bdef" : "abap", tracked.version.get(), tracked.document.get())));
+                session
+                    .server()
+                    .getTextDocumentService()
+                    .didOpen(
+                        new DidOpenTextDocumentParams(
+                            new TextDocumentItem(
+                                tracked.uri,
+                                tracked.bdef ? "bdef" : "abap",
+                                tracked.version.get(),
+                                tracked.document.get()
+                            )
+                        )
+                    );
             }
         }
     }
@@ -348,9 +397,15 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
         if (session == null || !tracked.open || byUri.get(tracked.uri) != tracked) {
             return;
         }
-        session.server().getTextDocumentService().didChange(new DidChangeTextDocumentParams(
-                new VersionedTextDocumentIdentifier(tracked.uri, tracked.version.incrementAndGet()),
-                List.of(new TextDocumentContentChangeEvent(tracked.document.get()))));
+        session
+            .server()
+            .getTextDocumentService()
+            .didChange(
+                new DidChangeTextDocumentParams(
+                    new VersionedTextDocumentIdentifier(tracked.uri, tracked.version.incrementAndGet()),
+                    List.of(new TextDocumentContentChangeEvent(tracked.document.get()))
+                )
+            );
     }
 
     // ---- Requests and notifications from the server ----

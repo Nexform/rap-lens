@@ -8,8 +8,7 @@ final class Log {
 
     private static final ILog LOG = Platform.getLog(Log.class);
 
-    private Log() {
-    }
+    private Log() {}
 
     static void error(String message, Throwable error) {
         LOG.error(message, error);

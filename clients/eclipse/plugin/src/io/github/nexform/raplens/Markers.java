@@ -3,7 +3,6 @@ package io.github.nexform.raplens;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.resources.IResource;
@@ -26,22 +25,29 @@ final class Markers {
     static final String TYPE = "io.github.nexform.raplens.problem";
     private static final String SOURCE = "RAP Lens";
 
-    private Markers() {
-    }
+    private Markers() {}
 
     static void replace(IFile file, IDocument document, List<Diagnostic> diagnostics) {
         IWorkspace workspace = ResourcesPlugin.getWorkspace();
-        Job job = Job.create("Updating RAP Lens markers", (ICoreRunnable) monitor -> {
-            if (!file.exists()) {
-                return;
-            }
-            workspace.run((ICoreRunnable) inner -> {
-                file.deleteMarkers(TYPE, false, IResource.DEPTH_ZERO);
-                for (Diagnostic diagnostic : diagnostics) {
-                    file.createMarker(TYPE, attributes(document, diagnostic));
+        Job job = Job.create(
+            "Updating RAP Lens markers",
+            (ICoreRunnable) monitor -> {
+                if (!file.exists()) {
+                    return;
                 }
-            }, workspace.getRuleFactory().markerRule(file), IWorkspace.AVOID_UPDATE, monitor);
-        });
+                workspace.run(
+                    (ICoreRunnable) inner -> {
+                        file.deleteMarkers(TYPE, false, IResource.DEPTH_ZERO);
+                        for (Diagnostic diagnostic : diagnostics) {
+                            file.createMarker(TYPE, attributes(document, diagnostic));
+                        }
+                    },
+                    workspace.getRuleFactory().markerRule(file),
+                    IWorkspace.AVOID_UPDATE,
+                    monitor
+                );
+            }
+        );
         job.setSystem(true);
         job.schedule();
     }
@@ -55,7 +61,10 @@ final class Markers {
         return document.getLineOffset(position.getLine()) + Math.min(position.getCharacter(), lineLength);
     }
 
-    private static Map<String, Object> attributes(IDocument document, Diagnostic diagnostic) throws CoreException {
+    private static Map<String, Object> attributes(
+        IDocument document,
+        Diagnostic diagnostic
+    ) throws CoreException {
         Map<String, Object> attributes = new HashMap<>();
         String code = text(diagnostic.getCode());
         attributes.put(IMarker.MESSAGE, (code.isEmpty() ? "" : code + ": ") + text(diagnostic.getMessage()));
