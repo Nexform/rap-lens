@@ -162,6 +162,18 @@ ENDCLASS.`;
     expect(result.saverMethods).toEqual([]);
   });
 
+  it("parses an unchanged include once", () => {
+    const first = parsePool(pool);
+    expect(parsePool({ ...pool })).toBe(first);
+    const edited = parsePool({
+      uri: pool.uri,
+      text: pool.text.replace("METHOD settravelid.", "METHOD other."),
+    });
+    expect(edited).not.toBe(first);
+    expect(edited.handlers[6]?.implementation).toBeUndefined();
+    expect(parsePool(pool).handlers[6]?.implementation).toBeDefined();
+  });
+
   it("returns nothing for text that is not ABAP", () => {
     expect(parsePool({ uri: "x", text: "{ not abap ~~ ( " })).toEqual({
       behaviorClasses: [],

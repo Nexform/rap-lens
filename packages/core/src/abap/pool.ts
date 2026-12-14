@@ -82,6 +82,13 @@ const CLASS_IMPLEMENTATION = /^CLASS\s+([\w/]+)\s+IMPLEMENTATION\b/i;
 const METHODS = /^(?:CLASS-)?METHODS\s+([\w/]+)\s+(.*)$/is;
 const METHOD = /^METHOD\s+([\w/~]+)\s*\./i;
 const EML_MODIFY = /^MODIFY\s+(?:ENTITIES|ENTITY)\b/i;
+/**
+ * The last result per include. Most analyses follow an edit of the BDEF, with
+ * unchanged pools, and parsing ABAP is by far the slowest step. Callers must
+ * not change the result.
+ */
+const parsed = new Map<string, { text: string; pool: BehaviorPool }>();
+const PARSED_LIMIT = 32;
 const HANDLER_CLASS = "cl_abap_behavior_handler";
 const SAVER_CLASS = "cl_abap_behavior_saver";
 
@@ -93,6 +100,20 @@ const SAVER_CLASS = "cl_abap_behavior_saver";
  * methods (`FOR TESTING`) and event handlers (`FOR EVENT`) are not handlers.
  */
 export function parsePool(source: SourceFile): BehaviorPool {
+  const known = parsed.get(source.uri);
+  if (known?.text === source.text) {
+    return known.pool;
+  }
+  const pool = readPool(source);
+  parsed.delete(source.uri);
+  parsed.set(source.uri, { text: source.text, pool });
+  if (parsed.size > PARSED_LIMIT) {
+    parsed.delete(parsed.keys().next().value as string);
+  }
+  return pool;
+}
+
+function readPool(source: SourceFile): BehaviorPool {
   const handlers: HandlerMethod[] = [];
   const saverMethods: SaverMethod[] = [];
   const declared = new Map<string, HandlerMethod | SaverMethod>();

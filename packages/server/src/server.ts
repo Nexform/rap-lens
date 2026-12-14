@@ -58,7 +58,6 @@ export function startServer(connection: Connection): void {
   let queue: Promise<void> = Promise.resolve();
 
   const isBdef = (uri: string): boolean => identifyDocument(uri)?.type === "BDEF";
-  const scopeOf = (uri: string): string => identifyDocument(uri)?.scope ?? "";
 
   const openSources = (scope: string, className: string): SourceFile[] =>
     documents
@@ -132,12 +131,22 @@ export function startServer(connection: Connection): void {
     }
   };
 
+  /** Removes everything a closed BDEF contributed, also its own empty entry. */
+  const retract = (owner: string): void => {
+    publish(owner, []);
+    const owners = published.get(owner);
+    owners?.delete(owner);
+    if (owners?.size === 0) {
+      published.delete(owner);
+    }
+  };
+
   const analyzeBdef = async (uri: string): Promise<void> => {
     const document = documents.get(uri);
     if (!document) {
       return;
     }
-    const scope = scopeOf(uri);
+    const scope = identifyDocument(uri)?.scope ?? "";
     const cache = fetched.get(uri) ?? new Map<string, SourceFile[]>();
     fetched.set(uri, cache);
     for (const name of implementationClasses(parseBdef(document.getText()))) {
@@ -165,15 +174,27 @@ export function startServer(connection: Connection): void {
     return queue;
   };
 
+  /** The open BDEFs that an edit of this document can change: itself, or those implemented in the class. */
+  const affectedBy = (changed: string): string[] => {
+    const identity = identifyDocument(changed);
+    if (identity?.type === "BDEF") {
+      return [changed];
+    }
+    return documents
+      .all()
+      .filter((document) => {
+        const bdef = identifyDocument(document.uri);
+        return (
+          bdef?.type === "BDEF" &&
+          bdef.scope === identity?.scope &&
+          implementationClasses(parseBdef(document.getText())).some((name) => isSourceOfClass(identity, name))
+        );
+      })
+      .map((document) => document.uri);
+  };
+
   const schedule = (changed: string): void => {
-    const scope = scopeOf(changed);
-    const affected = isBdef(changed)
-      ? [changed]
-      : documents
-          .all()
-          .map((document) => document.uri)
-          .filter((uri) => isBdef(uri) && scopeOf(uri) === scope);
-    affected.forEach((uri) => pending.add(uri));
+    affectedBy(changed).forEach((uri) => pending.add(uri));
     clearTimeout(timer);
     timer = setTimeout(() => {
       const uris = [...pending];
@@ -198,8 +219,7 @@ export function startServer(connection: Connection): void {
       analyses.delete(document.uri);
       fetched.delete(document.uri);
       pending.delete(document.uri);
-      publish(document.uri, []);
-      published.get(document.uri)?.delete(document.uri);
+      retract(document.uri);
     } else {
       schedule(document.uri);
     }

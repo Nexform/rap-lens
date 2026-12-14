@@ -28,7 +28,9 @@ client.onRequest(READ_OBJECT, (params: ReadObjectParams) => {
   readRequests.push(params);
   return [];
 });
+let publications = 0;
 client.onNotification("textDocument/publishDiagnostics", (params: PublishDiagnosticsParams) => {
+  publications++;
   const at = waiting.findIndex((entry) => entry.uri === params.uri);
   if (at >= 0) {
     waiting.splice(at, 1)[0]?.resolve(params);
@@ -86,6 +88,15 @@ describe("language server", () => {
     await published;
     const result = await client.sendRequest<FlowMapResult | null>(FLOW_MAP, { uri: other });
     expect(result?.graph.entities[0]?.poolState).toBe("unresolved");
+  });
+
+  it("leaves a BDEF alone when a source changes that it does not use", async () => {
+    const before = publications;
+    await open(`${PROJECT}/classlib/classes/zcl_rl_unrelated/zcl_rl_unrelated.aclass`, "abap", "CLASS x.");
+    await open(`${PROJECT}/programs/programs/z_rl_report/z_rl_report.asprog`, "abap", "REPORT z_rl_report.");
+    // Longer than the debounce of the server: an analysis would have published by now.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(publications).toBe(before);
   });
 
   it("publishes rule findings after an edit, in the BDEF and in the pool", async () => {
