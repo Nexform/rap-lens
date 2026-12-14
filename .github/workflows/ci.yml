@@ -21,3 +21,34 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run smoke
+
+  eclipse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: npm ci
+      - run: npm run build
+      - run: npm run stage:eclipse
+      - name: Build the plug-in and the p2 update site
+        working-directory: clients/eclipse
+        shell: bash
+        run: mvn -B -ntp verify 2>&1 | tee build.log
+      - name: Report build errors
+        if: failure()
+        shell: bash
+        run: |
+          errors=$(grep -E "\[ERROR\]|Missing requirement|Cannot resolve" clients/eclipse/build.log | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=tycho::${errors}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rap-lens-eclipse-site
+          path: clients/eclipse/site/target/repository/

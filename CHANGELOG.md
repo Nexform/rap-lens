@@ -18,3 +18,5 @@ and both IDE clients.
   `rapLens/readObject`; sources come only from the client.
 - webview: flow-map UI with lanes for interaction, draft and the save
   sequence, related-element highlighting and links into the sources.
+- Eclipse client: follows the file buffers of ADT editors, shows findings as
+  problem markers and the flow map in a view; built with Tycho in CI.

@@ -21,7 +21,8 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "check": "node scripts/check-repo.mjs",
-    "smoke": "node scripts/smoke-server.mjs"
+    "smoke": "node scripts/smoke-server.mjs",
+    "stage:eclipse": "node scripts/stage-eclipse.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
