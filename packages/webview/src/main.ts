@@ -26,18 +26,25 @@ function post(message: ViewMessage, retries = HOST_RETRIES): void {
   }
 }
 
-function receive(message: HostMessage): void {
-  if (message?.type === "flowMap") {
-    renderFlowMap(root, message.result, post);
-  } else if (message?.type === "empty") {
-    renderMessage(root, message.text ?? "Open a behavior definition to see its flow map.");
-  } else if (message?.type === "theme") {
-    document.body.classList.toggle("dark", message.dark);
-    document.body.classList.toggle("light", !message.dark);
+/** Messages come from outside the bundle: whatever is not a host message is ignored. */
+function receive(message: HostMessage | null | undefined): void {
+  switch (message?.type) {
+    case "flowMap":
+      renderFlowMap(root, message.result, post);
+      break;
+    case "empty":
+      renderMessage(root, message.text ?? "Open a behavior definition to see its flow map.");
+      break;
+    case "theme":
+      document.body.classList.toggle("dark", message.dark);
+      document.body.classList.toggle("light", !message.dark);
+      break;
+    default:
+      break;
   }
 }
 
 window.rapLensReceive = receive;
-window.addEventListener("message", (event) => receive(event.data as HostMessage));
+window.addEventListener("message", (event) => receive(event.data as HostMessage | null | undefined));
 renderMessage(root, "Open a behavior definition to see its flow map.");
 post({ type: "ready" });

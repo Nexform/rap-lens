@@ -24,6 +24,8 @@ const card = (name: string) =>
 beforeEach(() => {
   root = document.createElement("div");
   posted = [];
+  // jsdom has no layout and does not scroll.
+  Element.prototype.scrollIntoView = () => undefined;
 });
 
 describe("renderFlowMap", () => {
