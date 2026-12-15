@@ -95,6 +95,7 @@ const KIND_LABELS: Record<FlowNode["kind"], string> = {
   determineAction: "determine action",
   draftAction: "draft action",
   prepare: "determine action",
+  event: "event",
 };
 
 function h<K extends keyof HTMLElementTagNameMap>(
@@ -226,6 +227,13 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
         ),
       node.handler && handlerLink(node.handler),
       node.handlerState === "missing" && h("div", "handler-missing", "No handler method found"),
+      ...(node.raisedIn ?? []).map((raise) =>
+        link(`raised in ${raise.className}~${raise.method}`, raise.location, "link handler"),
+      ),
+      // Only a statement about what was read: another include of the class may raise the event.
+      node.raisedIn?.length === 0 &&
+        owner.poolState === "resolved" &&
+        h("div", "not-raised", "No RAISE ENTITY EVENT found in the sources read"),
       ...findingsOf(node).map((finding) =>
         link(
           `${finding.ruleId}: ${finding.message}`,
@@ -314,7 +322,14 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
       { title: finalize.title, children: [...finalize.children, ...savers("finalize")] },
       { title: checkBeforeSave.title, children: [...checkBeforeSave.children, ...savers("checkBeforeSave")] },
       ...(adjustNumbers.length > 0 ? [{ title: "Adjust numbers", children: adjustNumbers }] : []),
-      { title: "Save", children: [h("p", "none", save), ...savers("save")] },
+      {
+        title: "Save",
+        children: [
+          h("p", "none", save),
+          ...savers("save"),
+          ...entity.nodes.filter((node) => node.lane === "save").map((node) => card(node, entity)),
+        ],
+      },
       ...(cleanup.length > 0 ? [{ title: "Cleanup", children: cleanup }] : []),
     ];
     return steps.map((step, index) => ({ ...step, title: `${index + 1}. ${step.title}` }));

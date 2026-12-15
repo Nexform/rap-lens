@@ -11,6 +11,7 @@
   --action: #7a3fc4;
   --operation: #57606a;
   --draft: #0a7d74;
+  --event: #a3246f;
   --warning: #8a5300;
   --error: #b3261e;
   --info: #0b5cad;
@@ -29,6 +30,7 @@
     --action: #c29bf5;
     --operation: #a3acb8;
     --draft: #4fc7bb;
+    --event: #f08cc0;
     --warning: #f0b65b;
     --error: #ff8a80;
     --info: #79b8ff;
@@ -48,6 +50,7 @@ body.light {
   --action: #7a3fc4;
   --operation: #57606a;
   --draft: #0a7d74;
+  --event: #a3246f;
   --warning: #8a5300;
   --error: #b3261e;
   --info: #0b5cad;
@@ -66,6 +69,7 @@ body.dark {
   --action: #c29bf5;
   --operation: #a3acb8;
   --draft: #4fc7bb;
+  --event: #f08cc0;
   --warning: #f0b65b;
   --error: #ff8a80;
   --info: #79b8ff;
@@ -293,6 +297,10 @@ button {
   --accent: var(--draft);
 }
 
+.kind-event {
+  --accent: var(--event);
+}
+
 .card-head {
   display: flex;
   flex-wrap: wrap;
@@ -354,6 +362,12 @@ button {
   margin-top: 4px;
   font-size: 12px;
   color: var(--warning);
+}
+
+.not-raised {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .finding {

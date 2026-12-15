@@ -67,11 +67,24 @@ export interface SaverMethod {
   implementation?: Range;
 }
 
+/** A `RAISE ENTITY EVENT <entity>~<event>` statement inside a method. */
+export interface EventRaise {
+  uri: string;
+  className: string;
+  method: string;
+  entity: string;
+  event: string;
+  /** Range of the statement. */
+  range: Range;
+}
+
 export interface BehaviorPool {
   /** Local classes that inherit from the RAP handler or saver class, in lower case. */
   behaviorClasses: string[];
   handlers: HandlerMethod[];
   saverMethods: SaverMethod[];
+  /** Raised events of every class in the include: a helper or the global class may raise them too. */
+  eventRaises: EventRaise[];
 }
 
 // abaplint picks the parser by file name; this one marks the text as local class implementations.
@@ -82,6 +95,7 @@ const CLASS_IMPLEMENTATION = /^CLASS\s+([\w/]+)\s+IMPLEMENTATION\b/i;
 const METHODS = /^(?:CLASS-)?METHODS\s+([\w/]+)\s+(.*)$/is;
 const METHOD = /^METHOD\s+([\w/~]+)\s*\./i;
 const EML_MODIFY = /^MODIFY\s+(?:ENTITIES|ENTITY)\b/i;
+const RAISE_EVENT = /^RAISE\s+ENTITY\s+EVENT\s+([\w/]+)~([\w/]+)/i;
 /**
  * The last result per include. Most analyses follow an edit of the BDEF, with
  * unchanged pools, and parsing ABAP is by far the slowest step. Callers must
@@ -116,6 +130,7 @@ export function parsePool(source: SourceFile): BehaviorPool {
 function readPool(source: SourceFile): BehaviorPool {
   const handlers: HandlerMethod[] = [];
   const saverMethods: SaverMethod[] = [];
+  const eventRaises: EventRaise[] = [];
   const declared = new Map<string, HandlerMethod | SaverMethod>();
   const superClasses = new Map<string, string>();
   /** Follows the superclasses that this include defines itself. */
@@ -132,6 +147,8 @@ function readPool(source: SourceFile): BehaviorPool {
   let definitionOf = "";
   let implementationOf = "";
   let current: HandlerMethod | undefined;
+  /** Name of the method whose implementation is being read, whatever its class. */
+  let methodName: string | undefined;
 
   for (const statement of statementsOf(source.text)) {
     if (statement.get() instanceof Comment) {
@@ -170,10 +187,21 @@ function readPool(source: SourceFile): BehaviorPool {
         method.implementation = range;
       }
       current = method && "modifies" in method ? method : undefined;
+      methodName = match[1] as string;
     } else if (/^ENDMETHOD\b/i.test(text)) {
       current = undefined;
+      methodName = undefined;
     } else if (current && EML_MODIFY.test(text)) {
       current.modifies.push(...toModifies(text, range));
+    } else if (methodName !== undefined && (match = RAISE_EVENT.exec(text))) {
+      eventRaises.push({
+        uri: source.uri,
+        className: implementationOf,
+        method: methodName,
+        entity: match[1] as string,
+        event: match[2] as string,
+        range,
+      });
     }
   }
   return {
@@ -182,6 +210,7 @@ function readPool(source: SourceFile): BehaviorPool {
     ),
     handlers: handlers.filter((handler) => inherits(handler.className, HANDLER_CLASS)),
     saverMethods: saverMethods.filter((saver) => inherits(saver.className, SAVER_CLASS)),
+    eventRaises,
   };
 }
 

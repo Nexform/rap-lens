@@ -179,6 +179,7 @@ ENDCLASS.`;
       behaviorClasses: [],
       handlers: [],
       saverMethods: [],
+      eventRaises: [],
     });
   });
 });
@@ -303,6 +304,63 @@ describe("analyze on an unmanaged BO", () => {
     expect(withSave("managed;", "with additional save")).toBe("additional");
     expect(withSave("managed with unmanaged save with full data;", "persistent table zx")).toBe("unmanaged");
     expect(withSave("managed with additional save;", "with unmanaged save")).toBe("unmanaged");
+  });
+});
+
+describe("analyze on business events", () => {
+  const order = fixture("events/z_r_rl_order.bdef.asbdef");
+  const locals = fixture("events/z_bp_rl_order.clas.locals_imp.abap");
+  const global = fixture("events/z_bp_rl_order.clas.abap");
+  const eventsOf = (sources: (typeof locals)[]) =>
+    analyze(order, () => sources).graph.entities[0]?.nodes.filter((node) => node.kind === "event");
+
+  it("puts events into the save step, with their parameter", () => {
+    expect(eventsOf([])).toMatchObject([
+      { name: "Released", lane: "save", badges: ["parameter Z_A_RL_ORDER_RELEASED"], handlerState: "none" },
+      { name: "Cancelled", lane: "save", badges: [], raisedIn: [] },
+      { name: "Archived", lane: "save", badges: [], raisedIn: [] },
+    ]);
+    expect(analyze(order, () => [locals, global]).findings).toEqual([]);
+  });
+
+  it("links every RAISE ENTITY EVENT statement, by entity name or alias and in any class of the pool", () => {
+    const [released, cancelled, archived] = eventsOf([locals, global]) ?? [];
+    expect(released?.raisedIn).toMatchObject([
+      { className: "lsc_order", method: "save_modified", location: { range: { start: { line: 27 } } } },
+      { className: "z_bp_rl_order", method: "raise_released", location: { uri: "z_bp_rl_order.clas.abap" } },
+    ]);
+    expect(cancelled?.raisedIn).toMatchObject([{ className: "lsc_order", method: "save_modified" }]);
+    expect(archived?.raisedIn).toEqual([]);
+  });
+
+  it("reads managed events and ignores a RAISE ENTITY EVENT for another business object", () => {
+    const { graph } = analyze(
+      {
+        uri: "z_x.bdef.asbdef",
+        text: `managed implementation in class zbp_x unique;
+define behavior for Z_X alias X
+{
+  managed event Changed parameter Z_A_CHANGED;
+}`,
+      },
+      () => [
+        {
+          uri: "zbp_x.clas.locals_imp.abap",
+          text: `CLASS lsc_x DEFINITION INHERITING FROM cl_abap_behavior_saver.
+  PROTECTED SECTION.
+    METHODS save_modified REDEFINITION.
+ENDCLASS.
+CLASS lsc_x IMPLEMENTATION.
+  METHOD save_modified.
+    RAISE ENTITY EVENT z_other~Changed FROM VALUE #( ).
+  ENDMETHOD.
+ENDCLASS.`,
+        },
+      ],
+    );
+    expect(graph.entities[0]?.nodes).toMatchObject([
+      { kind: "event", name: "Changed", badges: ["managed", "parameter Z_A_CHANGED"], raisedIn: [] },
+    ]);
   });
 });
 
