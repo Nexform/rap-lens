@@ -1,43 +1,4 @@
 :root {
-  color-scheme: light dark;
-  --bg: #ffffff;
-  --panel: #f6f7f9;
-  --fg: #1d2129;
-  --muted: #5c6470;
-  --border: #d5d9e0;
-  --link: #0b5cad;
-  --determination: #1f6feb;
-  --validation: #b35900;
-  --action: #7a3fc4;
-  --operation: #57606a;
-  --draft: #0a7d74;
-  --event: #a3246f;
-  --warning: #8a5300;
-  --error: #b3261e;
-  --info: #0b5cad;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1e1f22;
-    --panel: #26282c;
-    --fg: #e3e5e8;
-    --muted: #9aa2ad;
-    --border: #3a3d43;
-    --link: #79b8ff;
-    --determination: #6ea8ff;
-    --validation: #f0a35b;
-    --action: #c29bf5;
-    --operation: #a3acb8;
-    --draft: #4fc7bb;
-    --event: #f08cc0;
-    --warning: #f0b65b;
-    --error: #ff8a80;
-    --info: #79b8ff;
-  }
-}
-
-body.light {
   color-scheme: light;
   --bg: #ffffff;
   --panel: #f6f7f9;
@@ -56,7 +17,8 @@ body.light {
   --info: #0b5cad;
 }
 
-body.dark {
+/* Set by main.ts: the theme of the IDE, or of the system until the IDE has named one. */
+:root.dark {
   color-scheme: dark;
   --bg: #1e1f22;
   --panel: #26282c;
