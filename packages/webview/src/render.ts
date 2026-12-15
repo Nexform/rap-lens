@@ -1,13 +1,22 @@
 import type { FlowMapResult } from "@rap-lens/core";
-import { button, h, scrollTo } from "./dom";
+import { createCollapsing } from "./collapse";
+import { h } from "./dom";
 import { entitySection } from "./entity";
+import { createFilter } from "./filter";
+import { helpPanel } from "./help";
+import { createSelection } from "./selection";
+import { stateOf } from "./state";
+import { topBar, type TopBar } from "./topbar";
 import { createView, type Post } from "./view";
 
 export function renderMessage(root: HTMLElement, text: string): void {
   root.replaceChildren(h("p", "message", text));
 }
 
-/** Renders the flow map into `root`. */
+/**
+ * Renders the flow map into `root`. The map is rendered anew for every result;
+ * what the user has set up in the view is kept in its state and applied again.
+ */
 export function renderFlowMap(root: HTMLElement, result: FlowMapResult, post: Post): void {
   const { graph, findings } = result;
   if (!graph.supported) {
@@ -25,37 +34,68 @@ export function renderFlowMap(root: HTMLElement, result: FlowMapResult, post: Po
     );
     return;
   }
-  const view = createView(root, result, rootEntity, post);
-  const sections = graph.entities.map((entity) => entitySection(view, entity));
-  const count = `${findings.length} finding${findings.length === 1 ? "" : "s"}`;
+  const state = stateOf(root, graph.uri);
+  const filter = createFilter(root, state);
+  const collapsing = createCollapsing(state);
+  // The bar is built last, from the sections; the selection reports to it from the start.
+  const bar: { current?: TopBar } = {};
+  const selection = createSelection(root, graph, state, {
+    reveal(card) {
+      collapsing.expand(card.closest(".entity"));
+      if (card.hidden) {
+        filter.clear();
+      }
+    },
+    changed(id) {
+      bar.current?.showPinned(id);
+      measure();
+    },
+  });
+  const view = createView(result, rootEntity, post, { state, selection, collapsing });
+  const sections = graph.entities.map((entity, index) => entitySection(view, entity, index));
+  const help = helpPanel();
+  const top = topBar(view, sections, findings, filter, help, () => post({ type: "refresh" }));
+  bar.current = top;
+  // Scrolling to a card must leave it below the bar, however many lines the bar takes.
+  function measure(): void {
+    root.style.setProperty("--top-height", `${top.element.offsetHeight}px`);
+  }
+
+  const focus = focusIn(root);
   root.replaceChildren(
-    h(
-      "header",
-      "top",
-      h("h1", "", rootEntity.alias ?? rootEntity.name),
-      h("span", "chip", graph.implementationType),
-      graph.draft && h("span", "chip", graph.collaborativeDraft ? "collaborative draft" : "draft"),
-      graph.strict && h("span", "chip", graph.strictMode ? `strict(${graph.strictMode})` : "strict"),
-      graph.entities.length > 1 &&
-        h(
-          "nav",
-          "jump",
-          ...graph.entities.map((entity, index) =>
-            button("link jump-to", entity.alias ?? entity.name, "Scroll to this entity", () =>
-              scrollTo(sections[index]),
-            ),
-          ),
-        ),
-      findings.length > 0
-        ? button("link summary has-findings", count, "Scroll to the first finding", () =>
-            scrollTo(root.querySelector(".finding")?.closest(".card")),
-          )
-        : h("span", "summary", count),
-      button("refresh", "Refresh", "Analyze again and read the behavior pool again", () =>
-        post({ type: "refresh" }),
-      ),
-    ),
+    top.element,
+    help,
     ...sections,
+    h("p", "message no-match", "Nothing on the map contains these words."),
   );
-  view.selection.restore();
+  filter.apply();
+  selection.restore();
+  focus?.restore();
+  window.onresize = measure;
+}
+
+/** What has the keyboard focus, in terms that outlive a render: the filter, or a card. */
+function focusIn(root: HTMLElement): { restore(): void } | undefined {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !root.contains(active)) {
+    return undefined;
+  }
+  if (active instanceof HTMLInputElement) {
+    const { selectionStart, selectionEnd } = active;
+    return {
+      restore() {
+        const input = root.querySelector("input");
+        input?.focus();
+        input?.setSelectionRange(selectionStart, selectionEnd);
+      },
+    };
+  }
+  const id = active.classList.contains("card") ? active.dataset.id : undefined;
+  return {
+    restore() {
+      [...root.querySelectorAll<HTMLElement>(".card")]
+        .find((card) => card.dataset.id === id)
+        ?.focus({ preventScroll: true });
+    },
+  };
 }

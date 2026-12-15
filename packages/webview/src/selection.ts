@@ -1,5 +1,6 @@
 import type { FlowGraph } from "@rap-lens/core";
 import { scrollTo } from "./dom";
+import type { ViewState } from "./state";
 
 /**
  * Which card the user looks at. Pointing at a card or focusing it lights up
@@ -11,17 +12,27 @@ export interface Selection {
   attach(id: string, card: HTMLElement): void;
   /** Pins the card of a node and scrolls to it. */
   select(id: string): void;
+  clear(): void;
+  /** The cards with the given ids, in the order of the ids. */
+  cardsOf(ids: string[]): HTMLElement[];
   /** Call once all cards exist: applies the pin that a render of the same BDEF left behind. */
   restore(): void;
 }
 
-/** The pinned card of each view. It is the only state of a view and survives a refresh of the same BDEF. */
-const pins = new WeakMap<HTMLElement, { uri: string; id: string }>();
+export interface SelectionHooks {
+  /** Before a card is selected from elsewhere: whatever hides it has to give way. */
+  reveal: (card: HTMLElement) => void;
+  /** After the pinned card has changed. */
+  changed: (id: string | undefined) => void;
+}
 
-export function createSelection(root: HTMLElement, graph: FlowGraph): Selection {
+export function createSelection(
+  root: HTMLElement,
+  graph: FlowGraph,
+  state: ViewState,
+  hooks: SelectionHooks,
+): Selection {
   const cards = new Map<string, HTMLElement>();
-  const pin = pins.get(root);
-  let pinned = pin?.uri === graph.uri ? pin.id : undefined;
 
   const highlight = (id: string | undefined): void => {
     const edges = id ? graph.edges.filter((edge) => (edge.from === id) !== (edge.to === id)) : [];
@@ -47,46 +58,47 @@ export function createSelection(root: HTMLElement, graph: FlowGraph): Selection 
     }
   };
 
-  const setPinned = (id: string | undefined): void => {
-    pinned = id;
-    if (id === undefined) {
-      pins.delete(root);
-    } else {
-      pins.set(root, { uri: graph.uri, id });
-    }
-    highlight(pinned);
+  const pin = (id: string | undefined): void => {
+    state.pinned = id;
+    cards.forEach((card, cardId) => card.toggleAttribute("aria-current", cardId === id));
+    highlight(id);
+    hooks.changed(id);
   };
 
   return {
     attach(id, card) {
       card.tabIndex = 0;
+      card.dataset.id = id;
       card.addEventListener("mouseenter", () => highlight(id));
-      card.addEventListener("mouseleave", () => highlight(pinned));
+      card.addEventListener("mouseleave", () => highlight(state.pinned));
       card.addEventListener("focusin", () => highlight(id));
-      card.addEventListener("focusout", () => highlight(pinned));
-      const togglePin = (): void => setPinned(pinned === id ? undefined : id);
-      card.addEventListener("click", togglePin);
+      card.addEventListener("focusout", () => highlight(state.pinned));
+      const toggle = (): void => pin(state.pinned === id ? undefined : id);
+      card.addEventListener("click", toggle);
       card.addEventListener("keydown", (event) => {
         if (event.target === card && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
-          togglePin();
+          toggle();
         }
       });
       cards.set(id, card);
     },
     select(id) {
-      setPinned(id);
-      scrollTo(cards.get(id));
-    },
-    restore() {
-      if (pinned !== undefined && !cards.has(pinned)) {
-        setPinned(undefined);
+      const card = cards.get(id);
+      if (card) {
+        hooks.reveal(card);
+        pin(id);
+        scrollTo(card);
       }
-      highlight(pinned);
+    },
+    clear: () => pin(undefined),
+    cardsOf: (ids) => ids.flatMap((id) => cards.get(id) ?? []),
+    restore() {
+      pin(state.pinned !== undefined && cards.has(state.pinned) ? state.pinned : undefined);
       // Assigned, not added: every render replaces the handler of the one before.
       root.onclick = (event) => {
         if (event.target === root) {
-          setPinned(undefined);
+          pin(undefined);
         }
       };
     },

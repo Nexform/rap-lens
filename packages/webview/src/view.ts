@@ -1,7 +1,9 @@
 import type { Finding, FlowEntity, FlowGraph, FlowLocation, FlowMapResult, FlowNode } from "@rap-lens/core";
+import type { Collapsing } from "./collapse";
 import { h } from "./dom";
 import type { ViewMessage } from "./messages";
-import { createSelection, type Selection } from "./selection";
+import type { Selection } from "./selection";
+import type { ViewState } from "./state";
 
 export type Post = (message: ViewMessage) => void;
 
@@ -10,7 +12,9 @@ export interface View {
   graph: FlowGraph;
   /** The root entity of the business object. */
   rootEntity: FlowEntity;
+  state: ViewState;
   selection: Selection;
+  collapsing: Collapsing;
   /** A button that shows a source position in the editor. */
   link: (text: string, location: FlowLocation, className?: string) => HTMLButtonElement;
   /** The node with this id, if the map has one. */
@@ -18,13 +22,19 @@ export interface View {
   /** The name of a node as the BDEF writes it from another entity: `Child~name`. */
   nameFrom: (id: string, from: FlowEntity) => string;
   findingsOf: (node: FlowNode) => Finding[];
+  /** The node whose declaration starts at this position of the BDEF: findings are anchored there. */
+  nodeAt: (anchor: Finding["anchor"]) => FlowNode | undefined;
 }
 
+const isAt = (node: FlowNode, anchor: Finding["anchor"]): boolean =>
+  anchor.start.line === node.location.range.start.line &&
+  anchor.start.character === node.location.range.start.character;
+
 export function createView(
-  root: HTMLElement,
   { graph, findings }: FlowMapResult,
   rootEntity: FlowEntity,
   post: Post,
+  parts: Pick<View, "state" | "selection" | "collapsing">,
 ): View {
   const owners = new Map(
     graph.entities.flatMap((entity) => entity.nodes.map((node) => [node.id, { entity, node }] as const)),
@@ -32,7 +42,7 @@ export function createView(
   return {
     graph,
     rootEntity,
-    selection: createSelection(root, graph),
+    ...parts,
     link: (text, location, className = "link") => {
       const element = h("button", className, text);
       element.type = "button";
@@ -53,11 +63,7 @@ export function createView(
         ? target.node.name
         : `${target.entity.alias ?? target.entity.name}~${target.node.name}`;
     },
-    findingsOf: (node) =>
-      findings.filter(
-        (finding) =>
-          finding.anchor.start.line === node.location.range.start.line &&
-          finding.anchor.start.character === node.location.range.start.character,
-      ),
+    findingsOf: (node) => findings.filter((finding) => isAt(node, finding.anchor)),
+    nodeAt: (anchor) => [...owners.values()].find(({ node }) => isAt(node, anchor))?.node,
   };
 }

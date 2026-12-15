@@ -38,6 +38,13 @@ and both IDE clients.
   such a row selects that card, also in another entity.
 - Flow map: `authorization` of operations and actions as a badge, and the
   strict mode with its number.
+- Flow map: a filter (press `/`), entities and field lists that fold, a
+  count of findings that goes from finding to finding, and a help panel.
+  Filter, folded parts and the selected card are kept while the behavior
+  definition is edited.
+- Flow map: lanes lie in one column where the view is too narrow for them
+  side by side; on wide views the controls end where the entities end. A
+  projection has no empty save lane.
 - Eclipse client: follows the file buffers of ADT editors, shows findings as
   problem markers and the flow map in a view; built with Tycho in CI.
 - Contributor documentation: CONTRIBUTING.md, SECURITY.md, issue forms and
