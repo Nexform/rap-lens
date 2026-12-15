@@ -20,6 +20,10 @@ export interface ParseIssue {
 export type ImplementationType =
   "managed" | "unmanaged" | "abstract" | "projection" | "interface" | "extension" | "unknown";
 export type FeatureControl = "instance" | "global";
+/** `with additional save` or `with unmanaged save`; a managed BO saves itself without them. */
+export type SaveOption = "additional" | "unmanaged";
+/** `early numbering` or `late numbering` in the entity header. */
+export type Numbering = "early" | "late";
 
 export interface Triggers {
   create: boolean;
@@ -167,6 +171,8 @@ export interface Entity {
   implementationClass?: Name;
   persistentTable?: Name;
   draftTable?: Name;
+  saveOption?: SaveOption;
+  numbering?: Numbering;
   authorizationMaster: string[];
   elements: Element[];
   range: Range;
@@ -176,6 +182,8 @@ export interface BdefDocument {
   implementationType: ImplementationType;
   /** `implementation in class` from the header. */
   implementationClass?: Name;
+  /** Save option from the header; it applies to every entity that names none. */
+  saveOption?: SaveOption;
   strict: boolean;
   draft: boolean;
   entities: Entity[];

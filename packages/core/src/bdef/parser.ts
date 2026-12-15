@@ -9,6 +9,7 @@ import type {
   ImplementationType,
   Name,
   ParseIssue,
+  SaveOption,
   SideEffect,
   SideEffectItem,
   Triggers,
@@ -219,12 +220,26 @@ function applyHeader(statement: Statement, document: BdefDocument): void {
   if (classAt >= 0 && classToken?.kind === "word") {
     document.implementationClass = toName(classToken);
   }
+  const saveOption = saveOptionAt(words, words.indexOf("with"));
+  if (saveOption) {
+    document.saveOption = saveOption;
+  }
   if (words[0] === "strict") {
     document.strict = true;
   }
   if (words[0] === "with" && words.at(-1) === "draft") {
     document.draft = true;
   }
+}
+
+/** Reads `with additional save` or `with unmanaged save` at the given word. */
+function saveOptionAt(words: string[], at: number): SaveOption | undefined {
+  const option = words[at + 1];
+  return words[at] === "with" &&
+    words[at + 2] === "save" &&
+    (option === "additional" || option === "unmanaged")
+    ? option
+    : undefined;
 }
 
 function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undefined {
@@ -246,6 +261,14 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
       assign(entity, "draftTable", cursor.word());
     } else if (cursor.accept("authorization", "master")) {
       entity.authorizationMaster = [...cursor.attributes().keys()];
+    } else if (cursor.accept("with", "additional", "save")) {
+      entity.saveOption = "additional";
+    } else if (cursor.accept("with", "unmanaged", "save")) {
+      entity.saveOption = "unmanaged";
+    } else if (cursor.accept("early", "numbering")) {
+      entity.numbering = "early";
+    } else if (cursor.accept("late", "numbering")) {
+      entity.numbering = "late";
     } else {
       cursor.next();
     }

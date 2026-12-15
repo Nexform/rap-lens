@@ -20,5 +20,10 @@ and both IDE clients.
   `rapLens/readObject`; sources come only from the client.
 - webview: flow-map UI with lanes for interaction, draft and the save
   sequence, related-element highlighting and links into the sources.
+- Flow map for unmanaged business objects: standard operations and creates
+  by association link to their handler methods; early numbering, lock and
+  read handlers are listed with the entity.
+- Flow map: the save sequence names the save option (managed, additional or
+  unmanaged save), late numbering and the saver methods of each step.
 - Eclipse client: follows the file buffers of ADT editors, shows findings as
   problem markers and the flow map in a view; built with Tycho in CI.

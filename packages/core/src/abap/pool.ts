@@ -8,23 +8,34 @@ export type HandlerKind =
   | "validation"
   | "action"
   | "function"
+  | "operation"
   | "features"
   | "authorization"
   | "precheck"
+  | "numbering"
+  | "lock"
+  | "read"
   | "other";
 
-/** `FOR <entity>~<name>` in a handler method declaration. */
+/** What a handler method implements: `FOR <entity>~<name>`, or a standard operation of an entity. */
 export interface HandlerTarget {
-  kind: "determination" | "validation" | "action" | "function";
+  kind: "determination" | "validation" | "action" | "function" | "create" | "update" | "delete";
   entity: string;
+  /** Element name. For standard operations: the association of a create by association, else empty. */
   name: string;
 }
 
-/** An EML MODIFY statement inside a handler method. */
+/** One `ENTITY ...` part of an EML MODIFY statement inside a handler method. */
 export interface EmlModify {
+  /** Range of the whole statement. */
   range: Range;
-  /** Entity named by `ENTITY <name>`; undefined for the short form. */
+  /** Root entity of `MODIFY ENTITIES OF <root>`; undefined for the short form `MODIFY ENTITY`. */
+  root?: string;
+  /** Undefined if the statement names no entity, as in the dynamic form. */
   entity?: string;
+  /** Standard operations on the entity itself; a create by association is not listed. */
+  operations: ("create" | "update" | "delete")[];
+  /** Fields of `UPDATE FIELDS ( ... )`. Empty if the statement does not list them. */
   fields: string[];
   actions: string[];
 }
@@ -36,8 +47,10 @@ export interface HandlerMethod {
   kind: HandlerKind;
   /** `instance` or `global` for feature control and authorization handlers. */
   scope?: "instance" | "global";
-  /** Entity of a feature control, authorization or precheck handler. */
+  /** Entity of a feature control, authorization, precheck, numbering, lock or read handler. */
   entity?: string;
+  /** Association of a numbering or read handler that works by association. */
+  association?: string;
   /** Operations of a precheck handler. */
   operations: string[];
   targets: HandlerTarget[];
@@ -50,6 +63,8 @@ export interface SaverMethod {
   uri: string;
   className: string;
   method: Name;
+  /** The `METHOD <name>.` statement, if the implementation was found. */
+  implementation?: Range;
 }
 
 export interface BehaviorPool {
@@ -80,7 +95,7 @@ const SAVER_CLASS = "cl_abap_behavior_saver";
 export function parsePool(source: SourceFile): BehaviorPool {
   const handlers: HandlerMethod[] = [];
   const saverMethods: SaverMethod[] = [];
-  const byKey = new Map<string, HandlerMethod>();
+  const declared = new Map<string, HandlerMethod | SaverMethod>();
   const superClasses = new Map<string, string>();
   /** Follows the superclasses that this include defines itself. */
   const inherits = (className: string, base: string): boolean => {
@@ -118,30 +133,26 @@ export function parsePool(source: SourceFile): BehaviorPool {
         range: nameToken ? toRange(nameToken.getStart(), nameToken.getEnd()) : range,
       };
       const declaration = match[2] as string;
+      const key = `${definitionOf}~${method.text.toLowerCase()}`;
       if (/^FOR\b/i.test(declaration)) {
         const handler = toHandler(source.uri, definitionOf, method, declaration);
         handlers.push(handler);
-        byKey.set(`${definitionOf}~${method.text.toLowerCase()}`, handler);
+        declared.set(key, handler);
       } else if (/^REDEFINITION\b/i.test(declaration)) {
-        saverMethods.push({ uri: source.uri, className: definitionOf, method });
+        const saver: SaverMethod = { uri: source.uri, className: definitionOf, method };
+        saverMethods.push(saver);
+        declared.set(key, saver);
       }
     } else if ((match = METHOD.exec(text))) {
-      current = byKey.get(`${implementationOf}~${(match[1] as string).toLowerCase()}`);
-      if (current) {
-        current.implementation = range;
+      const method = declared.get(`${implementationOf}~${(match[1] as string).toLowerCase()}`);
+      if (method) {
+        method.implementation = range;
       }
+      current = method && "modifies" in method ? method : undefined;
     } else if (/^ENDMETHOD\b/i.test(text)) {
       current = undefined;
     } else if (current && EML_MODIFY.test(text)) {
-      const entity = /\bENTITY\s+([\w/]+)\s+(?:UPDATE|CREATE|DELETE|EXECUTE)\b/i.exec(text)?.[1];
-      current.modifies.push({
-        range,
-        ...(entity ? { entity } : {}),
-        fields: [...text.matchAll(/\bUPDATE\s+(?:SET\s+)?FIELDS\s*\(([^)]*)\)/gi)].flatMap((fields) =>
-          (fields[1] as string).split(/\s+/).filter(Boolean),
-        ),
-        actions: [...text.matchAll(/\bEXECUTE\s+(\w+)/gi)].map((action) => action[1] as string),
-      });
+      current.modifies.push(...toModifies(text, range));
     }
   }
   return {
@@ -165,6 +176,15 @@ function statementsOf(text: string) {
   }
 }
 
+// `Entity` or `Entity\_Association` after a keyword such as `FOR CREATE`.
+const OPERAND = String.raw`([\w/]+)(?:\s*\\\s*([\w/]+))?`;
+const ELEMENT_TARGET = /\bFOR\s+([\w/]+)~([\w/]+)/gi;
+const ACTION_TARGET = /\bFOR\s+ACTION\s+([\w/]+)~([\w/]+)/gi;
+const FUNCTION_TARGET = /\bFOR\s+FUNCTION\s+([\w/]+)~([\w/]+)/gi;
+const OPERATION_TARGET = new RegExp(String.raw`\bFOR\s+(CREATE|UPDATE|DELETE)\s+${OPERAND}`, "gi");
+const READ_TARGET = new RegExp(String.raw`\bFOR\s+READ\s+${OPERAND}`, "i");
+const LOCK_TARGET = /\bFOR\s+LOCK\s+([\w/]+)/i;
+
 function toHandler(uri: string, className: string, method: Name, declaration: string): HandlerMethod {
   const handler: HandlerMethod = {
     uri,
@@ -175,43 +195,89 @@ function toHandler(uri: string, className: string, method: Name, declaration: st
     targets: [],
     modifies: [],
   };
-  const targets = (kind: HandlerTarget["kind"], pattern: RegExp): HandlerTarget[] =>
-    [...declaration.matchAll(pattern)].map((target) => ({
-      kind,
+  // `FOR MODIFY IMPORTING ...`: the first two words name the kind, the rest names what is handled.
+  const [, kind = "", rest = ""] =
+    /^FOR\s+((?:\w+\s+ON\s+\w+|INSTANCE\s+\w+|GLOBAL\s+\w+|\w+))\b(.*)$/is.exec(declaration) ?? [];
+  const elements = (targetKind: "determination" | "validation" | "action" | "function", pattern: RegExp) =>
+    [...rest.matchAll(pattern)].map((target): HandlerTarget => ({
+      kind: targetKind,
       entity: target[1] as string,
       name: target[2] as string,
     }));
-  const guard = /^FOR\s+(INSTANCE|GLOBAL)\s+(FEATURES|AUTHORIZATION)\b/i.exec(declaration);
-  if (/^FOR\s+DETERMINE\s+ON\s+(?:MODIFY|SAVE)\b/i.test(declaration)) {
+  const operations = [...rest.matchAll(OPERATION_TARGET)].map((target): HandlerTarget => ({
+    kind: (target[1] as string).toLowerCase() as "create" | "update" | "delete",
+    entity: target[2] as string,
+    name: target[3] ?? "",
+  }));
+  const guard = /^(INSTANCE|GLOBAL)\s+(FEATURES|AUTHORIZATION)$/i.exec(kind);
+  if (/^DETERMINE\s+ON\s+(?:MODIFY|SAVE)$/i.test(kind)) {
     handler.kind = "determination";
-    handler.targets = targets("determination", /\bFOR\s+([\w/]+)~([\w/]+)/gi);
-  } else if (/^FOR\s+VALIDATE\s+ON\s+SAVE\b/i.test(declaration)) {
+    handler.targets = elements("determination", ELEMENT_TARGET);
+  } else if (/^VALIDATE\s+ON\s+SAVE$/i.test(kind)) {
     handler.kind = "validation";
-    handler.targets = targets("validation", /\bFOR\s+([\w/]+)~([\w/]+)/gi);
+    handler.targets = elements("validation", ELEMENT_TARGET);
   } else if (guard) {
     handler.kind = guard[2]?.toUpperCase() === "FEATURES" ? "features" : "authorization";
     handler.scope = guard[1]?.toUpperCase() === "GLOBAL" ? "global" : "instance";
-    assignEntity(handler, /\bREQUEST\s+\w+\s+FOR\s+([\w/]+)/i.exec(declaration)?.[1]);
-  } else if (/^FOR\s+PRECHECK\b/i.test(declaration)) {
+    assign(handler, "entity", /\bREQUEST\s+\w+\s+FOR\s+([\w/]+)/i.exec(rest)?.[1]);
+  } else if (/^PRECHECK$/i.test(kind)) {
     handler.kind = "precheck";
-    handler.targets = targets("action", /\bFOR\s+ACTION\s+([\w/]+)~([\w/]+)/gi);
-    const operations = [...declaration.matchAll(/\bFOR\s+(CREATE|UPDATE|DELETE)\s+([\w/]+)/gi)];
-    handler.operations = operations.map((operation) => (operation[1] as string).toLowerCase());
-    assignEntity(handler, operations[0]?.[2] ?? handler.targets[0]?.entity);
-  } else if (/^FOR\s+MODIFY\b/i.test(declaration)) {
-    handler.targets = targets("action", /\bFOR\s+ACTION\s+([\w/]+)~([\w/]+)/gi);
-    handler.kind = handler.targets.length > 0 ? "action" : "other";
-  } else if (/^FOR\s+READ\b/i.test(declaration)) {
-    handler.targets = targets("function", /\bFOR\s+FUNCTION\s+([\w/]+)~([\w/]+)/gi);
-    handler.kind = handler.targets.length > 0 ? "function" : "other";
+    handler.targets = elements("action", ACTION_TARGET);
+    handler.operations = operations.map((operation) => operation.kind);
+    assign(handler, "entity", operations[0]?.entity ?? handler.targets[0]?.entity);
+  } else if (/^NUMBERING$/i.test(kind)) {
+    handler.kind = "numbering";
+    assign(handler, "entity", operations[0]?.entity);
+    assign(handler, "association", operations[0]?.name);
+  } else if (/^LOCK$/i.test(kind)) {
+    handler.kind = "lock";
+    assign(handler, "entity", LOCK_TARGET.exec(rest)?.[1]);
+  } else if (/^MODIFY$/i.test(kind)) {
+    const actions = elements("action", ACTION_TARGET);
+    handler.targets = [...actions, ...operations];
+    handler.kind = actions.length > 0 ? "action" : operations.length > 0 ? "operation" : "other";
+  } else if (/^READ$/i.test(kind)) {
+    const read = READ_TARGET.exec(rest);
+    handler.targets = elements("function", FUNCTION_TARGET);
+    handler.kind = handler.targets.length > 0 ? "function" : read ? "read" : "other";
+    assign(handler, "entity", read?.[1]);
+    assign(handler, "association", read?.[2]);
   }
   return handler;
 }
 
-function assignEntity(handler: HandlerMethod, entity: string | undefined): void {
-  if (entity) {
-    handler.entity = entity;
+function assign(handler: HandlerMethod, key: "entity" | "association", value: string | undefined): void {
+  if (value) {
+    handler[key] = value;
   }
+}
+
+const ENTITY_PART = /\bENTITY\s+(?:IN\s+LOCAL\s+MODE\s+)?([\w/]+)/gi;
+const EML_OPERATIONS = [
+  ["create", /(?:^|\s)CREATE\s+(?:FIELDS|SET|FROM|AUTO)\b/i],
+  ["update", /(?:^|\s)UPDATE\s+(?:FIELDS|SET|FROM)\b/i],
+  ["delete", /(?:^|\s)DELETE\s+FROM\b/i],
+] as const;
+
+/** Splits an EML MODIFY statement into its `ENTITY ...` parts. */
+function toModifies(text: string, range: Range): EmlModify[] {
+  const root = /^MODIFY\s+ENTITIES\s+OF\s+([\w/]+)/i.exec(text)?.[1];
+  const parts = [...text.matchAll(ENTITY_PART)];
+  const describe = (entity: string | undefined, body: string): EmlModify => ({
+    range,
+    ...(root ? { root } : {}),
+    ...(entity ? { entity } : {}),
+    operations: EML_OPERATIONS.filter(([, pattern]) => pattern.test(body)).map(([operation]) => operation),
+    fields: [...body.matchAll(/\bUPDATE\s+FIELDS\s*\(([^)]*)\)/gi)].flatMap((fields) =>
+      (fields[1] as string).split(/\s+/).filter(Boolean),
+    ),
+    actions: [...body.matchAll(/\bEXECUTE\s+([\w/]+)/gi)].map((action) => action[1] as string),
+  });
+  return parts.length === 0
+    ? [describe(undefined, text)]
+    : parts.map((part, index) =>
+        describe(part[1], text.slice(part.index + part[0].length, parts[index + 1]?.index)),
+      );
 }
 
 interface AbaplintPosition {

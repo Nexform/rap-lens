@@ -6,12 +6,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ViewMessage } from "../src/messages";
 import { renderFlowMap } from "../src/render";
 
-const fixture = (name: string) => ({
-  uri: name,
-  text: readFileSync(join(__dirname, "../../core/test/fixtures/travel", name), "utf8"),
+const fixture = (path: string) => ({
+  uri: path.split("/").at(-1) as string,
+  text: readFileSync(join(__dirname, "../../core/test/fixtures", path), "utf8"),
 });
-const bdef = fixture("z_r_rl_travel.bdef.asbdef");
-const pool = fixture("z_bp_rl_travel.clas.locals_imp.abap");
+const bdef = fixture("travel/z_r_rl_travel.bdef.asbdef");
+const pool = fixture("travel/z_bp_rl_travel.clas.locals_imp.abap");
 
 let root: HTMLElement;
 let posted: ViewMessage[];
@@ -94,6 +94,83 @@ describe("renderFlowMap", () => {
     expect(root.querySelector(".hint")?.textContent).toBe("Open Z_BP_RL_TRAVEL to link handler methods.");
   });
 
+  it("shows operation handlers, entity handlers and the save steps of an unmanaged BO", () => {
+    const invoice = fixture("unmanaged/z_r_rl_invoice.bdef.asbdef");
+    const invoicePool = fixture("unmanaged/z_bp_rl_invoice.clas.locals_imp.abap");
+    renderFlowMap(
+      root,
+      analyze(invoice, () => [invoicePool]),
+      post,
+    );
+    const [header, item] = [...root.querySelectorAll<HTMLElement>(".entity")];
+    expect(card("_Item").querySelector(".kind")?.textContent).toBe("create by association");
+    expect(card("_Item").querySelector(".handler")?.textContent).toBe("lhc_invoice~cba_item");
+    expect(card("create").querySelector(".handler")?.textContent).toBe("lhc_invoice~create");
+    expect([...(header?.querySelectorAll(".entity-handler") ?? [])].map((chip) => chip.textContent)).toEqual([
+      "global authorization",
+      "instance features",
+      "precheck create",
+      "early numbering _Item",
+      "lock",
+      "read",
+      "read _Item",
+    ]);
+    const steps = (entity: HTMLElement | undefined) =>
+      [...(entity?.querySelectorAll(".lane:last-child h4") ?? [])].map((title) => title.textContent);
+    expect(steps(header)).toEqual([
+      "1. Finalize: determinations on save",
+      "2. Check before save: validations",
+      "3. Adjust numbers",
+      "4. Save",
+      "5. Cleanup",
+    ]);
+    const saverLinks = [...(header?.querySelectorAll(".lane:last-child .group") ?? [])].map((group) =>
+      [...group.querySelectorAll(".saver")].map((saver) => saver.textContent),
+    );
+    expect(saverLinks).toEqual([
+      ["finalize"],
+      ["check_before_save"],
+      ["adjust_numbers"],
+      ["save"],
+      ["cleanup"],
+    ]);
+    expect(header?.querySelector(".lane:last-child")?.textContent).toContain("Late numbering");
+    expect(header?.querySelector(".lane:last-child")?.textContent).toContain("Save by the saver class");
+    // Without late numbering the item still shows adjust_numbers, because the saver class redefines it.
+    expect(steps(item)).toHaveLength(5);
+    expect(item?.querySelector(".lane:last-child")?.textContent).not.toContain("Late numbering");
+    // The item has "early numbering" in the BDEF, and no numbering handler of its own to link.
+    expect(item?.querySelector(".entity-head .badge")?.textContent).toBe("early numbering");
+  });
+
+  it("names the save option and writes elements of other entities as Entity~name", () => {
+    const text = `managed with additional save implementation in class zbp_x unique;
+with draft;
+define behavior for Z_X alias X
+{
+  validation check on save { create; }
+  draft determine action Prepare { validation check; validation Item ~ check; }
+}
+define behavior for Z_X_ITEM alias Item with unmanaged save
+{
+  validation check on save { create; }
+}`;
+    renderFlowMap(
+      root,
+      analyze({ uri: "x", text }, () => []),
+      post,
+    );
+    expect([...card("Prepare").querySelectorAll(".lead")].map((lead) => lead.textContent)).toEqual([
+      "\u2192 check (executes)",
+      "\u2192 Item~check (executes)",
+    ]);
+    const saves = [...root.querySelectorAll(".lane:last-child .group:last-child p")];
+    expect(saves.map((save) => save.textContent)).toEqual([
+      "Managed save, then the additional save in save_modified",
+      "Unmanaged save in save_modified",
+    ]);
+  });
+
   it("explains unsupported and empty behavior definitions", () => {
     renderFlowMap(
       root,
@@ -101,6 +178,12 @@ describe("renderFlowMap", () => {
       post,
     );
     expect(root.textContent).toContain("of type projection");
+    renderFlowMap(
+      root,
+      analyze({ uri: "x", text: "abstract;\ndefine behavior for Z_D { }" }, () => []),
+      post,
+    );
+    expect(root.textContent).toContain("of type abstract");
     renderFlowMap(
       root,
       analyze({ uri: "x", text: "managed;" }, () => []),

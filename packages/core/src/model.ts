@@ -1,4 +1,4 @@
-import { parsePool, type HandlerMethod, type SaverMethod } from "./abap/pool";
+import { parsePool, type HandlerMethod, type HandlerTarget, type SaverMethod } from "./abap/pool";
 import type { BdefDocument, Element, Entity } from "./bdef/ast";
 import { parseBdef } from "./bdef/parser";
 import type { SourceFile } from "./source";
@@ -28,9 +28,19 @@ export interface BusinessObject {
   document: BdefDocument;
   poolFor(entity: Entity, element?: Element): EntityPool;
   handlerFor(entity: Entity, element: Element): HandlerMethod | undefined;
-  /** Feature control, authorization and precheck handlers of an entity. */
-  guardsFor(entity: Entity): HandlerMethod[];
+  /** Handlers of the entity as a whole: feature control, authorization, precheck, numbering, lock and read. */
+  entityHandlersFor(entity: Entity): HandlerMethod[];
 }
+
+/** Kinds of handlers that belong to an entity as a whole, in the order they are listed. */
+const ENTITY_HANDLERS: readonly HandlerMethod["kind"][] = [
+  "authorization",
+  "features",
+  "precheck",
+  "numbering",
+  "lock",
+  "read",
+];
 
 export const sameName = (left: string, right: string): boolean => left.toLowerCase() === right.toLowerCase();
 
@@ -52,6 +62,25 @@ export function implementationClasses(document: BdefDocument): string[] {
     ]),
   ];
   return [...new Set(names.flatMap((name) => (name ? [name.text.toLowerCase()] : [])))];
+}
+
+/** How a handler method declaration addresses an element: `FOR ACTION Entity~name`, `FOR CREATE Entity\_Assoc`. */
+function targetOf(element: Element): Pick<HandlerTarget, "kind" | "name"> | undefined {
+  switch (element.kind) {
+    case "operation":
+      return { kind: element.operation, name: "" };
+    case "association":
+      return element.create ? { kind: "create", name: element.name.text } : undefined;
+    case "action":
+      return { kind: element.flavor, name: element.name.text };
+    case "draftAction":
+      return { kind: "action", name: element.name.text };
+    case "determination":
+    case "validation":
+      return { kind: element.kind, name: element.name.text };
+    default:
+      return undefined;
+  }
 }
 
 export function buildBusinessObject(source: SourceFile, lookup: PoolLookup): BusinessObject {
@@ -91,27 +120,28 @@ export function buildBusinessObject(source: SourceFile, lookup: PoolLookup): Bus
     document,
     poolFor,
     handlerFor(entity, element) {
-      const kind =
-        element.kind === "action" ? element.flavor : element.kind === "draftAction" ? "action" : element.kind;
-      if (!("name" in element)) {
-        return undefined;
-      }
-      return poolFor(entity, element).handlers.find((handler) =>
-        handler.targets.some(
-          (target) =>
-            target.kind === kind &&
-            sameName(target.name, element.name.text) &&
-            refersTo(entity, target.entity),
-        ),
+      const wanted = targetOf(element);
+      return (
+        wanted &&
+        poolFor(entity, element).handlers.find((handler) =>
+          handler.targets.some(
+            (target) =>
+              target.kind === wanted.kind &&
+              sameName(target.name, wanted.name) &&
+              refersTo(entity, target.entity),
+          ),
+        )
       );
     },
-    guardsFor(entity) {
-      return poolFor(entity).handlers.filter(
-        (handler) =>
-          (handler.kind === "features" || handler.kind === "authorization" || handler.kind === "precheck") &&
-          handler.entity !== undefined &&
-          refersTo(entity, handler.entity),
-      );
+    entityHandlersFor(entity) {
+      return poolFor(entity)
+        .handlers.filter(
+          (handler) =>
+            ENTITY_HANDLERS.includes(handler.kind) &&
+            handler.entity !== undefined &&
+            refersTo(entity, handler.entity),
+        )
+        .sort((left, right) => ENTITY_HANDLERS.indexOf(left.kind) - ENTITY_HANDLERS.indexOf(right.kind));
     },
   };
 }

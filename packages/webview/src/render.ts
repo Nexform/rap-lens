@@ -17,10 +17,17 @@ interface Group {
   accepts(node: FlowNode): boolean;
 }
 
+interface Section {
+  title: string;
+  children: Child[];
+}
+
 interface Lane {
   title: string;
   note: string;
   draftOnly?: boolean;
+  /** The groups are the steps of the save sequence: they are numbered, and the save itself follows. */
+  saveSequence?: boolean;
   groups: Group[];
 }
 
@@ -34,7 +41,7 @@ const LANES: readonly Lane[] = [
     title: "Interaction",
     note: "Runs with each modify request, before anything is saved.",
     groups: [
-      { title: "Operations", accepts: byKind("operation") },
+      { title: "Operations", accepts: byKind("operation", "association") },
       { title: "Actions and functions", accepts: byKind("action", "function", "determineAction") },
       { title: "Determinations on modify", accepts: byKind("determination") },
     ],
@@ -51,15 +58,36 @@ const LANES: readonly Lane[] = [
   {
     title: "Save sequence",
     note: "Runs once per save, in this order.",
+    saveSequence: true,
     groups: [
-      { title: "1. Finalize: determinations on save", accepts: (node) => node.lane === "finalize" },
-      { title: "2. Check before save: validations", accepts: byKind("validation") },
+      { title: "Finalize: determinations on save", accepts: (node) => node.lane === "finalize" },
+      { title: "Check before save: validations", accepts: byKind("validation") },
     ],
   },
 ];
 
+const SAVE_OPTIONS: Record<FlowEntity["save"], string> = {
+  managed: "Managed save",
+  additional: "Managed save, then the additional save in save_modified",
+  unmanaged: "Unmanaged save in save_modified",
+};
+
+type SaveStep = "finalize" | "checkBeforeSave" | "adjustNumbers" | "save" | "cleanup";
+
+/** The step of the save sequence in which each method of the saver class runs. */
+const SAVER_METHODS: Record<string, SaveStep> = {
+  finalize: "finalize",
+  check_before_save: "checkBeforeSave",
+  adjust_numbers: "adjustNumbers",
+  save: "save",
+  save_modified: "save",
+  cleanup: "cleanup",
+  cleanup_finalize: "cleanup",
+};
+
 const KIND_LABELS: Record<FlowNode["kind"], string> = {
   operation: "operation",
+  association: "create by association",
   action: "action",
   function: "function",
   determination: "determination",
@@ -91,7 +119,7 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
   if (!graph.supported) {
     renderMessage(
       root,
-      `Flow maps cover managed, unmanaged and abstract behavior definitions. This one is of type ${graph.implementationType}.`,
+      `Flow maps cover managed and unmanaged behavior definitions. This one is of type ${graph.implementationType}.`,
     );
     return;
   }
@@ -114,9 +142,19 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
   };
   const handlerLink = (handler: FlowHandler): HTMLButtonElement =>
     link(`${handler.className}~${handler.method}`, handler.location, "link handler");
-  const names = new Map(
-    graph.entities.flatMap((entity) => entity.nodes.map((node) => [node.id, node.name] as const)),
+  const owners = new Map(
+    graph.entities.flatMap((entity) => entity.nodes.map((node) => [node.id, { entity, node }] as const)),
   );
+  /** The name of a node as the BDEF writes it from another entity: `Child~name`. */
+  const nameFrom = (id: string, from: FlowEntity): string => {
+    const target = owners.get(id);
+    if (!target) {
+      return "?";
+    }
+    return target.entity === from
+      ? target.node.name
+      : `${target.entity.alias ?? target.entity.name}~${target.node.name}`;
+  };
   const findingsOf = (node: FlowNode): Finding[] =>
     findings.filter(
       (finding) =>
@@ -145,7 +183,7 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
     }
   };
 
-  const card = (node: FlowNode): HTMLElement => {
+  const card = (node: FlowNode, owner: FlowEntity): HTMLElement => {
     const outgoing = graph.edges.filter(
       (edge: FlowEdge) => edge.from === node.id && edge.kind !== "triggers",
     );
@@ -168,7 +206,7 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
           "ul",
           "leads",
           ...outgoing.map((edge) =>
-            h("li", `lead lead-${edge.kind}`, `\u2192 ${names.get(edge.to) ?? "?"} (${edge.label})`),
+            h("li", `lead lead-${edge.kind}`, `\u2192 ${nameFrom(edge.to, owner)} (${edge.label})`),
           ),
         ),
       node.handler && handlerLink(node.handler),
@@ -198,37 +236,61 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
     if (definition.draftOnly && !graph.draft) {
       return false;
     }
-    const groups = definition.groups.map((group) => {
-      const nodes = entity.nodes.filter(group.accepts);
-      return h(
-        "section",
-        "group",
-        h("h4", "", group.title),
-        ...(nodes.length > 0 ? nodes.map(card) : [h("p", "none", "None")]),
-      );
-    });
-    const save =
-      definition.title === "Save sequence" &&
-      h(
-        "section",
-        "group",
-        h("h4", "", "3. Save"),
-        entity.saverMethods.length > 0
-          ? h("div", "chips", ...entity.saverMethods.map(handlerLink))
-          : h(
-              "p",
-              "none",
-              graph.implementationType === "managed" ? "Managed save" : "Save by the implementation class",
-            ),
-      );
+    const groups = definition.groups.map((group): Section => ({
+      title: group.title,
+      children: entity.nodes.filter(group.accepts).map((node) => card(node, entity)),
+    }));
+    const sections = definition.saveSequence ? saveSequence(groups, entity) : groups;
     return h(
       "div",
       "lane",
       h("h3", "", definition.title),
       h("p", "lane-note", definition.note),
-      ...groups,
-      save,
+      ...sections.map(({ title, children }) =>
+        h(
+          "section",
+          "group",
+          h("h4", "", title),
+          ...(children.length > 0 ? children : [h("p", "none", "None")]),
+        ),
+      ),
     );
+  };
+
+  /** Completes the save lane: numbered steps, each with the saver methods that run in it. */
+  const saveSequence = (groups: Section[], entity: FlowEntity): Section[] => {
+    const savers = (step: SaveStep): Child[] => {
+      const methods = entity.saverMethods.filter(
+        (saver) => (SAVER_METHODS[saver.method.toLowerCase()] ?? "save") === step,
+      );
+      return methods.length > 0
+        ? [
+            h(
+              "div",
+              "chips",
+              ...methods.map((saver) => link(saver.method, saver.location, "link chip saver")),
+            ),
+          ]
+        : [];
+    };
+    const [finalize, checkBeforeSave] = groups as [Section, Section];
+    const adjustNumbers = [
+      ...(entity.numbering === "late"
+        ? [h("p", "none", "Late numbering: the final keys are assigned here.")]
+        : []),
+      ...savers("adjustNumbers"),
+    ];
+    const save =
+      graph.implementationType === "unmanaged" ? "Save by the saver class" : SAVE_OPTIONS[entity.save];
+    const cleanup = savers("cleanup");
+    const steps: Section[] = [
+      { title: finalize.title, children: [...finalize.children, ...savers("finalize")] },
+      { title: checkBeforeSave.title, children: [...checkBeforeSave.children, ...savers("checkBeforeSave")] },
+      ...(adjustNumbers.length > 0 ? [{ title: "Adjust numbers", children: adjustNumbers }] : []),
+      { title: "Save", children: [h("p", "none", save), ...savers("save")] },
+      ...(cleanup.length > 0 ? [{ title: "Cleanup", children: cleanup }] : []),
+    ];
+    return steps.map((step, index) => ({ ...step, title: `${index + 1}. ${step.title}` }));
   };
 
   const entity = (model: FlowEntity): HTMLElement => {
@@ -248,7 +310,13 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
         link(model.alias ?? model.name, model.location, "link entity-title"),
         model.alias !== undefined && h("span", "entity-name", model.name),
         pool !== undefined && h("span", `chip pool pool-${model.poolState}`, pool),
-        ...model.guards.map((guard) => link(guard.label, guard.handler.location, "link chip guard")),
+        // The handler link below says the same once the pool is known.
+        model.numbering === "early" &&
+          !model.entityHandlers.some((handler) => handler.label.startsWith("early numbering")) &&
+          h("span", "chip badge", "early numbering"),
+        ...model.entityHandlers.map((handler) =>
+          link(handler.label, handler.handler.location, "link chip entity-handler"),
+        ),
       ),
       hints[model.poolState] !== "" && h("p", "hint", hints[model.poolState]),
       h("div", "lanes", ...LANES.map((definition) => lane(definition, model))),

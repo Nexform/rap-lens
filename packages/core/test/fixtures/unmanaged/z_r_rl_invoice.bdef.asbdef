@@ -1,0 +1,33 @@
+unmanaged implementation in class z_bp_rl_invoice unique;
+strict ( 2 );
+
+define behavior for Z_R_RL_INVOICE alias Invoice
+late numbering
+lock master
+authorization master ( global )
+etag master LastChangedAt
+{
+  create ( precheck );
+  update;
+  delete;
+
+  field ( readonly ) InvoiceID, Status;
+
+  action post result [1] $self;
+
+  association _Item { create ( features : instance ); }
+}
+
+define behavior for Z_R_RL_INVOICE_ITEM alias Item
+early numbering
+lock dependent by _Invoice
+authorization dependent by _Invoice
+etag dependent by _Invoice
+{
+  update;
+  delete;
+
+  field ( readonly ) InvoiceID, ItemID;
+
+  association _Invoice;
+}

@@ -9,12 +9,12 @@ import {
   parsePool,
 } from "../src/index";
 
-const read = (name: string) => ({
-  uri: name,
-  text: readFileSync(new URL(`./fixtures/travel/${name}`, import.meta.url), "utf8"),
+const fixture = (path: string) => ({
+  uri: path.split("/").at(-1) as string,
+  text: readFileSync(new URL(`./fixtures/${path}`, import.meta.url), "utf8"),
 });
-const bdef = read("z_r_rl_travel.bdef.asbdef");
-const pool = read("z_bp_rl_travel.clas.locals_imp.abap");
+const bdef = fixture("travel/z_r_rl_travel.bdef.asbdef");
+const pool = fixture("travel/z_bp_rl_travel.clas.locals_imp.abap");
 
 describe("identifyDocument", () => {
   it("reads abapGit and ABAP file format names", () => {
@@ -111,6 +111,35 @@ ENDCLASS.`;
     expect(result.saverMethods).toMatchObject([{ className: "lsc_x", method: { text: "save_modified" } }]);
   });
 
+  it("splits an EML MODIFY statement into its entities, with root, operations and fields", () => {
+    const text = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+  PRIVATE SECTION.
+    METHODS run FOR MODIFY IMPORTING keys FOR ACTION X~run.
+ENDCLASS.
+CLASS lhc_x IMPLEMENTATION.
+  METHOD run.
+    MODIFY ENTITIES OF z_x IN LOCAL MODE
+      ENTITY X UPDATE FIELDS ( Status Total ) WITH VALUE #( ( %tky = keys[ 1 ]-%tky ) )
+               EXECUTE recalc FROM CORRESPONDING #( keys )
+      ENTITY Item UPDATE SET FIELDS WITH VALUE #( ( Quantity = 1 ) )
+                  DELETE FROM VALUE #( ( %tky = keys[ 1 ]-%tky ) ).
+    MODIFY ENTITY IN LOCAL MODE z_x CREATE FIELDS ( Status ) WITH VALUE #( ( Status = 'N' ) ).
+    MODIFY ENTITIES OF z_x ENTITY X CREATE BY \\_Item FIELDS ( Quantity ) WITH VALUE #( ).
+    MODIFY ENTITIES OPERATIONS operations.
+  ENDMETHOD.
+ENDCLASS.`;
+    const [run] = parsePool({ uri: "x", text }).handlers;
+    expect(run?.modifies).toMatchObject([
+      { root: "z_x", entity: "X", operations: ["update"], fields: ["Status", "Total"], actions: ["recalc"] },
+      { root: "z_x", entity: "Item", operations: ["update", "delete"], fields: [], actions: [] },
+      { entity: "z_x", operations: ["create"], fields: [], actions: [] },
+      { root: "z_x", entity: "X", operations: [], fields: [], actions: [] },
+      { operations: [], fields: [], actions: [] },
+    ]);
+    expect(run?.modifies[2]).not.toHaveProperty("root");
+    expect(run?.modifies[4]).not.toHaveProperty("entity");
+  });
+
   it("counts only classes that inherit from the RAP handler or saver class", () => {
     const text = `CLASS lcl_base DEFINITION INHERITING FROM cl_abap_behavior_handler ABSTRACT.
 ENDCLASS.
@@ -188,7 +217,7 @@ describe("analyze on the travel BO", () => {
   });
 
   it("lists guards and side effects", () => {
-    expect(entity?.guards.map((guard) => guard.label)).toEqual([
+    expect(entity?.entityHandlers.map((handler) => handler.label)).toEqual([
       "global authorization",
       "instance authorization",
       "instance features",
@@ -205,6 +234,63 @@ describe("analyze on the travel BO", () => {
     expect(alone?.nodes.find((candidate) => candidate.name === "validateDates")?.handlerState).toBe(
       "unknown",
     );
+  });
+});
+
+describe("analyze on an unmanaged BO", () => {
+  const invoice = fixture("unmanaged/z_r_rl_invoice.bdef.asbdef");
+  const invoicePool = fixture("unmanaged/z_bp_rl_invoice.clas.locals_imp.abap");
+  const { graph, findings } = analyze(invoice, () => [invoicePool]);
+  const [header, item] = graph.entities;
+  const handlerOf = (entity: typeof header, name: string) =>
+    entity?.nodes.find((candidate) => candidate.name === name)?.handler?.method;
+
+  it("links standard operations and creates by association to their handler methods", () => {
+    expect(findings).toEqual([]);
+    expect(header?.nodes.map((node) => [node.kind, node.name, node.handler?.method])).toEqual([
+      ["operation", "create", "create"],
+      ["operation", "update", "change"],
+      ["operation", "delete", "change"],
+      ["action", "post", "post"],
+      ["association", "_Item", "cba_item"],
+    ]);
+    expect(header?.nodes.at(-1)).toMatchObject({ lane: "interaction", badges: ["features: instance"] });
+    expect([handlerOf(item, "update"), handlerOf(item, "delete")]).toEqual(["update", "delete"]);
+  });
+
+  it("lists the handlers of an entity and the saver methods in the order of the save sequence", () => {
+    expect(header?.entityHandlers.map((handler) => handler.label)).toEqual([
+      "global authorization",
+      "instance features",
+      "precheck create",
+      "early numbering _Item",
+      "lock",
+      "read",
+      "read _Item",
+    ]);
+    expect(item?.entityHandlers.map((handler) => handler.label)).toEqual(["read"]);
+    expect(header?.saverMethods.map((saver) => saver.method)).toEqual([
+      "finalize",
+      "check_before_save",
+      "adjust_numbers",
+      "save",
+      "cleanup",
+    ]);
+    // Saver methods link to their implementation, not to the declaration.
+    expect(header?.saverMethods[0]?.location.range.start.line).toBe(98);
+  });
+
+  it("reads numbering and the save option", () => {
+    expect([header?.numbering, item?.numbering]).toEqual(["late", "early"]);
+    expect(header?.save).toBe("managed");
+    const withSave = (header: string, entity: string) =>
+      analyze(
+        { uri: "z_x.bdef.asbdef", text: `${header}\ndefine behavior for Z_X alias X ${entity} { create; }` },
+        () => [],
+      ).graph.entities[0]?.save;
+    expect(withSave("managed;", "with additional save")).toBe("additional");
+    expect(withSave("managed with unmanaged save with full data;", "persistent table zx")).toBe("unmanaged");
+    expect(withSave("managed with additional save;", "with unmanaged save")).toBe("unmanaged");
   });
 });
 
@@ -271,6 +357,55 @@ ENDCLASS.`;
       ["0:determination:calcnet", "0:determination:calcgross", "writes NetAmount"],
       ["0:determination:calcnet", "0:validation:checkgross", "update"],
       ["0:determination:calcgross", "0:validation:checkgross", "writes GrossAmount"],
+    ]);
+  });
+
+  it("follows the entity, the operation and the BO of each EML MODIFY part", () => {
+    const text = `managed implementation in class zbp_x unique;
+define behavior for Z_X alias X
+{
+  update;
+  action close;
+  action purge;
+  action copy;
+  determination onStatus on modify { field Status; }
+  validation onChange on save { update; }
+  validation onDelete on save { delete; }
+}
+define behavior for Z_X_ITEM alias Item
+{
+  determination onQuantity on modify { field Quantity; }
+}`;
+    const handlers = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+  PRIVATE SECTION.
+    METHODS close FOR MODIFY IMPORTING keys FOR ACTION X~close.
+    METHODS purge FOR MODIFY IMPORTING keys FOR ACTION X~purge.
+    METHODS copy FOR MODIFY IMPORTING keys FOR ACTION X~copy.
+ENDCLASS.
+CLASS lhc_x IMPLEMENTATION.
+  METHOD close.
+    MODIFY ENTITIES OF z_x IN LOCAL MODE
+      ENTITY X UPDATE SET FIELDS WITH VALUE #( ( Status = 'C' ) )
+      ENTITY Item UPDATE FIELDS ( Quantity ) WITH VALUE #( ( Quantity = 0 ) ).
+  ENDMETHOD.
+  METHOD purge.
+    MODIFY ENTITIES OF z_x IN LOCAL MODE ENTITY X DELETE FROM CORRESPONDING #( keys ).
+  ENDMETHOD.
+  METHOD copy.
+    MODIFY ENTITIES OF z_other ENTITY X UPDATE FIELDS ( Status ) WITH VALUE #( ( Status = 'N' ) ).
+  ENDMETHOD.
+ENDCLASS.`;
+    const { graph } = analyze({ uri: "z_x.bdef.asbdef", text }, () => [
+      { uri: "zbp_x.clas.locals_imp.abap", text: handlers },
+    ]);
+    expect(
+      graph.edges.filter((edge) => edge.kind === "writes").map((edge) => [edge.from, edge.to, edge.label]),
+    ).toEqual([
+      // The fields of UPDATE SET FIELDS are not known, so only the update trigger is certain.
+      ["0:action:close", "0:validation:onchange", "update"],
+      ["0:action:close", "1:determination:onquantity", "writes Quantity"],
+      ["0:action:purge", "0:validation:ondelete", "delete"],
+      // "copy" changes another business object.
     ]);
   });
 
