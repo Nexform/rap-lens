@@ -241,10 +241,9 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
           const fields = modify.fields.filter((field) =>
             target.triggers.fields.some((trigger) => sameName(trigger.text, field)),
           );
+          const operation = modify.operations.find((candidate) => target.triggers[candidate]);
           const label =
-            fields.length > 0
-              ? `writes ${fields.join(", ")}`
-              : (modify.operations.find((operation) => target.triggers[operation]) ?? "");
+            fields.length > 0 ? `writes ${fields.join(", ")}` : operation ? `on ${operation}` : "";
           if (label) {
             edges.push({
               from: ids.get(element) as string,
@@ -319,9 +318,8 @@ function badgesOf(element: Element): string[] {
   const badges = ["internal", "static", "factory", "precheck", "optimized"].filter(
     (flag) => flags[flag] === true,
   );
-  const features = flags.features ?? flags.createFeatures;
-  if (typeof features === "string") {
-    badges.push(`features: ${features}`);
+  if (typeof flags.features === "string") {
+    badges.push(`features: ${flags.features}`);
   }
   if (element.kind === "draftAction" && element.additionalImplementation) {
     badges.push("additional implementation");
