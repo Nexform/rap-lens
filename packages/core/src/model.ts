@@ -1,5 +1,11 @@
-import { parsePool, type HandlerMethod, type HandlerTarget, type SaverMethod } from "./abap/pool";
-import type { BdefDocument, Element, Entity } from "./bdef/ast";
+import {
+  parsePool,
+  type EventRaise,
+  type HandlerMethod,
+  type HandlerTarget,
+  type SaverMethod,
+} from "./abap/pool";
+import type { BdefDocument, BusinessEvent, Element, Entity } from "./bdef/ast";
 import { parseBdef } from "./bdef/parser";
 import type { SourceFile } from "./source";
 
@@ -17,6 +23,7 @@ export interface EntityPool {
   state: PoolState;
   handlers: HandlerMethod[];
   saverMethods: SaverMethod[];
+  eventRaises: EventRaise[];
 }
 
 /** Returns every available source text of a class; empty if the class is not reachable. */
@@ -30,6 +37,8 @@ export interface BusinessObject {
   handlerFor(entity: Entity, element: Element): HandlerMethod | undefined;
   /** Handlers of the entity as a whole: feature control, authorization, precheck, numbering, lock and read. */
   entityHandlersFor(entity: Entity): HandlerMethod[];
+  /** The `RAISE ENTITY EVENT` statements for an event, in any implementation class of the BDEF. */
+  raisesOf(entity: Entity, event: BusinessEvent): EventRaise[];
 }
 
 /** Kinds of handlers that belong to an entity as a whole, in the order they are listed. */
@@ -89,7 +98,7 @@ export function buildBusinessObject(source: SourceFile, lookup: PoolLookup): Bus
 
   const poolOf = (className: string | undefined): EntityPool => {
     if (!className) {
-      return { state: "none", handlers: [], saverMethods: [] };
+      return { state: "none", handlers: [], saverMethods: [], eventRaises: [] };
     }
     const key = className.toLowerCase();
     let pool = pools.get(key);
@@ -97,13 +106,14 @@ export function buildBusinessObject(source: SourceFile, lookup: PoolLookup): Bus
       const parsed = lookup(key).map(parsePool);
       const handlers = parsed.flatMap((part) => part.handlers);
       const saverMethods = parsed.flatMap((part) => part.saverMethods);
+      const eventRaises = parsed.flatMap((part) => part.eventRaises);
       const state =
         parsed.length === 0
           ? "unresolved"
           : parsed.some((part) => part.behaviorClasses.length > 0)
             ? "resolved"
             : "partial";
-      pool = { className, state, handlers, saverMethods };
+      pool = { className, state, handlers, saverMethods, eventRaises };
       pools.set(key, pool);
     }
     return pool;
@@ -132,6 +142,17 @@ export function buildBusinessObject(source: SourceFile, lookup: PoolLookup): Bus
           ),
         )
       );
+    },
+    raisesOf(entity, event) {
+      // The statement names the entity of the event; the root is accepted as well.
+      const root = document.entities[0];
+      return implementationClasses(document)
+        .flatMap((className) => poolOf(className).eventRaises)
+        .filter(
+          (raise) =>
+            sameName(raise.event, event.name.text) &&
+            (refersTo(entity, raise.entity) || (root !== undefined && refersTo(root, raise.entity))),
+        );
     },
     entityHandlersFor(entity) {
       return poolFor(entity)

@@ -1,0 +1,12 @@
+CLASS z_bp_rl_order DEFINITION PUBLIC ABSTRACT FINAL FOR BEHAVIOR OF z_r_rl_order.
+  PUBLIC SECTION.
+    CLASS-METHODS raise_released IMPORTING keys TYPE any.
+ENDCLASS.
+
+CLASS z_bp_rl_order IMPLEMENTATION.
+
+  METHOD raise_released.
+    RAISE ENTITY EVENT z_r_rl_order~Released FROM VALUE #( ).
+  ENDMETHOD.
+
+ENDCLASS.

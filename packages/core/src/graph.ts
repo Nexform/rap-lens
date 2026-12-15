@@ -27,10 +27,11 @@ export type FlowNodeKind =
   | "validation"
   | "determineAction"
   | "draftAction"
-  | "prepare";
+  | "prepare"
+  | "event";
 
-/** Where a node runs: during the interaction phase, in draft Prepare, or in the save sequence. */
-export type FlowLane = "interaction" | "prepare" | "finalize" | "checkBeforeSave";
+/** Where a node runs: during the interaction phase, in draft Prepare, or in a step of the save sequence. */
+export type FlowLane = "interaction" | "prepare" | "finalize" | "checkBeforeSave" | "save";
 
 export interface FlowHandler {
   className: string;
@@ -50,6 +51,8 @@ export interface FlowNode {
   /** `unknown` means the behavior pool is not available; `none` means no handler is expected. */
   handlerState: "found" | "missing" | "unknown" | "none";
   handler?: FlowHandler;
+  /** Events only: the methods that raise the event, each located at its RAISE ENTITY EVENT statement. */
+  raisedIn?: FlowHandler[];
 }
 
 export interface FlowEdge {
@@ -105,6 +108,7 @@ type Named = Extract<Element, { name: Name }>;
 const LANES: Partial<Record<Element["kind"], FlowLane>> = {
   prepare: "prepare",
   validation: "checkBeforeSave",
+  event: "save",
 };
 const UNSUPPORTED: readonly ImplementationType[] = ["projection", "interface", "extension", "abstract"];
 const SAVE_SEQUENCE = [
@@ -159,6 +163,15 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
           location: { uri: source.uri, range: element.name.range },
           handlerState: handler ? "found" : !expected ? "none" : state === "resolved" ? "missing" : "unknown",
           ...(handler ? { handler: toHandler(handler) } : {}),
+          ...(element.kind === "event"
+            ? {
+                raisedIn: bo.raisesOf(entity, element).map((raise) => ({
+                  className: raise.className,
+                  method: raise.method,
+                  location: { uri: raise.uri, range: raise.range },
+                })),
+              }
+            : {}),
         },
       ];
     });
@@ -323,6 +336,12 @@ function badgesOf(element: Element): string[] {
   }
   if (element.kind === "draftAction" && element.additionalImplementation) {
     badges.push("additional implementation");
+  }
+  if (element.kind === "event") {
+    badges.push(
+      ...(element.managed ? ["managed"] : []),
+      ...(element.parameter ? [`parameter ${element.parameter.text}`] : []),
+    );
   }
   return badges;
 }

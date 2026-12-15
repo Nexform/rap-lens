@@ -14,7 +14,8 @@ pool) and shows two things inside the IDE:
 
 - A flow map: which determinations and validations run, on which trigger
   and in which phase (interaction, save, draft Prepare), plus operations,
-  actions, side effects, feature control, numbering and the save option.
+  actions, side effects, feature control, numbering, the save option and
+  business events.
 - RAP-specific lint with stable rule IDs (RAP001, RAP002, ...).
 
 Hosts: SAP's ABAP Development Tools (ADT) for VS Code, ADT for Eclipse, and
@@ -93,8 +94,9 @@ Rule fixtures live next to the tests in
   statements; core extracts the classes that inherit from the RAP handler
   and saver classes and their method declarations (FOR DETERMINE, FOR
   VALIDATE, FOR MODIFY ... ACTION | CREATE | UPDATE | DELETE, FOR INSTANCE
-  FEATURES, FOR NUMBERING, FOR LOCK, FOR READ, ...) and the EML MODIFY
-  statements inside handler methods. Test methods and event handlers are
+  FEATURES, FOR NUMBERING, FOR LOCK, FOR READ, ...), the EML MODIFY
+  statements inside handler methods and the RAISE ENTITY EVENT statements
+  of every class in the include. Test methods and event handlers are
   declared with FOR as well and are not handlers. Checked with 2.120.145 on
   a synthetic pool: these declarations parse with no unknown statements.
   The last result per include is kept, because parsing ABAP is the slowest

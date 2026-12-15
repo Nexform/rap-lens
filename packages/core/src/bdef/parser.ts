@@ -375,6 +375,14 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
       { kind: "field", attributes: [...attributes.keys()], ...featuresOf(attributes), fields, ...base },
     ];
   }
+  const managed = cursor.accept("managed", "event");
+  if (managed || cursor.accept("event")) {
+    const name = cursor.word();
+    const parameter = cursor.accept("parameter") ? cursor.word() : undefined;
+    return name
+      ? [{ kind: "event", name, managed, ...(parameter ? { parameter } : {}), ...base }]
+      : unknown();
+  }
   if (cursor.accept("association")) {
     const name = cursor.word();
     // `[internal] create [( features : instance )];` inside the block.

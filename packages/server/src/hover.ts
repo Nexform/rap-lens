@@ -5,6 +5,7 @@ const PHASES: Record<FlowNode["lane"], string> = {
   prepare: "Draft Prepare, before activation",
   finalize: "Save sequence, finalize",
   checkBeforeSave: "Save sequence, check before save",
+  save: "Save sequence, save",
 };
 const KINDS: Record<FlowNode["kind"], string> = {
   operation: "operation",
@@ -16,6 +17,7 @@ const KINDS: Record<FlowNode["kind"], string> = {
   determineAction: "determine action",
   draftAction: "draft action",
   prepare: "draft determine action",
+  event: "event",
 };
 
 /** Markdown that explains where one BDEF element sits in the flow of its business object. */
@@ -48,6 +50,11 @@ export function describeNode(graph: FlowGraph, entity: FlowEntity, node: FlowNod
     ...(node.triggers.length > 0 ? [`- Trigger: ${node.triggers.join(", ")}`] : []),
     ...(node.badges.length > 0 ? [`- Properties: ${node.badges.join(", ")}`] : []),
     ...(handler ? [`- Handler: ${handler}`] : []),
+    ...(node.raisedIn && node.raisedIn.length > 0
+      ? [
+          `- Raised in: ${node.raisedIn.map((raise) => `\`${raise.className}\` method \`${raise.method}\``).join(", ")}`,
+        ]
+      : []),
     ...(incoming.length > 0 ? [`- Run by: ${related(incoming, (edge) => edge.from)}`] : []),
     ...(outgoing.length > 0 ? [`- Leads to: ${related(outgoing, (edge) => edge.to)}`] : []),
   ].join("\n");

@@ -25,6 +25,8 @@ and both IDE clients.
   read handlers are listed with the entity.
 - Flow map: the save sequence names the save option (managed, additional or
   unmanaged save), late numbering and the saver methods of each step.
+- Flow map: business events appear in the save step, with their parameter
+  and the methods that raise them with RAISE ENTITY EVENT.
 - Eclipse client: follows the file buffers of ADT editors, shows findings as
   problem markers and the flow map in a view; built with Tycho in CI.
 - Contributor documentation: CONTRIBUTING.md, SECURITY.md, issue forms and

@@ -173,6 +173,20 @@ define behavior for Z_R_X alias X
     expect(header("managed with additional save implementation in class zbp_x unique;")).toBe("managed");
   });
 
+  it("reads business events", () => {
+    const entity = only(`managed; define behavior for Z_X {
+  event Created parameter Z_A_CREATED;
+  event Deleted;
+  managed event Changed parameter Z_A_CHANGED;
+}`);
+    expect(pick(entity, "event")).toMatchObject([
+      { name: { text: "Created" }, managed: false, parameter: { text: "Z_A_CREATED" } },
+      { name: { text: "Deleted" }, managed: false },
+      { name: { text: "Changed" }, managed: true, parameter: { text: "Z_A_CHANGED" } },
+    ]);
+    expect(pick(entity, "unknown")).toEqual([]);
+  });
+
   it("flattens implementation groups", () => {
     const entity = only(`managed; define behavior for Z_X {
   group checks implementation in class zbp_x_checks unique { validation v1 on save { create; } }

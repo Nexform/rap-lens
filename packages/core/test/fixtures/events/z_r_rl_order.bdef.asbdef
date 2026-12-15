@@ -1,0 +1,19 @@
+managed with additional save implementation in class z_bp_rl_order unique;
+strict ( 2 );
+
+define behavior for Z_R_RL_ORDER alias Order
+persistent table z_rl_order
+lock master
+authorization master ( instance )
+etag master LastChangedAt
+{
+  create;
+  update;
+  delete;
+
+  action release result [1] $self;
+
+  event Released parameter Z_A_RL_ORDER_RELEASED;
+  event Cancelled;
+  event Archived;
+}

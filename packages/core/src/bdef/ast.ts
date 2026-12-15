@@ -150,7 +150,16 @@ export interface SideEffects extends ElementBase {
   effects: SideEffect[];
 }
 
-/** A statement the parser does not model, such as `mapping for` or `event`. */
+/** A business event: `event Created parameter Z_A_CREATED;`. */
+export interface BusinessEvent extends ElementBase {
+  kind: "event";
+  name: Name;
+  /** `managed event`. */
+  managed: boolean;
+  parameter?: Name;
+}
+
+/** A statement the parser does not model, such as `mapping for`. */
 export interface UnknownElement extends ElementBase {
   kind: "unknown";
   keyword: string;
@@ -167,6 +176,7 @@ export type Element =
   | DraftAction
   | Prepare
   | SideEffects
+  | BusinessEvent
   | UnknownElement;
 
 export interface Entity {

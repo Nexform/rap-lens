@@ -222,6 +222,42 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
     ]);
   });
 
+  it("shows events in the save step with the methods that raise them", () => {
+    const order = fixture("events/z_r_rl_order.bdef.asbdef");
+    const locals = fixture("events/z_bp_rl_order.clas.locals_imp.abap");
+    renderFlowMap(
+      root,
+      analyze(order, () => [locals]),
+      post,
+    );
+    const save = [...root.querySelectorAll(".lane:last-child .group")].at(-1);
+    expect(save?.querySelector("h4")?.textContent).toBe("3. Save");
+    expect([...(save?.querySelectorAll(".card-title") ?? [])].map((title) => title.textContent)).toEqual([
+      "Released",
+      "Cancelled",
+      "Archived",
+    ]);
+    expect(card("Released").querySelector(".kind")?.textContent).toBe("event");
+    expect(card("Released").querySelector(".badge")?.textContent).toBe("parameter Z_A_RL_ORDER_RELEASED");
+    const raise = card("Released").querySelector<HTMLElement>(".handler");
+    expect(raise?.textContent).toBe("raised in lsc_order~save_modified");
+    raise?.click();
+    expect(posted.at(-1)).toMatchObject({
+      type: "reveal",
+      location: { uri: locals.uri, range: { start: { line: 27 } } },
+    });
+    expect(card("Archived").querySelector(".not-raised")?.textContent).toBe(
+      "No RAISE ENTITY EVENT found in the sources read",
+    );
+    // Without the pool nothing is said about raising.
+    renderFlowMap(
+      root,
+      analyze(order, () => []),
+      post,
+    );
+    expect(root.querySelector(".not-raised")).toBeNull();
+  });
+
   it("explains unsupported and empty behavior definitions", () => {
     renderFlowMap(
       root,
