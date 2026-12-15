@@ -21,6 +21,15 @@ const card = (name: string) =>
     (element) => element.querySelector(".card-title")?.textContent === name,
   ) as HTMLElement;
 
+/** The relation rows of a card: per verb, the names it applies to. */
+const relations = (name: string) =>
+  Object.fromEntries(
+    [...card(name).querySelectorAll(".relations dt")].map((verb) => [
+      verb.textContent,
+      [...(verb.nextElementSibling?.querySelectorAll(".relation") ?? [])].map((item) => item.textContent),
+    ]),
+  );
+
 beforeEach(() => {
   root = document.createElement("div");
   posted = [];
@@ -41,7 +50,9 @@ describe("renderFlowMap", () => {
     expect(root.querySelectorAll(".card")).toHaveLength(17);
     expect(card("validateDates").closest(".lane")?.querySelector("h3")?.textContent).toBe("Save sequence");
     expect(card("validateDates").querySelector(".handler")?.textContent).toBe("lhc_travel~validatedates");
-    expect(card("Prepare").querySelector(".leads")?.textContent).toContain("validateCurrency (executes)");
+    expect(card("validateDates").querySelector(".chips")?.textContent).toBe(
+      "oncreatefield BeginDatefield EndDate",
+    );
     expect(root.querySelector(".summary")?.textContent).toBe("0 findings");
     expect(root.querySelectorAll(".side-effect")).toHaveLength(2);
     expect(root.querySelector(".hint")).toBeNull();
@@ -66,14 +77,81 @@ describe("renderFlowMap", () => {
     card("Prepare").dispatchEvent(new MouseEvent("mouseenter"));
     expect(card("Prepare").classList.contains("is-active")).toBe(true);
     expect(card("validateDates").classList.contains("is-related")).toBe(true);
-    expect(card("validateDates").querySelector(".relation")?.textContent).toBe("\u2190 executes");
+    // The related card shows what relates it: its reference to the card the pointer is on.
+    expect(card("validateDates").querySelector(".is-current")?.textContent).toBe("Prepare");
     expect(card("setTravelId").classList.contains("is-dim")).toBe(true);
     card("Prepare").dispatchEvent(new MouseEvent("mouseleave"));
     expect(root.querySelectorAll(".is-dim")).toHaveLength(0);
     card("create").click();
     card("Prepare").dispatchEvent(new MouseEvent("mouseenter"));
     card("Prepare").dispatchEvent(new MouseEvent("mouseleave"));
-    expect(card("setStatusOpen").querySelector(".relation")?.textContent).toBe("\u2190 create");
+    expect(card("setStatusOpen").classList.contains("is-related")).toBe(true);
+    expect(card("setStatusOpen").querySelector(".chip.is-current")?.textContent).toBe("create");
+    expect(card("validateDates").querySelector(".relation-ref.is-current")).toBeNull();
+  });
+
+  it("says on each card what it leads to and what leads to it", () => {
+    renderFlowMap(
+      root,
+      analyze(bdef, () => [pool]),
+      post,
+    );
+    // An operation names what it triggers; the triggered card has the operation among its conditions.
+    expect(relations("create")).toEqual({
+      triggers: ["setTravelId", "setStatusOpen", "calculateTotalPrice", "validateDates", "validateCurrency"],
+    });
+    expect(relations("setStatusOpen")).toEqual({});
+    // Declared in the behavior definition: runs and run by.
+    expect(relations("Prepare")).toEqual({ runs: ["validateDates", "validateCurrency"] });
+    expect(relations("validateDates")).toEqual({ "run by": ["checkDates", "Prepare"] });
+    // Read from the handler: an action executed with EML.
+    expect(relations("calculateTotalPrice")).toEqual({ calls: ["recalcTotalPrice"] });
+    expect(relations("recalcTotalPrice")).toEqual({ "called by": ["calculateTotalPrice"] });
+  });
+
+  it("selects the card that a relation names, without leaving the map", () => {
+    renderFlowMap(
+      root,
+      analyze(bdef, () => [pool]),
+      post,
+    );
+    card("validateDates").querySelector<HTMLElement>(".relation-ref")?.click();
+    expect(card("checkDates").classList.contains("is-active")).toBe(true);
+    expect(card("validateDates").classList.contains("is-related")).toBe(true);
+    expect(posted).toEqual([]);
+  });
+
+  it("names what a handler writes when that triggers another element", () => {
+    const text = `managed implementation in class zbp_x unique;
+define behavior for Z_X alias X
+{
+  update;
+  action setPrice;
+  determination calculateTotal on modify { field Price; }
+  validation checkTotal on save { update; }
+}`;
+    const handlers = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+  PRIVATE SECTION.
+    METHODS setprice FOR MODIFY IMPORTING keys FOR ACTION X~setPrice.
+ENDCLASS.
+CLASS lhc_x IMPLEMENTATION.
+  METHOD setprice.
+    MODIFY ENTITIES OF z_x IN LOCAL MODE
+      ENTITY X UPDATE FIELDS ( Price ) WITH VALUE #( ( Price = 1 ) ).
+  ENDMETHOD.
+ENDCLASS.`;
+    renderFlowMap(
+      root,
+      analyze({ uri: "z_x.bdef.asbdef", text }, () => [
+        { uri: "zbp_x.clas.locals_imp.abap", text: handlers },
+      ]),
+      post,
+    );
+    expect(relations("setPrice")).toEqual({
+      triggers: ["calculateTotal(writes Price)", "checkTotal(on update)"],
+    });
+    expect(relations("calculateTotal")).toEqual({ "triggered by": ["setPrice(writes Price)"] });
+    expect(relations("checkTotal")).toEqual({ "triggered by": ["setPrice(on update)"] });
   });
 
   it("keeps the pinned card across a refresh of the same behavior definition", () => {
@@ -213,10 +291,9 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
       analyze({ uri: "x", text }, () => []),
       post,
     );
-    expect([...card("Prepare").querySelectorAll(".lead")].map((lead) => lead.textContent)).toEqual([
-      "\u2192 check (executes)",
-      "\u2192 Item~check (executes)",
-    ]);
+    expect(relations("Prepare")).toEqual({ runs: ["check", "Item~check"] });
+    const [, itemCheck] = root.querySelectorAll(".kind-validation");
+    expect(itemCheck?.querySelector(".relations")?.textContent).toBe("run byX~Prepare");
     const saves = [...root.querySelectorAll(".lane:last-child .group:last-child p")];
     expect(saves.map((save) => save.textContent)).toEqual([
       "Managed save, then the additional save in save_modified",
@@ -256,7 +333,11 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
       .find((reference) => reference.textContent === "validateCurrency")
       ?.click();
     expect(card("validateCurrency").classList.contains("is-active")).toBe(true);
-    expect(card("acceptTravel").querySelectorAll(".badge")[1]?.textContent).toBe("result [1] $self");
+    expect([...card("acceptTravel").querySelectorAll(".badge")].map((badge) => badge.textContent)).toEqual([
+      "features: instance",
+      "authorization: update",
+      "result [1] $self",
+    ]);
   });
 
   it("names a collaborative draft and omits empty field lists", () => {
@@ -323,7 +404,7 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
     expect([...root.querySelectorAll(".top .chip")].map((chip) => chip.textContent)).toEqual([
       "projection",
       "draft",
-      "strict",
+      "strict(2)",
     ]);
     expect(root.querySelector(".base")?.textContent).toBe(
       "Projection ofZ_R_RL_TRAVELNot exposed:deleteaction rejectTravel",
@@ -333,6 +414,7 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
     expect([...card("acceptTravel").querySelectorAll(".badge")].map((badge) => badge.textContent)).toEqual([
       "as approve",
       "features: instance",
+      "authorization: update",
       "result [1] $self",
     ]);
     expect(card("create").querySelector(".handler")?.textContent).toBe("lhc_travel~augment_create");

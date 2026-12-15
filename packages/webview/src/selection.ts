@@ -2,8 +2,9 @@ import type { FlowGraph } from "@rap-lens/core";
 import { scrollTo } from "./dom";
 
 /**
- * Which card the user looks at. Pointing at a card or focusing it shows its
- * relations; a click pins them, so they stay while the pointer moves on.
+ * Which card the user looks at. Pointing at a card or focusing it lights up
+ * the cards it is related to; a click pins that, so it stays while the pointer
+ * moves on.
  */
 export interface Selection {
   /** Makes an element the card of a node: it reacts to pointer, focus, click and keyboard. */
@@ -23,21 +24,26 @@ export function createSelection(root: HTMLElement, graph: FlowGraph): Selection 
   let pinned = pin?.uri === graph.uri ? pin.id : undefined;
 
   const highlight = (id: string | undefined): void => {
-    const related = new Map<string, string[]>();
-    const note = (other: string, text: string): void =>
-      void related.set(other, [...(related.get(other) ?? []), text]);
-    for (const edge of id ? graph.edges : []) {
-      if (edge.from === id && edge.to !== id) {
-        note(edge.to, `\u2190 ${edge.label}`);
-      } else if (edge.to === id && edge.from !== id) {
-        note(edge.from, `${edge.label} \u2192`);
-      }
-    }
+    const edges = id ? graph.edges.filter((edge) => (edge.from === id) !== (edge.to === id)) : [];
+    const related = new Set(edges.map((edge) => (edge.from === id ? edge.to : edge.from)));
+    // What made a card light up: the operation among its trigger conditions, or its reference to the card.
+    const triggers = new Map(
+      edges
+        .filter((edge) => edge.kind === "triggers" && edge.from === id)
+        .map((edge) => [edge.to, edge.label]),
+    );
     for (const [cardId, card] of cards) {
       card.classList.toggle("is-active", cardId === id);
       card.classList.toggle("is-related", related.has(cardId));
       card.classList.toggle("is-dim", id !== undefined && cardId !== id && !related.has(cardId));
-      (card.querySelector(".relation") as HTMLElement).textContent = (related.get(cardId) ?? []).join(", ");
+      const trigger = triggers.get(cardId);
+      for (const part of card.querySelectorAll<HTMLElement>("[data-ref], [data-trigger]")) {
+        const { ref, trigger: condition } = part.dataset;
+        part.classList.toggle(
+          "is-current",
+          related.has(cardId) && (ref === undefined ? condition === trigger : ref === id),
+        );
+      }
     }
   };
 

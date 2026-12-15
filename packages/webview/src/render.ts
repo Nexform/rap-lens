@@ -35,7 +35,7 @@ export function renderFlowMap(root: HTMLElement, result: FlowMapResult, post: Po
       h("h1", "", rootEntity.alias ?? rootEntity.name),
       h("span", "chip", graph.implementationType),
       graph.draft && h("span", "chip", graph.collaborativeDraft ? "collaborative draft" : "draft"),
-      graph.strict && h("span", "chip", "strict"),
+      graph.strict && h("span", "chip", graph.strictMode ? `strict(${graph.strictMode})` : "strict"),
       graph.entities.length > 1 &&
         h(
           "nav",

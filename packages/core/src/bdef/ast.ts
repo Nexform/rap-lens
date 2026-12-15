@@ -59,6 +59,8 @@ export interface Operation extends ElementBase {
   name: Name;
   internal: boolean;
   features?: FeatureControl;
+  /** `( authorization : none )` and the like, as written and in lower case. */
+  authorization?: string;
   precheck: boolean;
   /** `create { default function GetDefaultsForCreate; }`. */
   defaultFunction?: Name;
@@ -81,6 +83,8 @@ export interface Association extends ElementBase {
   internal: boolean;
   /** Feature control of the create. */
   features?: FeatureControl;
+  /** Authorization of the create, as written: `create ( authorization : update );`. */
+  authorization?: string;
   /** `create { default function ...; }`. */
   defaultFunction?: Name;
   withDraft: boolean;
@@ -97,6 +101,7 @@ export interface Action extends ElementBase {
   /** `default factory action`: the framework can provide the implementation. */
   default: boolean;
   features?: FeatureControl;
+  authorization?: string;
   precheck: boolean;
   parameter?: Name;
   result?: string;
@@ -121,6 +126,7 @@ export interface DetermineAction extends ElementBase {
   kind: "determineAction";
   name: Name;
   internal: boolean;
+  authorization?: string;
   executes: ExecutionRef[];
 }
 
@@ -229,6 +235,8 @@ export interface BdefDocument {
   /** Save option from the header; it applies to every entity that names none. */
   saveOption?: SaveOption;
   strict: boolean;
+  /** The number of `strict ( 2 )`; undefined for a plain `strict` and for BDEFs that are not strict. */
+  strictMode?: number;
   draft: boolean;
   /** `with collaborative draft`. */
   collaborativeDraft: boolean;

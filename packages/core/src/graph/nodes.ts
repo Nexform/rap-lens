@@ -127,8 +127,10 @@ function describeTriggers(triggers: Triggers): string[] {
 function badgesOf(element: Named): string[] {
   const properties: Record<string, unknown> = { ...element };
   const badges = FLAGS.filter((flag) => properties[flag] === true);
-  if (typeof properties.features === "string") {
-    badges.push(`features: ${properties.features}`);
+  for (const control of ["features", "authorization"]) {
+    if (typeof properties[control] === "string") {
+      badges.push(`${control}: ${properties[control]}`);
+    }
   }
   if (element.kind === "draftAction" && element.additionalImplementation) {
     badges.push("additional implementation");

@@ -13,6 +13,8 @@ export interface View {
   selection: Selection;
   /** A button that shows a source position in the editor. */
   link: (text: string, location: FlowLocation, className?: string) => HTMLButtonElement;
+  /** The node with this id, if the map has one. */
+  nodeOf: (id: string) => FlowNode | undefined;
   /** The name of a node as the BDEF writes it from another entity: `Child~name`. */
   nameFrom: (id: string, from: FlowEntity) => string;
   findingsOf: (node: FlowNode) => Finding[];
@@ -41,6 +43,7 @@ export function createView(
       });
       return element;
     },
+    nodeOf: (id) => owners.get(id)?.node,
     nameFrom: (id, from) => {
       const target = owners.get(id);
       if (!target) {

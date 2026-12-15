@@ -119,6 +119,8 @@ export interface FlowGraph {
   draft: boolean;
   collaborativeDraft: boolean;
   strict: boolean;
+  /** The number of `strict ( 2 )`, if the BDEF names one. */
+  strictMode?: number;
   /** False for BDEF types without a flow of their own: interface, extension and abstract BDEFs. */
   supported: boolean;
   /** Projections only: whether the root projection view and the base BDEF were available. */
