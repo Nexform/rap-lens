@@ -17,6 +17,10 @@
       <view id="io.github.nexform.raplens.flowMap" name="RAP Flow Map" category="io.github.nexform.raplens" class="io.github.nexform.raplens.FlowMapView" icon="icons/flowmap.png"/>
    </extension>
 
+   <extension point="org.eclipse.ui.preferencePages">
+      <page id="io.github.nexform.raplens.preferences" name="RAP Lens" class="io.github.nexform.raplens.PreferencePage"/>
+   </extension>
+
    <extension point="org.eclipse.ui.commands">
       <category id="io.github.nexform.raplens" name="RAP Lens"/>
       <command id="io.github.nexform.raplens.showFlowMap" categoryId="io.github.nexform.raplens" name="Show RAP Flow Map"/>

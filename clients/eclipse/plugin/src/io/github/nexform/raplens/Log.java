@@ -13,4 +13,8 @@ final class Log {
     static void error(String message, Throwable error) {
         LOG.error(message, error);
     }
+
+    static void info(String message) {
+        LOG.info(message);
+    }
 }

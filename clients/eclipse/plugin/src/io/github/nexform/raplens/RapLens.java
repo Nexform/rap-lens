@@ -27,6 +27,7 @@ import org.eclipse.core.filebuffers.ITextFileBuffer;
 import org.eclipse.core.filebuffers.ITextFileBufferManager;
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IMarker;
+import org.eclipse.core.resources.IProject;
 import org.eclipse.core.runtime.Adapters;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
@@ -56,15 +57,15 @@ import org.eclipse.ui.texteditor.ITextEditor;
 /**
  * The Eclipse client. ADT keeps every open source in a text file buffer below
  * the project's ".adt" folder, so the client follows file buffers: it sends
- * their text to the language server and shows diagnostics as markers. It uses
- * only the Eclipse text and resource API, never ADT classes, and reads nothing
- * that ADT has not already opened.
+ * their text to the language server and shows diagnostics as markers. For
+ * that it uses only the Eclipse text and resource API. What is not open is
+ * read through ADT by {@link ObjectReader}.
  */
 public final class RapLens implements IFileBufferListener, Protocol.Client {
 
     private static final RapLens INSTANCE = new RapLens();
     private static final String ADT_FOLDER = ".adt";
-    private static final Set<String> BDEF_EXTENSIONS = Set.of("asbdef", "apbdef");
+    static final Set<String> BDEF_EXTENSIONS = Set.of("asbdef", "apbdef");
     private static final int CHANGE_DELAY_MS = 300;
     private static final int MAX_SERVER_STARTS = 3;
 
@@ -93,6 +94,7 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
     private final Map<String, Tracked> byUri = new ConcurrentHashMap<>();
     private final List<Consumer<String>> analysisListeners = new CopyOnWriteArrayList<>();
     private final AtomicBoolean started = new AtomicBoolean();
+    private final ObjectReader objectReader = new ObjectReader();
     /** All traffic to the server goes through this one thread, which keeps messages in order. */
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "rap-lens");
@@ -419,10 +421,22 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
         analysisListeners.forEach(listener -> listener.accept(params.getUri()));
     }
 
-    /** Version 1 answers only from sources that ADT has open; those reach the server as documents. */
+    /** Open sources reach the server as documents; the rest of an object is read through ADT. */
     @Override
     public CompletableFuture<List<Protocol.Source>> readObject(Protocol.ReadObjectParams params) {
-        return CompletableFuture.completedFuture(List.of());
+        Tracked near = params.near == null ? null : byUri.get(params.near);
+        if (near == null) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+        IProject project = near.file.getProject();
+        return objectReader.read(params, project, () ->
+            byUri
+                .values()
+                .stream()
+                .map(tracked -> tracked.file)
+                .filter(file -> project.equals(file.getProject()))
+                .toList()
+        );
     }
 
     @Override

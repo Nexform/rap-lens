@@ -18,7 +18,7 @@ public final class Protocol {
         CompletableFuture<JsonObject> flowMap(FlowMapParams params);
     }
 
-    /** This client: standard LSP plus sources of objects that are not open. */
+    /** This client: standard LSP plus the sources of an object that are not open. */
     public interface Client extends LanguageClient {
         @JsonRequest("rapLens/readObject")
         CompletableFuture<List<Source>> readObject(ReadObjectParams params);
@@ -44,7 +44,12 @@ public final class Protocol {
 
     public static final class Source {
 
-        public String uri;
-        public String text;
+        public final String uri;
+        public final String text;
+
+        public Source(String uri, String text) {
+            this.uri = uri;
+            this.text = text;
+        }
     }
 }

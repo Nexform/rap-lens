@@ -54,3 +54,7 @@ and both IDE clients.
   problem markers and the flow map in a view; built with Tycho in CI.
 - Contributor documentation: CONTRIBUTING.md, SECURITY.md, issue forms and
   the release steps in docs/RELEASING.md.
+- Eclipse: opening the behavior definition is enough. The local types of
+  the behavior pool and, for a projection, its projection views and the
+  base behavior definition are read through the session of ABAP Development
+  Tools, with read requests only. Preferences > RAP Lens switches this off.

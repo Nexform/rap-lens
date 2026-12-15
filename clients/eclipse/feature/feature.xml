@@ -6,7 +6,7 @@
       provider-name="Nexform Consulting">
 
    <description url="https://github.com/Nexform/rap-lens">
-      Flow map and RAP-specific lint for ABAP RAP business objects in ABAP Development Tools. Read-only and offline. Not affiliated with SAP.
+      Flow map and RAP-specific lint for ABAP RAP business objects in ABAP Development Tools. Read-only: it reads through the session of ABAP Development Tools and writes nothing. Not affiliated with SAP.
    </description>
 
    <copyright>

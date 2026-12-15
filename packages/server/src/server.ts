@@ -29,7 +29,8 @@ import {
 } from "./protocol";
 
 const DEBOUNCE_MS = 200;
-const READ_OBJECT_TIMEOUT_MS = 5000;
+/** A client can read from a remote system, several objects one after the other. */
+const READ_OBJECT_TIMEOUT_MS = 20000;
 /** An analysis can learn of further objects from the ones it reads: a projection view names the base BDEF. */
 const MAX_LOOKUP_ROUNDS = 3;
 const LOOKUP_TYPES: readonly LookupType[] = ["CLAS", "DDLS", "BDEF"];

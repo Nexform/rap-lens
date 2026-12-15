@@ -5,11 +5,17 @@
   <locations>
     <location includeAllPlatforms="false" includeConfigurePhase="false" includeMode="planner" includeSource="false" type="InstallableUnit">
       <repository location="https://download.eclipse.org/releases/2026-06/"/>
+      <!-- ADT is compiled against and never packaged: an optional dependency of the plug-in (ARCHITECTURE.md 4.7). -->
+      <repository location="https://tools.hana.ondemand.com/latest/"/>
       <unit id="org.eclipse.platform.feature.group" version="0.0.0"/>
       <unit id="org.eclipse.lsp4j" version="0.0.0"/>
       <unit id="org.eclipse.lsp4j.jsonrpc" version="0.0.0"/>
       <unit id="com.google.gson" version="0.0.0"/>
       <unit id="org.eclipse.wildwebdeveloper.embedder.node" version="0.0.0"/>
+      <unit id="com.sap.adt.communication" version="0.0.0"/>
+      <unit id="com.sap.adt.compatibility" version="0.0.0"/>
+      <unit id="com.sap.adt.destinations" version="0.0.0"/>
+      <unit id="com.sap.adt.tools.core.base" version="0.0.0"/>
     </location>
   </locations>
 </target>
