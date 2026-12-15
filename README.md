@@ -149,3 +149,9 @@ a vulnerability.
 ## License
 
 [MIT](LICENSE)
+
+The language server and the command line tool are bundles that include
+third-party packages, all under the MIT license. Their notices are
+generated with every build and ship next to each bundle as
+`THIRD-PARTY-NOTICES.txt`; in the Eclipse plug-in the file is in the
+`server` folder.

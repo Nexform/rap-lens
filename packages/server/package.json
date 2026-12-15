@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --platform=node --target=node20 --format=cjs --minify --keep-names --outfile=dist/server.cjs",
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node20 --format=cjs --minify --keep-names --metafile=dist/server.meta.json --outfile=dist/server.cjs && node ../../scripts/third-party-notices.mjs dist/server.meta.json dist/THIRD-PARTY-NOTICES.txt",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

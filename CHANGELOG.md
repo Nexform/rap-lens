@@ -45,6 +45,8 @@ and both IDE clients.
 - Flow map: lanes lie in one column where the view is too narrow for them
   side by side; on wide views the controls end where the entities end. A
   projection has no empty save lane.
+- The license notices of the third-party packages in the server and CLI
+  bundles ship with them as `THIRD-PARTY-NOTICES.txt`.
 - Eclipse client: follows the file buffers of ADT editors, shows findings as
   problem markers and the flow map in a view; built with Tycho in CI.
 - Contributor documentation: CONTRIBUTING.md, SECURITY.md, issue forms and
