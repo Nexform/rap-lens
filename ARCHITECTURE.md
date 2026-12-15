@@ -614,7 +614,95 @@ and a synthetic test BO (`Z_R_RL_TRAVEL`).
 
 ### Eclipse, reading and navigation through ADT (C1 to C7)
 
-Open. See 8.5.
+Run twice by the maintainer with the spike plug-in of
+`spike/eclipse-adt-sdk`, on the environment above and the synthetic draft
+BO, with only the behavior definition open.
+
+- **C1 API status.** Every package the client needs is exported without
+  `x-internal` and without `x-friends`:
+
+  | Package                                | Bundle                        | Used for                       |
+  | -------------------------------------- | ----------------------------- | ------------------------------ |
+  | `com.sap.adt.tools.core.project`       | `com.sap.adt.tools.core.base` | destination of an ABAP project |
+  | `com.sap.adt.destinations.logon`       | `com.sap.adt.destinations`    | is there a session             |
+  | `com.sap.adt.communication.resources`  | `com.sap.adt.communication`   | stateless resource, GET        |
+  | `com.sap.adt.communication.message`    | `com.sap.adt.communication`   | body of the response           |
+  | `com.sap.adt.compatibility.filter`     | `com.sap.adt.compatibility`   | content type of the request    |
+  | `com.sap.adt.tools.core.model.adtcore` | `com.sap.adt.tools.core.base` | object reference               |
+  | `com.sap.adt.tools.core.ui.navigation` | `com.sap.adt.tools.core.ui`   | open an object in its editor   |
+
+  Also exported and not used by the spike:
+  `com.sap.adt.tools.core.urimapping` (ADT URI of a workspace resource),
+  `com.sap.adt.project` and `com.sap.adt.ris.search`.
+  Not API: `com.sap.adt.tools.core.AdtObjectReference` and
+  `com.sap.adt.tools.core.model.util.AdtObjectReferenceAdapterFactory` are
+  exported to friends only. The abapGit plug-in uses them; RAP Lens must
+  not. The reference is created with
+  `IAdtCoreFactory.eINSTANCE.createAdtObjectReference()` instead, and
+  navigation works with it.
+  "Exported" is what the bundle manifests of ADT 3.62.1 say. It is not a
+  promise by SAP that the API stays as it is. The license of the SDK for
+  ADT is the maintainer's to read: open.
+- **C2 Build.** Tycho 5.0.3 resolves the ADT bundles from
+  `https://tools.hana.ondemand.com/latest/` in CI. The p2 site that is
+  built contains our plug-in and our feature and nothing of SAP; the
+  workflow fails if it does. The spike also builds against the product
+  baseline, Eclipse 2026-06 with Java 21, so the baseline of 4.7 can stay.
+  The compiler reported no access restriction, also not for the two
+  friends-only types of the first run: the build does not guard C1, the
+  manifest check of the spike does.
+- **C3 Project and session.** `IFile` of the BDEF editor, its `IProject`,
+  `IAbapProjectService.getDestinationId`, `IAdtLogonService.isLoggedOn`:
+  the project had a destination and a session, and no read opened a logon
+  dialog. Decision: the client reads only while `isLoggedOn` is true. Not
+  run: a project without a session.
+- **C4 Reading what is not open.** Every read below succeeded, as
+  `text/plain`, in 190 to 310 ms:
+
+  | Object                       | URI below `/sap/bc/adt`                       |
+  | ---------------------------- | --------------------------------------------- |
+  | Behavior definition          | `/bo/behaviordefinitions/<name>/source/main`  |
+  | Class, local implementations | `/oo/classes/<name>/includes/implementations` |
+  | Class, local definitions     | `/oo/classes/<name>/includes/definitions`     |
+  | Class, global class          | `/oo/classes/<name>/source/main`              |
+  | Data definition              | `/ddic/ddl/sources/<name>/source/main`        |
+  | Database table               | `/ddic/tables/<name>/source/main`             |
+
+  The handler class was found in the local implementations that were read.
+  The BDEF that was read is identical to the saved text of the editor.
+  With `?version=inactive` the BDEF and the local implementations came
+  back with the same text; neither had an inactive version at the time.
+  These URIs are not documented by SAP.
+  Not run: a namespaced object, an object the user may not read (HTTP
+  403), and an object that has an inactive version. Until the last one is
+  run it is open which version a read without `version` returns.
+- **C5 Navigation.**
+  `IAdtNavigationService.navigate(project, reference, true)` opened,
+  without the object being open: the class, the local implementations at
+  a line (`/oo/classes/<name>/includes/implementations#start=10,0`), the
+  data definition and the database table (`/ddic/tables/<name>`). The
+  first run used the friends-only reference type for all four. The second
+  run repeated the class and the line in the local implementations with
+  the public reference of C1. Not run: a BDEF that is not open.
+- **C6 Manners.** Reads are GET requests in a stateless session: no lock
+  and no change of an object. Seven requests took 1.5 s one after the
+  other and 1.3 s at the same time, so reading at the same time gains
+  nothing; one object costs about 0.2 s. A business object would cost two
+  requests per implementation class (local definitions and local
+  implementations), and a projection one more per projection view plus
+  the base BDEF. Not checked: whether the requests show in ADT's
+  communication log.
+- **C7 Without ADT.** By design, not run: the ADT bundles are an optional
+  dependency of the plug-in, every ADT call sits in one class, and the
+  client asks for that class only when the ADT bundles are resolved. In
+  an Eclipse without ADT, and after an error from that class, the client
+  behaves as in 4.7.
+
+Result against the decision rule of 8.5: C1 shows exported API for every
+call, C2 builds in CI, C4 and C5 work on the maintainer's system. Reading
+and navigation can go into the product. Left with the maintainer: the
+license of the SDK for ADT, and that RAP Lens then reads sources the
+developer has not opened, through URIs that SAP does not document.
 
 ### Other findings
 
