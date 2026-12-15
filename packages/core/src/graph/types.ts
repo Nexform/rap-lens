@@ -1,10 +1,26 @@
 import type { ImplementationType, Numbering, SaveOption } from "../bdef/ast";
 import type { PoolState } from "../model";
+import type { LookupType } from "../source";
 import type { Range } from "../text";
+
+/**
+ * An object of the system that a text names. Only its type and name are
+ * known; whether it exists and where its source is, the host finds out.
+ */
+export interface FlowObject {
+  type: LookupType | "TABL";
+  name: string;
+}
 
 export interface FlowLocation {
   uri: string;
   range: Range;
+  /**
+   * Set if the text at this place names an object. A host that can open
+   * objects opens it; any other host shows the place, from where the IDE's
+   * own navigation leads on.
+   */
+  object?: FlowObject;
 }
 
 export type FlowNodeKind =
@@ -106,11 +122,13 @@ export interface FlowEntity {
   alias?: string;
   location: FlowLocation;
   implementationClass?: string;
+  /** Where the BDEF names the implementation class. */
+  implementationClassLocation?: FlowLocation;
   poolState: PoolState;
   /** `managed` unless the entity or the header asks for an additional or unmanaged save. */
   save: "managed" | SaveOption;
   numbering?: Numbering;
-  /** Locking, ETags, authorization and tables from the entity header. */
+  /** The data definition of the entity, then locking, ETags, authorization and tables from its header. */
   characteristics: FlowCharacteristic[];
   nodes: FlowNode[];
   fields: FlowField[];

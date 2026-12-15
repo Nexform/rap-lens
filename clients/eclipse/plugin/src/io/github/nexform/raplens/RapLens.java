@@ -95,6 +95,7 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
     private final List<Consumer<String>> analysisListeners = new CopyOnWriteArrayList<>();
     private final AtomicBoolean started = new AtomicBoolean();
     private final ObjectReader objectReader = new ObjectReader();
+    private final ObjectNavigator objectNavigator = new ObjectNavigator();
     /** All traffic to the server goes through this one thread, which keeps messages in order. */
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "rap-lens");
@@ -195,10 +196,29 @@ public final class RapLens implements IFileBufferListener, Protocol.Client {
         return result;
     }
 
-    /** Selects a range in the editor of a tracked document. Call on the UI thread. */
-    void reveal(IWorkbenchPage page, String uri, Position start, Position end) {
+    /**
+     * Shows a place of a source in its editor. If the place names an object (type and name, otherwise
+     * null), that object is opened instead where ADT can do it. Call on the UI thread.
+     */
+    void reveal(
+        IWorkbenchPage page,
+        String uri,
+        Position start,
+        Position end,
+        String objectType,
+        String objectName
+    ) {
         Tracked tracked = byUri.get(uri);
         if (tracked == null) {
+            // A source that was read through ADT and is not open in an editor.
+            objectNavigator.reveal(uri, start);
+            return;
+        }
+        if (
+            objectType != null &&
+            objectName != null &&
+            objectNavigator.open(tracked.file.getProject(), objectType, objectName)
+        ) {
             return;
         }
         try {

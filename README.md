@@ -42,15 +42,17 @@ client for ABAP Development Tools for VS Code follows.
 - **Fields**: for every field that the behavior definition or a handler
   names, its characteristics (readonly, mandatory, ...), the determinations
   and validations it triggers, and the handlers that write it.
-- **Entity characteristics**: locking, ETags, authorization and tables.
-  Each one leads to its place in the behavior definition, with the name it
-  refers to selected. From there the editor's own navigation opens the
-  table, the field or the association: F3 in ADT for Eclipse.
+- **Entity characteristics**: the data definition, locking, ETags,
+  authorization and tables. In Eclipse the data definition, a table and the
+  implementation class in the header of the entity open in their own
+  editors. Every other characteristic leads to its place in the behavior
+  definition, with the name it refers to selected; from there F3 opens the
+  field or the association.
 - **Projections**: what a projection behavior definition exposes with `use`,
   where it augments, and what it leaves out of its base. The comparison
   needs the projection view (data definition) and the base behavior
-  definition; in Eclipse both must be open, and the map says which one is
-  missing.
+  definition; if RAP Lens cannot read them, the map says which one to
+  open.
 - Managed and unmanaged business objects and their projections. Interface,
   extension and abstract behavior definitions are not mapped.
 
@@ -84,7 +86,9 @@ itself, and Java 21 or later.
 
 Opening the behavior definition is enough: RAP Lens reads the objects it
 refers to, so handler methods are linked without the behavior pool being
-open.
+open. A link opens its target in ADT, also when it is not open yet: a
+handler method in the Local Types of its class, an element of the base
+behavior definition, a table, a data definition.
 
 ### What RAP Lens reads
 

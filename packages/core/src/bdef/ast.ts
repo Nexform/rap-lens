@@ -219,6 +219,8 @@ export interface Characteristic {
    * object. Without a name: the keywords.
    */
   range: Range;
+  /** The database table it names, if it names one. */
+  table?: string;
 }
 
 export interface Entity {

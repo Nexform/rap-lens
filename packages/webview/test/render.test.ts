@@ -309,6 +309,7 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
     );
     expect(root.querySelector(".characteristics")?.textContent).toBe(
       [
+        "data definition Z_R_RL_TRAVEL",
         "persistent table z_rl_travel",
         "draft table z_rl_travel_d",
         "lock master",
@@ -317,15 +318,27 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
         "etag master LocalLastChangedAt",
       ].join(" \u00b7 "),
     );
-    // Each characteristic leads to its place in the behavior definition: here to the name of the table.
-    root.querySelector<HTMLElement>(".characteristic")?.click();
+    // A characteristic that names an object says so: the host opens the table, or shows where the BDEF names it.
+    const [view, table] = root.querySelectorAll<HTMLElement>(".characteristic");
+    expect([view?.title, table?.title]).toEqual(["Open Z_R_RL_TRAVEL", "Open Z_RL_TRAVEL"]);
+    table?.click();
     expect(posted.at(-1)).toEqual({
       type: "reveal",
       location: {
         uri: bdef.uri,
         range: { start: { line: 5, character: 17 }, end: { line: 5, character: 28 } },
+        object: { type: "TABL", name: "z_rl_travel" },
       },
     });
+    // The same for the implementation class in the header of the entity.
+    root.querySelector<HTMLElement>(".entity-head .pool")?.click();
+    expect(posted.at(-1)).toMatchObject({
+      type: "reveal",
+      location: { uri: bdef.uri, object: { type: "CLAS", name: "z_bp_rl_travel" } },
+    });
+    expect(root.querySelector<HTMLElement>(".characteristics .characteristic:nth-of-type(4)")?.title).toBe(
+      "Show in editor",
+    );
     const rows = [...root.querySelectorAll(".fields tbody tr")].map((row) =>
       [...row.querySelectorAll("td")].map((cell) =>
         [...cell.childNodes].map((child) => child.textContent).join("|"),
@@ -361,7 +374,7 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
       "collaborative draft",
     ]);
     expect(root.querySelector(".fields")).toBeNull();
-    expect(root.querySelector(".characteristics")).toBeNull();
+    expect(root.querySelector(".characteristics")?.textContent).toBe("data definition Z_X");
   });
 
   it("shows events in the save step with the methods that raise them", () => {

@@ -6,6 +6,9 @@ export type HostMessage =
   | { type: "empty"; text?: string }
   | { type: "theme"; dark: boolean };
 
-/** View to host. */
+/**
+ * View to host. A location to reveal can name an object: a host that can
+ * open objects opens it, any other host shows the location.
+ */
 export type ViewMessage =
   { type: "ready" } | { type: "refresh" } | { type: "reveal"; location: FlowLocation };
