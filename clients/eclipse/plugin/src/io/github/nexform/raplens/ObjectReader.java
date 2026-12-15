@@ -119,7 +119,7 @@ final class ObjectReader {
 
     /** The sources RAP Lens needs of an object. A behavior pool has its handler classes in its local types. */
     private static List<Part> partsOf(String type, String name) {
-        String encoded = URLEncoder.encode(name, StandardCharsets.UTF_8);
+        String encoded = encode(name);
         return switch (type) {
             case "CLAS" -> List.of(
                 new Part(ROOT + "/oo/classes/" + encoded + "/includes/definitions", "definitions"),
@@ -152,6 +152,13 @@ final class ObjectReader {
         boolean isBdefFile = dot > 0 && RapLens.BDEF_EXTENSIONS.contains(fileName.substring(dot + 1));
         boolean isBdefResource = part.resource.contains("/behaviordefinitions/");
         return stem.equals(part.file) && isBdefFile == isBdefResource;
+    }
+
+    /** An object name as ADT writes it in a resource path: lower case, %2fdmo%2fname for /dmo/name. */
+    static String encode(String name) {
+        return URLEncoder.encode(name.toLowerCase(Locale.ROOT), StandardCharsets.UTF_8).toLowerCase(
+            Locale.ROOT
+        );
     }
 
     /** A namespace is part of the file name in encoded form: %2fdmo%2fname for /dmo/name. */
