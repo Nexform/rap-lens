@@ -69,6 +69,22 @@ export interface FlowEntityHandler {
   handler: FlowHandler;
 }
 
+/**
+ * A field that the behavior definition or a handler names. The other fields
+ * of the entity are in its CDS view, which the flow map does not read.
+ */
+export interface FlowField {
+  name: string;
+  /** Field characteristics, for example `readonly` or `mandatory: create`. */
+  characteristics: string[];
+  /** The first field statement that names the field, if there is one. */
+  location?: FlowLocation;
+  /** Ids of the determinations and validations that a change of the field triggers. */
+  triggers: string[];
+  /** Ids of the determinations and actions whose handler writes the field with EML. */
+  writtenBy: string[];
+}
+
 export interface FlowSideEffect {
   when: string;
   then: string;
@@ -84,7 +100,10 @@ export interface FlowEntity {
   /** `managed` unless the entity or the header asks for an additional or unmanaged save. */
   save: "managed" | SaveOption;
   numbering?: Numbering;
+  /** Locking, ETags, authorization and tables from the entity header. */
+  characteristics: string[];
   nodes: FlowNode[];
+  fields: FlowField[];
   entityHandlers: FlowEntityHandler[];
   /** Redefined methods of the saver class, in the order of the save sequence. */
   saverMethods: FlowHandler[];
@@ -96,6 +115,7 @@ export interface FlowGraph {
   uri: string;
   implementationType: ImplementationType;
   draft: boolean;
+  collaborativeDraft: boolean;
   strict: boolean;
   /** False for BDEF types without a flow of their own: projection, interface, extension and abstract BDEFs. */
   supported: boolean;
@@ -181,7 +201,9 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
       location: { uri: source.uri, range: entity.name.range },
       ...(pool.className ? { implementationClass: pool.className } : {}),
       poolState: pool.state,
+      characteristics: entity.characteristics,
       nodes,
+      fields: [],
       save: entity.saveOption ?? document.saveOption ?? "managed",
       ...(entity.numbering ? { numbering: entity.numbering } : {}),
       entityHandlers: bo
@@ -205,6 +227,35 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
   });
 
   const reactive = (entity: Entity) => [...pick(entity, "determination"), ...pick(entity, "validation")];
+  /** The entry of a field in the field list of its entity; fields are told apart without regard to case. */
+  const fieldOf = (entity: Entity, name: string): FlowField => {
+    const fields = (entities[document.entities.indexOf(entity)] as FlowEntity).fields;
+    let field = fields.find((candidate) => sameName(candidate.name, name));
+    if (!field) {
+      field = { name, characteristics: [], triggers: [], writtenBy: [] };
+      fields.push(field);
+    }
+    return field;
+  };
+  const addOnce = (list: string[], value: string): void => {
+    if (!list.includes(value)) {
+      list.push(value);
+    }
+  };
+  for (const entity of document.entities) {
+    for (const statement of pick(entity, "field")) {
+      for (const name of statement.fields) {
+        const field = fieldOf(entity, name.text);
+        field.location ??= { uri: source.uri, range: name.range };
+        statement.attributes.forEach((attribute) => addOnce(field.characteristics, attribute));
+      }
+    }
+    for (const element of reactive(entity)) {
+      for (const trigger of element.triggers.fields) {
+        addOnce(fieldOf(entity, trigger.text).triggers, ids.get(element) as string);
+      }
+    }
+  }
   /** The entity of this BO that an EML MODIFY part changes; undefined for other BOs and dynamic EML. */
   const writtenEntity = (modify: EmlModify): Entity | undefined => {
     const root = document.entities[0];
@@ -250,6 +301,9 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
         if (!written) {
           continue;
         }
+        for (const field of modify.fields) {
+          addOnce(fieldOf(written, field).writtenBy, ids.get(element) as string);
+        }
         for (const target of reactive(written)) {
           const fields = modify.fields.filter((field) =>
             target.triggers.fields.some((trigger) => sameName(trigger.text, field)),
@@ -286,6 +340,7 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
     uri: source.uri,
     implementationType: document.implementationType,
     draft: document.draft,
+    collaborativeDraft: document.collaborativeDraft,
     strict: document.strict,
     supported,
     entities: supported ? entities : [],
@@ -328,7 +383,7 @@ function describeItems(items: SideEffectItem[]): string {
 
 function badgesOf(element: Element): string[] {
   const flags: Record<string, unknown> = { ...element };
-  const badges = ["internal", "static", "factory", "precheck", "optimized"].filter(
+  const badges = ["internal", "static", "factory", "repeatable", "precheck", "optimized"].filter(
     (flag) => flags[flag] === true,
   );
   if (typeof flags.features === "string") {
@@ -336,6 +391,20 @@ function badgesOf(element: Element): string[] {
   }
   if (element.kind === "draftAction" && element.additionalImplementation) {
     badges.push("additional implementation");
+  }
+  if (element.kind === "action") {
+    badges.push(
+      ...(element.parameter ? [`parameter ${element.parameter.text}`] : []),
+      // `[ 0.. * ] $self` as the BDEF writes it: `[0..*] $self`.
+      ...(element.result
+        ? [
+            `result ${element.result.replace(/\[([^\]]*)\]/, (_, inner: string) => `[${inner.replace(/\s+/g, "")}]`)}`,
+          ]
+        : []),
+    );
+  }
+  if ("defaultFunction" in element && element.defaultFunction) {
+    badges.push(`default function ${element.defaultFunction.text}`);
   }
   if (element.kind === "event") {
     badges.push(

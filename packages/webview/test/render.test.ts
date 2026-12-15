@@ -222,6 +222,56 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
     ]);
   });
 
+  it("lists the characteristics of the entity and a row per field", () => {
+    renderFlowMap(
+      root,
+      analyze(bdef, () => [pool]),
+      post,
+    );
+    expect(root.querySelector(".characteristics")?.textContent).toBe(
+      [
+        "persistent table z_rl_travel",
+        "draft table z_rl_travel_d",
+        "lock master",
+        "total etag LastChangedAt",
+        "authorization master (global, instance)",
+        "etag master LocalLastChangedAt",
+      ].join(" \u00b7 "),
+    );
+    const rows = [...root.querySelectorAll(".fields tbody tr")].map((row) =>
+      [...row.querySelectorAll("td")].map((cell) =>
+        [...cell.childNodes].map((child) => child.textContent).join("|"),
+      ),
+    );
+    expect(rows[0]).toEqual(["TravelUUID", "numbering: managed|readonly", "", ""]);
+    expect(rows[2]).toEqual(["OverallStatus", "readonly", "", "setStatusOpen|acceptTravel|rejectTravel"]);
+    expect(rows[6]).toEqual(["CurrencyCode", "mandatory", "calculateTotalPrice|validateCurrency", ""]);
+    expect(rows[7]).toEqual(["BookingFee", "", "calculateTotalPrice", ""]);
+    // A field with a field statement opens it; a reference pins the card it names.
+    root.querySelector<HTMLElement>(".field-name")?.click();
+    expect(posted.at(-1)).toMatchObject({ type: "reveal", location: { range: { start: { line: 16 } } } });
+    [...root.querySelectorAll<HTMLElement>(".field-ref")]
+      .find((reference) => reference.textContent === "validateCurrency")
+      ?.click();
+    expect(card("validateCurrency").classList.contains("is-active")).toBe(true);
+    expect(card("acceptTravel").querySelectorAll(".badge")[1]?.textContent).toBe("result [1] $self");
+  });
+
+  it("names a collaborative draft and omits empty field lists", () => {
+    const text = "managed; with collaborative draft;\ndefine behavior for Z_X alias X { create; }";
+    renderFlowMap(
+      root,
+      analyze({ uri: "x", text }, () => []),
+      post,
+    );
+    expect([...root.querySelectorAll(".top .chip")].map((chip) => chip.textContent)).toEqual([
+      "managed",
+      "collaborative draft",
+    ]);
+    expect(root.querySelector(".fields")).toBeNull();
+    expect(root.querySelector(".characteristics")).toBeNull();
+  });
+
   it("shows events in the save step with the methods that raise them", () => {
     const order = fixture("events/z_r_rl_order.bdef.asbdef");
     const locals = fixture("events/z_bp_rl_order.clas.locals_imp.abap");

@@ -215,7 +215,7 @@ describe("analyze on the travel BO", () => {
       handler: { className: "lhc_travel", method: "validatedates" },
     });
     expect(node("Prepare")).toMatchObject({ kind: "prepare", lane: "prepare", handlerState: "none" });
-    expect(node("acceptTravel")?.badges).toEqual(["features: instance"]);
+    expect(node("acceptTravel")?.badges).toEqual(["features: instance", "result [1] $self"]);
     expect(node("create")).toMatchObject({ kind: "operation", handlerState: "none" });
   });
 
@@ -304,6 +304,99 @@ describe("analyze on an unmanaged BO", () => {
     expect(withSave("managed;", "with additional save")).toBe("additional");
     expect(withSave("managed with unmanaged save with full data;", "persistent table zx")).toBe("unmanaged");
     expect(withSave("managed with additional save;", "with unmanaged save")).toBe("unmanaged");
+  });
+});
+
+describe("analyze on entity characteristics and fields", () => {
+  const { graph } = analyze(bdef, () => [pool]);
+  const travel = graph.entities[0];
+  const field = (name: string) => travel?.fields.find((candidate) => candidate.name === name);
+
+  it("lists locking, ETags, authorization and tables in source order", () => {
+    expect(travel?.characteristics).toEqual([
+      "persistent table z_rl_travel",
+      "draft table z_rl_travel_d",
+      "lock master",
+      "total etag LastChangedAt",
+      "authorization master (global, instance)",
+      "etag master LocalLastChangedAt",
+    ]);
+    const child = analyze(
+      {
+        uri: "z_x.bdef.asbdef",
+        text: `managed; with collaborative draft;
+define behavior for Z_X alias X lock master { }
+define behavior for Z_X_ITEM alias Item
+lock dependent by _X authorization dependent by _X etag dependent by _X
+{ }
+define behavior for Z_X_OLD lock dependent ( id = id ) { }`,
+      },
+      () => [],
+    ).graph;
+    expect(child).toMatchObject({ draft: true, collaborativeDraft: true });
+    expect(child.entities.map((entity) => entity.characteristics)).toEqual([
+      ["lock master"],
+      ["lock dependent by _X", "authorization dependent by _X", "etag dependent by _X"],
+      ["lock dependent"],
+    ]);
+    expect(graph.collaborativeDraft).toBe(false);
+  });
+
+  it("collects per field its characteristics, what it triggers and who writes it", () => {
+    expect(travel?.fields.map((candidate) => candidate.name)).toEqual([
+      "TravelUUID",
+      "TravelID",
+      "OverallStatus",
+      "TotalPrice",
+      "BeginDate",
+      "EndDate",
+      "CurrencyCode",
+      "BookingFee",
+    ]);
+    expect(field("TravelUUID")).toMatchObject({
+      characteristics: ["numbering: managed", "readonly"],
+      location: { range: { start: { line: 16 } } },
+      triggers: [],
+      writtenBy: [],
+    });
+    expect(field("CurrencyCode")).toMatchObject({
+      characteristics: ["mandatory"],
+      triggers: ["0:determination:calculatetotalprice", "0:validation:validatecurrency"],
+    });
+    expect(field("OverallStatus")).toMatchObject({
+      characteristics: ["readonly"],
+      writtenBy: ["0:determination:setstatusopen", "0:action:accepttravel", "0:action:rejecttravel"],
+    });
+    // Only named by a trigger: there is no field statement to link to.
+    expect(field("BookingFee")).toEqual({
+      name: "BookingFee",
+      characteristics: [],
+      triggers: ["0:determination:calculatetotalprice"],
+      writtenBy: [],
+    });
+  });
+
+  it("shows parameter, result, repeatable and default functions of operations and actions", () => {
+    const { graph: details } = analyze(
+      {
+        uri: "z_x.bdef.asbdef",
+        text: `managed;
+define behavior for Z_X alias X
+{
+  create { default function GetDefaultsForCreate; }
+  association _Item { create { default function GetDefaultsForItem; } }
+  static repeatable action massChange parameter Z_A_CHANGE result [0..*] $self;
+  action copy parameter Z_A_COPY { default function GetDefaultsForCopy; }
+}`,
+      },
+      () => [],
+    );
+    expect(details.entities[0]?.nodes.map((node) => [node.name, node.badges])).toEqual([
+      ["create", ["default function GetDefaultsForCreate"]],
+      ["_Item", ["default function GetDefaultsForItem"]],
+      ["massChange", ["static", "repeatable", "parameter Z_A_CHANGE", "result [0..*] $self"]],
+      ["copy", ["parameter Z_A_COPY", "default function GetDefaultsForCopy"]],
+    ]);
   });
 });
 
