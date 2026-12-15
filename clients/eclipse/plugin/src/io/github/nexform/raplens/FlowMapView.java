@@ -1,10 +1,12 @@
 package io.github.nexform.raplens;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.function.Consumer;
-
 import org.eclipse.lsp4j.Position;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.SWTError;
@@ -18,10 +20,6 @@ import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.IPartListener2;
 import org.eclipse.ui.IWorkbenchPartReference;
 import org.eclipse.ui.part.ViewPart;
-
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 /**
  * Shows the flow map of the behavior definition in the active editor. The UI
@@ -70,7 +68,9 @@ public final class FlowMapView extends ViewPart {
             browser.setText(page());
         } catch (SWTError | IOException e) {
             Log.error("RAP Lens cannot create the flow map view", e);
-            new Label(parent, SWT.WRAP).setText("The flow map needs the embedded browser, which is not available: " + e.getMessage());
+            new Label(parent, SWT.WRAP).setText(
+                "The flow map needs the embedded browser, which is not available: " + e.getMessage()
+            );
             return;
         }
         rapLens.start();
@@ -107,9 +107,15 @@ public final class FlowMapView extends ViewPart {
     private static String page() throws IOException {
         String style = Files.readString(ServerSession.bundleFile("web/flowmap.css"), StandardCharsets.UTF_8);
         String script = Files.readString(ServerSession.bundleFile("web/flowmap.js"), StandardCharsets.UTF_8);
-        return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
-                + "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';\">"
-                + "<style>" + style + "</style></head><body><div id=\"app\"></div><script>" + script + "</script></body></html>";
+        return (
+            "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">" +
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';\">" +
+            "<style>" +
+            style +
+            "</style></head><body><div id=\"app\"></div><script>" +
+            script +
+            "</script></body></html>"
+        );
     }
 
     /** A message from the page: ready, refresh or reveal. */
@@ -129,8 +135,12 @@ public final class FlowMapView extends ViewPart {
             case "reveal" -> {
                 JsonObject location = message.getAsJsonObject("location");
                 JsonObject range = location.getAsJsonObject("range");
-                rapLens.reveal(getSite().getPage(), location.get("uri").getAsString(), position(range.getAsJsonObject("start")),
-                        position(range.getAsJsonObject("end")));
+                rapLens.reveal(
+                    getSite().getPage(),
+                    location.get("uri").getAsString(),
+                    position(range.getAsJsonObject("start")),
+                    position(range.getAsJsonObject("end"))
+                );
             }
             default -> {
                 // Unknown messages from a newer UI bundle are ignored.
@@ -160,22 +170,24 @@ public final class FlowMapView extends ViewPart {
             return;
         }
         int request = ++requests;
-        rapLens.flowMap(uri, refresh).whenComplete((result, error) -> onUiThread(() -> {
-            if (request != requests) {
-                return;
-            }
-            if (error != null) {
-                Throwable cause = error.getCause() == null ? error : error.getCause();
-                send(empty("RAP Lens could not build the flow map: " + cause.getMessage()));
-            } else if (result == null) {
-                send(empty(null));
-            } else {
-                JsonObject message = new JsonObject();
-                message.addProperty("type", "flowMap");
-                message.add("result", result);
-                send(message);
-            }
-        }));
+        rapLens.flowMap(uri, refresh).whenComplete((result, error) ->
+            onUiThread(() -> {
+                if (request != requests) {
+                    return;
+                }
+                if (error != null) {
+                    Throwable cause = error.getCause() == null ? error : error.getCause();
+                    send(empty("RAP Lens could not build the flow map: " + cause.getMessage()));
+                } else if (result == null) {
+                    send(empty(null));
+                } else {
+                    JsonObject message = new JsonObject();
+                    message.addProperty("type", "flowMap");
+                    message.add("result", result);
+                    send(message);
+                }
+            })
+        );
     }
 
     private void send(JsonElement message) {

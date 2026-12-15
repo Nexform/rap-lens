@@ -12,7 +12,6 @@ import java.nio.file.Path;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-
 import org.eclipse.core.runtime.FileLocator;
 import org.eclipse.core.runtime.URIUtil;
 import org.eclipse.lsp4j.ClientCapabilities;
@@ -42,16 +41,21 @@ final class ServerSession {
     }
 
     static ServerSession start(Protocol.Client client)
-            throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        Process process = new ProcessBuilder(nodeExecutable(), bundleFile(SERVER_SCRIPT).toString(), "--stdio").start();
+        throws IOException, InterruptedException, ExecutionException, TimeoutException
+    {
+        Process process = new ProcessBuilder(
+            nodeExecutable(),
+            bundleFile(SERVER_SCRIPT).toString(),
+            "--stdio"
+        ).start();
         logErrorOutput(process.getErrorStream());
         Launcher<Protocol.Server> launcher = new LSPLauncher.Builder<Protocol.Server>()
-                .setLocalService(client)
-                .setRemoteInterface(Protocol.Server.class)
-                .setClassLoader(Protocol.class.getClassLoader())
-                .setInput(process.getInputStream())
-                .setOutput(process.getOutputStream())
-                .create();
+            .setLocalService(client)
+            .setRemoteInterface(Protocol.Server.class)
+            .setClassLoader(Protocol.class.getClassLoader())
+            .setInput(process.getInputStream())
+            .setOutput(process.getOutputStream())
+            .create();
         Protocol.Server server = launcher.getRemoteProxy();
         launcher.startListening();
         try {
@@ -98,7 +102,9 @@ final class ServerSession {
         }
         File node = NodeJSManager.getNodeJsLocation();
         if (node == null) {
-            throw new IOException("No Node.js runtime found. Install the Node.js embedder of Wild Web Developer.");
+            throw new IOException(
+                "No Node.js runtime found. Install the Node.js embedder of Wild Web Developer."
+            );
         }
         return node.getAbsolutePath();
     }
@@ -117,7 +123,11 @@ final class ServerSession {
 
     private static void logErrorOutput(InputStream stream) {
         Thread thread = new Thread(() -> {
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            try (
+                BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8)
+                )
+            ) {
                 reader.lines().forEach(line -> Log.error("RAP Lens language server: " + line, null));
             } catch (IOException | java.io.UncheckedIOException e) {
                 // The stream closes with the process.
