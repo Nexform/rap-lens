@@ -1,8 +1,30 @@
 # Releasing RAP Lens
 
-Releases are made by the maintainer, not by CI. CI builds and checks every
-pull request and every commit on `main`; publishing is a deliberate manual
-step.
+Releases are made by the maintainer. CI builds and checks every pull
+request and every commit on `main`. Publishing is the workflow `release`,
+which only the maintainer starts and which waits for the maintainer's
+approval before anything becomes public.
+
+What a release publishes:
+
+- The update site at `https://nexform.github.io/rap-lens/updates/`, on
+  GitHub Pages. It always holds the latest release.
+- A GitHub release with the changelog section and the same update site as
+  `rap-lens-eclipse-site-x.y.z.zip`, for machines that cannot reach the
+  address above and for going back to an older version.
+
+## Once, before the first release
+
+1. The repository is public: GitHub Pages needs that on the free plan.
+2. Settings > Pages > Build and deployment > Source: "GitHub Actions".
+3. Settings > Environments > `github-pages`: add the maintainer as
+   required reviewer. The job that publishes waits for this approval. If
+   the environment is not listed yet, create it with exactly this name
+   before the first run: an environment that the workflow creates itself
+   has no reviewer, and the run would publish without waiting. Leave the
+   deployment branches at the default branch.
+4. In the security settings of the repository, enable "Private
+   vulnerability reporting"; SECURITY.md points there.
 
 ## 1. Prepare the release pull request
 
@@ -17,27 +39,35 @@ step.
    start a new, empty "Unreleased" section.
 3. Merge the pull request when CI is green.
 
-## 2. Test the build that will be released
+## 2. Tag, build and test
 
-1. Download the artifact `rap-lens-eclipse-site` of the CI run on `main`.
-2. Install it into a clean Eclipse with ADT: Help > Install New Software >
-   Add > Archive.
-3. Run the checks of "End-to-end test of the Eclipse client" in
+1. Tag the commit on `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+2. Actions > release > Run workflow, from the branch `main`, with the tag
+   as "ref" and "Publish" switched on. The run builds from the tag, checks
+   the build and creates a draft GitHub release with the zip file. Then it
+   waits at the job `publish`.
+3. Download the zip file from the draft release and install it into a
+   clean Eclipse with ADT: Help > Install New Software > Add > Archive.
+4. Run the checks of "End-to-end test of the Eclipse client" in
    [ARCHITECTURE.md](../ARCHITECTURE.md): markers on unsaved edits, the flow
-   map with linked handlers, navigation into the BDEF and the class.
+   map with linked handlers and only the behavior definition open,
+   navigation into the BDEF, the class and a table.
 
-Nothing is released that has not passed this test on a real system.
+Nothing is released that has not passed this test on a real system. If it
+fails, reject the run, delete the draft release and the tag, fix, and start
+again.
 
-## 3. Tag and publish
+## 3. Publish
 
-1. Tag the tested commit: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-2. Create a GitHub release for the tag with the changelog section as text
-   and the update site as a zip file. This zip is what "Install New
-   Software > Archive" takes.
-3. Publish the update site at a stable URL. The Eclipse Marketplace needs a
-   p2 repository that is served unpacked over HTTPS, not a zip file. The
-   content is the folder `clients/eclipse/site/target/repository`, which is
-   also the content of the CI artifact.
+1. Approve the job `publish` of the run ("Review deployments"). It puts
+   the build that was tested on GitHub Pages, checks that the update site
+   answers, and publishes the draft release.
+2. Install once more, this time from
+   `https://nexform.github.io/rap-lens/updates/`, into a clean Eclipse.
+
+The workflow can be tried without publishing: run it with "Publish"
+switched off, with a tag or a branch as "ref". A pull request that changes
+the workflow runs it that way too.
 
 ## 4. Eclipse Marketplace listing
 
@@ -46,7 +76,7 @@ Content > Solutions Listing) and gets a new solution version per release.
 
 | Field              | Value                                                 |
 | ------------------ | ----------------------------------------------------- |
-| Update site URL    | the URL of step 3                                     |
+| Update site URL    | `https://nexform.github.io/rap-lens/updates/`         |
 | Feature ID         | `io.github.nexform.raplens.feature`                   |
 | Minimum Eclipse    | 2026-06 (4.40)                                        |
 | Java               | 21 or later                                           |
@@ -71,5 +101,5 @@ Notes for the listing text:
 
 ## 5. After the release
 
-- Install from the public update site URL into a clean Eclipse once more.
+- Add the solution version to the Marketplace listing.
 - Close the milestone and answer the issues that the release fixes.
