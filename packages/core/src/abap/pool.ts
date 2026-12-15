@@ -187,7 +187,7 @@ function readPool(source: SourceFile): BehaviorPool {
         method.implementation = range;
       }
       current = method && "modifies" in method ? method : undefined;
-      methodName = match[1] as string;
+      methodName = match[1];
     } else if (/^ENDMETHOD\b/i.test(text)) {
       current = undefined;
       methodName = undefined;

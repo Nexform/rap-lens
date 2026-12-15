@@ -27,7 +27,6 @@ import {
   type FlowMapParams,
   type FlowMapResult,
   type ReadObjectParams,
-  type ReadObjectResult,
 } from "./protocol";
 
 const RULE_DOCS = "https://github.com/Nexform/rap-lens/blob/main/docs/rules";
@@ -37,6 +36,11 @@ const READ_OBJECT_TIMEOUT_MS = 5000;
 const MAX_LOOKUP_ROUNDS = 3;
 const LOOKUP_TYPES: readonly LookupType[] = ["CLAS", "DDLS", "BDEF"];
 const keyOf = (type: LookupType, name: string): string => `${type}:${name.toLowerCase()}`;
+const isSourceFile = (value: unknown): value is SourceFile =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as Partial<SourceFile>).uri === "string" &&
+  typeof (value as Partial<SourceFile>).text === "string";
 const SEVERITIES = {
   error: DiagnosticSeverity.Error,
   warning: DiagnosticSeverity.Warning,
@@ -80,15 +84,14 @@ export function startServer(connection: Connection): void {
     const params: ReadObjectParams = { type, name, near };
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
+      // The answer comes from another process: only well-formed sources are taken from it.
       const result = await Promise.race([
-        connection.sendRequest<ReadObjectResult>(READ_OBJECT, params),
+        connection.sendRequest<unknown>(READ_OBJECT, params),
         new Promise<null>((resolve) => {
           timeout = setTimeout(() => resolve(null), READ_OBJECT_TIMEOUT_MS);
         }),
       ]);
-      return Array.isArray(result)
-        ? result.filter((source) => typeof source?.uri === "string" && typeof source?.text === "string")
-        : [];
+      return Array.isArray(result) ? result.filter(isSourceFile) : [];
     } catch (error) {
       if (error instanceof ResponseError && error.code === ErrorCodes.MethodNotFound) {
         clientReadsObjects = false;

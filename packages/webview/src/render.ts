@@ -14,7 +14,7 @@ type Child = Node | string | false | undefined;
 
 interface Group {
   title: string;
-  accepts(node: FlowNode): boolean;
+  accepts: (node: FlowNode) => boolean;
 }
 
 interface Section {
@@ -475,7 +475,7 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
     return element;
   };
   const show = (element: Element | null | undefined): void =>
-    element?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    element?.scrollIntoView({ block: "start", behavior: "smooth" });
   const entities = graph.entities.map(entity);
   const count = `${findings.length} finding${findings.length === 1 ? "" : "s"}`;
   root.replaceChildren(

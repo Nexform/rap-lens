@@ -413,12 +413,9 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
 
 type NodeElement = Exclude<Named, Use>;
 
+/** Field statements, side effects and unknown statements carry no name and are no nodes. */
 function kindOf(element: NodeElement): FlowNodeKind {
-  if (element.kind === "action") {
-    return element.flavor;
-  }
-  // Field statements, side effects and unknown statements carry no name and are no nodes.
-  return element.kind as FlowNodeKind;
+  return element.kind === "action" ? element.flavor : element.kind;
 }
 
 /** What a base entity offers to a projection: everything that is not internal. */
@@ -566,7 +563,7 @@ function badgesOf(element: Element): string[] {
         : []),
     );
   }
-  if ("defaultFunction" in element && element.defaultFunction) {
+  if ("defaultFunction" in element) {
     badges.push(`default function ${element.defaultFunction.text}`);
   }
   if (element.kind === "use") {

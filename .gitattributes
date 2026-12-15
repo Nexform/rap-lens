@@ -1,0 +1,3 @@
+# One line ending everywhere: Prettier and the position tests expect LF, also on Windows.
+* text=auto eol=lf
+*.png binary

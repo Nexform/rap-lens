@@ -60,7 +60,7 @@ describe("rap-lens cli", () => {
   });
 
   it("writes JSON", () => {
-    const parsed = JSON.parse(cli("--format", "json", folder).out);
+    const parsed: unknown = JSON.parse(cli("--format", "json", folder).out);
     expect(parsed).toMatchObject({
       behaviorDefinitions: 1,
       findings: [
@@ -71,13 +71,12 @@ describe("rap-lens cli", () => {
   });
 
   it("writes SARIF 2.1.0", () => {
-    const sarif = JSON.parse(cli("--format", "sarif", folder).out);
+    const sarif = JSON.parse(cli("--format", "sarif", folder).out) as {
+      version: string;
+      runs: [{ tool: { driver: { rules: { id: string }[] } }; results: unknown[] }];
+    };
     expect(sarif.version).toBe("2.1.0");
-    expect(sarif.runs[0].tool.driver.rules.map((rule: { id: string }) => rule.id)).toEqual([
-      "RAP001",
-      "RAP002",
-      "RAP003",
-    ]);
+    expect(sarif.runs[0].tool.driver.rules.map((rule) => rule.id)).toEqual(["RAP001", "RAP002", "RAP003"]);
     expect(sarif.runs[0].results[0]).toMatchObject({
       ruleId: "RAP002",
       level: "note",

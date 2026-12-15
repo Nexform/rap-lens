@@ -364,9 +364,9 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
   return entity;
 }
 
-function assign<K extends "alias" | "implementationClass" | "persistentTable" | "draftTable">(
+function assign(
   entity: Entity,
-  key: K,
+  key: "alias" | "implementationClass" | "persistentTable" | "draftTable",
   value: Name | undefined,
 ): void {
   if (value) {
