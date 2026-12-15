@@ -165,7 +165,7 @@ describe("analyze on a projection BDEF", () => {
       edges: [],
     });
     const [travel] = graph.entities;
-    expect(travel?.characteristics).toEqual(["use etag"]);
+    expect(travel?.characteristics.map(({ text }) => text)).toEqual(["use etag"]);
     expect(travel?.base).toBeUndefined();
     expect(travel?.nodes.map((node) => [node.kind, node.name, node.lane, node.badges])).toEqual([
       ["operation", "create", "interaction", ["augment"]],
@@ -276,7 +276,7 @@ describe("analyze on entity characteristics and fields", () => {
   const field = (name: string) => travel?.fields.find((candidate) => candidate.name === name);
 
   it("lists locking, ETags, authorization and tables in source order", () => {
-    expect(travel?.characteristics).toEqual([
+    expect(travel?.characteristics.map(({ text }) => text)).toEqual([
       "persistent table z_rl_travel",
       "draft table z_rl_travel_d",
       "lock master",
@@ -297,12 +297,36 @@ define behavior for Z_X_OLD lock dependent ( id = id ) { }`,
       () => [],
     ).graph;
     expect(child).toMatchObject({ draft: true, collaborativeDraft: true });
-    expect(child.entities.map((entity) => entity.characteristics)).toEqual([
+    expect(child.entities.map((entity) => entity.characteristics.map(({ text }) => text))).toEqual([
       ["lock master"],
       ["lock dependent by _X", "authorization dependent by _X", "etag dependent by _X"],
       ["lock dependent"],
     ]);
     expect(graph.collaborativeDraft).toBe(false);
+  });
+
+  it("locates each characteristic at the name it refers to, or at its keywords", () => {
+    const at = (text: string) =>
+      travel?.characteristics.find((characteristic) => characteristic.text.startsWith(text))?.location;
+    // The table name alone, so that the editor's own navigation can open the table from there.
+    expect(at("persistent table")).toEqual({
+      uri: bdef.uri,
+      range: { start: { line: 5, character: 17 }, end: { line: 5, character: 28 } },
+    });
+    expect(at("draft table")?.range).toEqual({
+      start: { line: 6, character: 12 },
+      end: { line: 6, character: 25 },
+    });
+    expect(at("total etag")?.range.start).toEqual({ line: 8, character: 11 });
+    // No name: the keywords, and for the authorization master everything up to the closing parenthesis.
+    expect(at("lock master")?.range).toEqual({
+      start: { line: 7, character: 0 },
+      end: { line: 7, character: 11 },
+    });
+    expect(at("authorization master")?.range).toEqual({
+      start: { line: 9, character: 0 },
+      end: { line: 9, character: 41 },
+    });
   });
 
   it("collects per field its characteristics, what it triggers and who writes it", () => {

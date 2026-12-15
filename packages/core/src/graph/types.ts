@@ -85,6 +85,16 @@ export interface FlowBase {
   notExposed: { label: string; location: FlowLocation }[];
 }
 
+/**
+ * A part of the entity header, for example `persistent table z_travel`. Its
+ * location is the name it refers to, so the IDE's own navigation can go on
+ * from there to the table, the field or the association.
+ */
+export interface FlowCharacteristic {
+  text: string;
+  location: FlowLocation;
+}
+
 export interface FlowSideEffect {
   when: string;
   then: string;
@@ -101,7 +111,7 @@ export interface FlowEntity {
   save: "managed" | SaveOption;
   numbering?: Numbering;
   /** Locking, ETags, authorization and tables from the entity header. */
-  characteristics: string[];
+  characteristics: FlowCharacteristic[];
   nodes: FlowNode[];
   fields: FlowField[];
   entityHandlers: FlowEntityHandler[];

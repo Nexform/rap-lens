@@ -209,6 +209,18 @@ export type Element =
   | Use
   | UnknownElement;
 
+/** A part of the entity header that the flow map lists; nothing is derived from it. */
+export interface Characteristic {
+  /** A short text, for example `lock master` or `persistent table z_travel`. */
+  text: string;
+  /**
+   * The name it refers to, if it has one: a table, a field or an association.
+   * With the name selected in the editor, the IDE's own navigation opens the
+   * object. Without a name: the keywords.
+   */
+  range: Range;
+}
+
 export interface Entity {
   name: Name;
   alias?: Name;
@@ -218,12 +230,8 @@ export interface Entity {
   saveOption?: SaveOption;
   numbering?: Numbering;
   authorizationMaster: string[];
-  /**
-   * Locking, ETags, authorization and tables of the header as short texts in
-   * source order, for example `lock master` or `etag master LastChangedAt`.
-   * The flow map lists them; nothing is derived from them.
-   */
-  characteristics: string[];
+  /** Locking, ETags, authorization and tables of the header, in source order. */
+  characteristics: Characteristic[];
   elements: Element[];
   range: Range;
 }

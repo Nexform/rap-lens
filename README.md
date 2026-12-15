@@ -41,6 +41,9 @@ client for ABAP Development Tools for VS Code follows.
   names, its characteristics (readonly, mandatory, ...), the determinations
   and validations it triggers, and the handlers that write it.
 - **Entity characteristics**: locking, ETags, authorization and tables.
+  Each one leads to its place in the behavior definition, with the name it
+  refers to selected. From there the editor's own navigation opens the
+  table, the field or the association: F3 in ADT for Eclipse.
 - **Projections**: what a projection behavior definition exposes with `use`,
   where it augments, and what it leaves out of its base. The comparison
   needs the projection view (data definition) and the base behavior
