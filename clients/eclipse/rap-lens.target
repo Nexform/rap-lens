@@ -16,6 +16,8 @@
       <unit id="com.sap.adt.compatibility" version="0.0.0"/>
       <unit id="com.sap.adt.destinations" version="0.0.0"/>
       <unit id="com.sap.adt.tools.core.base" version="0.0.0"/>
+      <unit id="com.sap.adt.tools.core.ui" version="0.0.0"/>
+      <unit id="org.eclipse.emf.ecore" version="0.0.0"/>
     </location>
   </locations>
 </target>

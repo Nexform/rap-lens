@@ -21,7 +21,10 @@ export function entitySection(view: View, model: FlowEntity, index: number): HTM
       view.collapsing.toggleOf(section, `entity:${index}`),
       h("h2", "", link(model.alias ?? model.name, model.location, "link entity-title")),
       model.alias !== undefined && h("span", "entity-name", model.name),
-      pool !== undefined && h("span", `chip pool pool-${model.poolState}`, pool),
+      pool !== undefined &&
+        (model.implementationClassLocation
+          ? link(pool, model.implementationClassLocation, `link chip pool pool-${model.poolState}`)
+          : h("span", `chip pool pool-${model.poolState}`, pool)),
       // The handler link below says the same once the pool is known.
       model.numbering === "early" &&
         !model.entityHandlers.some((handler) => handler.label.startsWith("early numbering")) &&
@@ -31,16 +34,15 @@ export function entitySection(view: View, model: FlowEntity, index: number): HTM
       ),
     ),
     ...[
-      model.characteristics.length > 0 &&
-        h(
-          "p",
-          "characteristics",
-          // Each one leads to its place in the behavior definition; from a table name the editor leads on.
-          ...model.characteristics.flatMap(({ text, location }, index) => [
-            index > 0 && " \u00b7 ",
-            link(text, location, "link characteristic"),
-          ]),
-        ),
+      h(
+        "p",
+        "characteristics",
+        // Each one leads to the object it names, or to its place in the behavior definition.
+        ...model.characteristics.flatMap(({ text, location }, index) => [
+          index > 0 && " \u00b7 ",
+          link(text, location, "link characteristic"),
+        ]),
+      ),
       hints[model.poolState] !== "" && h("p", "hint", hints[model.poolState]),
       view.graph.projection !== undefined && baseOf(view, model),
       lanes(view, model),

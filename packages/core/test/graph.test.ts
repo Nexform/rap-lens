@@ -165,7 +165,10 @@ describe("analyze on a projection BDEF", () => {
       edges: [],
     });
     const [travel] = graph.entities;
-    expect(travel?.characteristics.map(({ text }) => text)).toEqual(["use etag"]);
+    expect(travel?.characteristics.map(({ text }) => text)).toEqual([
+      "data definition Z_C_RL_TRAVEL",
+      "use etag",
+    ]);
     expect(travel?.base).toBeUndefined();
     expect(travel?.nodes.map((node) => [node.kind, node.name, node.lane, node.badges])).toEqual([
       ["operation", "create", "interaction", ["augment"]],
@@ -275,8 +278,9 @@ describe("analyze on entity characteristics and fields", () => {
   const travel = graph.entities[0];
   const field = (name: string) => travel?.fields.find((candidate) => candidate.name === name);
 
-  it("lists locking, ETags, authorization and tables in source order", () => {
+  it("lists the data definition, then locking, ETags, authorization and tables in source order", () => {
     expect(travel?.characteristics.map(({ text }) => text)).toEqual([
+      "data definition Z_R_RL_TRAVEL",
       "persistent table z_rl_travel",
       "draft table z_rl_travel_d",
       "lock master",
@@ -297,7 +301,7 @@ define behavior for Z_X_OLD lock dependent ( id = id ) { }`,
       () => [],
     ).graph;
     expect(child).toMatchObject({ draft: true, collaborativeDraft: true });
-    expect(child.entities.map((entity) => entity.characteristics.map(({ text }) => text))).toEqual([
+    expect(child.entities.map((entity) => entity.characteristics.slice(1).map(({ text }) => text))).toEqual([
       ["lock master"],
       ["lock dependent by _X", "authorization dependent by _X", "etag dependent by _X"],
       ["lock dependent"],
@@ -312,11 +316,14 @@ define behavior for Z_X_OLD lock dependent ( id = id ) { }`,
     expect(at("persistent table")).toEqual({
       uri: bdef.uri,
       range: { start: { line: 5, character: 17 }, end: { line: 5, character: 28 } },
+      object: { type: "TABL", name: "z_rl_travel" },
     });
-    expect(at("draft table")?.range).toEqual({
-      start: { line: 6, character: 12 },
-      end: { line: 6, character: 25 },
+    expect(at("draft table")).toEqual({
+      uri: bdef.uri,
+      range: { start: { line: 6, character: 12 }, end: { line: 6, character: 25 } },
+      object: { type: "TABL", name: "z_rl_travel_d" },
     });
+    expect(at("total etag")?.object).toBeUndefined();
     expect(at("total etag")?.range.start).toEqual({ line: 8, character: 11 });
     // No name: the keywords, and for the authorization master everything up to the closing parenthesis.
     expect(at("lock master")?.range).toEqual({
@@ -327,6 +334,33 @@ define behavior for Z_X_OLD lock dependent ( id = id ) { }`,
       start: { line: 9, character: 0 },
       end: { line: 9, character: 41 },
     });
+  });
+
+  it("names the objects behind the entity, its tables and its implementation class", () => {
+    // A host that can open objects opens these; any other host shows where the BDEF names them.
+    expect(travel?.characteristics[0]?.location).toEqual({
+      uri: bdef.uri,
+      range: travel?.location.range,
+      object: { type: "DDLS", name: "Z_R_RL_TRAVEL" },
+    });
+    expect(travel?.implementationClassLocation).toMatchObject({
+      uri: bdef.uri,
+      range: { start: { line: 0, character: 32 } },
+      object: { type: "CLAS", name: "z_bp_rl_travel" },
+    });
+    const perEntity = analyze(
+      {
+        uri: "z_x.bdef.asbdef",
+        text: `managed;
+define behavior for Z_X implementation in class zbp_x unique lock master { }
+define behavior for Z_Y lock dependent by _X { }`,
+      },
+      () => [],
+    ).graph;
+    expect(perEntity.entities.map((entity) => entity.implementationClassLocation?.object?.name)).toEqual([
+      "zbp_x",
+      undefined,
+    ]);
   });
 
   it("collects per field its characteristics, what it triggers and who writes it", () => {

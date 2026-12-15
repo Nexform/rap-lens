@@ -58,17 +58,41 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
 function toEntity(bo: BusinessObject, entity: Entity, writes: Write[], idOf: IdOf): FlowEntity {
   const { document, source } = bo;
   const pool = bo.poolFor(entity);
+  const declaredClass = entity.implementationClass ?? document.implementationClass;
   const base: BaseContext = { uri: bo.base?.source?.uri ?? "", entity: bo.base?.entityOf(entity) };
   return {
     name: entity.name.text,
     ...(entity.alias ? { alias: entity.alias.text } : {}),
     location: { uri: source.uri, range: entity.name.range },
     ...(pool.className ? { implementationClass: pool.className } : {}),
+    ...(declaredClass
+      ? {
+          implementationClassLocation: {
+            uri: source.uri,
+            range: declaredClass.range,
+            object: { type: "CLAS", name: declaredClass.text },
+          },
+        }
+      : {}),
     poolState: pool.state,
-    characteristics: entity.characteristics.map(({ text, range }) => ({
-      text,
-      location: { uri: source.uri, range },
-    })),
+    characteristics: [
+      {
+        text: `data definition ${entity.name.text}`,
+        location: {
+          uri: source.uri,
+          range: entity.name.range,
+          object: { type: "DDLS", name: entity.name.text },
+        },
+      },
+      ...entity.characteristics.map(({ text, range, table }) => ({
+        text,
+        location: {
+          uri: source.uri,
+          range,
+          ...(table ? { object: { type: "TABL" as const, name: table } } : {}),
+        },
+      })),
+    ],
     nodes: entity.elements.filter(isNode).map((element) => nodeOf(bo, entity, element, idOf(element), base)),
     fields: fieldsOf(bo, entity, writes, idOf),
     save: entity.saveOption ?? document.saveOption ?? "managed",

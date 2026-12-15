@@ -23,5 +23,7 @@ Require-Bundle: org.eclipse.core.runtime,
  com.sap.adt.communication;resolution:=optional,
  com.sap.adt.compatibility;resolution:=optional,
  com.sap.adt.destinations;resolution:=optional,
- com.sap.adt.tools.core.base;resolution:=optional
+ com.sap.adt.tools.core.base;resolution:=optional,
+ com.sap.adt.tools.core.ui;resolution:=optional,
+ org.eclipse.emf.ecore;resolution:=optional
 Import-Package: com.google.gson

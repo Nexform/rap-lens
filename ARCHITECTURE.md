@@ -218,7 +218,12 @@ the path, so it does not depend on the names of the include files.
   the page sets a strict Content Security Policy with no remote sources.
 - Small host bridge, the only host-specific seam in the UI:
   - host to view: `flowMap { result }`, `empty { text? }`, `theme { dark }`
-  - view to host: `ready`, `refresh`, `reveal { location }`
+  - view to host: `ready`, `refresh`, `reveal { location }`. A location
+    is `{ uri, range, object? }`. `object` is `{ type, name }` with the
+    type `CLAS`, `DDLS`, `BDEF` or `TABL`, and is set if the text at that
+    place names an object: a table, the data definition of an entity, the
+    implementation class. A host that can open objects opens it; any other
+    host shows the place, from where the IDE's own navigation leads on.
 - VS Code implements the bridge with `acquireVsCodeApi().postMessage`,
   Eclipse with `BrowserFunction` and `Browser.execute`.
 - No graph layout library. The map is plain DOM: one lane per phase, one
@@ -287,6 +292,13 @@ the path, so it does not depend on the names of the include files.
   the default. Otherwise, and for an object the user may not read (HTTP
   403), the answer is empty and the object shows as unresolved, with a
   hint to open it.
+- `reveal` for a document that is open selects the range in its editor.
+  For a source that was read through ADT (`adt://`, 4.2) and for a
+  location that names an object, the client asks ADT's navigation service
+  to open the resource, with `#start=<line>,<column>` for a place in a
+  source (C5). That follows a click and does not depend on the preference
+  for reading. Once the editor is open, its file buffer reaches the server
+  as a document and replaces what was read.
 - ADT is an optional dependency of the plug-in, compiled against SAP's
   update site and never packaged. Every ADT call is in one class,
   `Adt.java`, which uses only packages that the ADT bundles export as API
@@ -796,7 +808,9 @@ For reading through ADT: that `?version=inactive` returns the inactive
 version of a class that has one, that the file of the local definitions is
 named `definitions` as the file of the local implementations is named
 `implementations`, and the cases that spike C did not run (a namespaced
-object, HTTP 403, a project without a session).
+object, HTTP 403, a project without a session). For navigation: that
+`#start=<line>,<column>` counts lines from 1 and columns from 0, and that a
+behavior definition that is not open opens at a line.
 
 ### VS Code (A1 to A8)
 

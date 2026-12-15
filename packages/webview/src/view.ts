@@ -15,7 +15,7 @@ export interface View {
   state: ViewState;
   selection: Selection;
   collapsing: Collapsing;
-  /** A button that shows a source position in the editor. */
+  /** A button that shows a source position in the editor, or opens the object that the position names. */
   link: (text: string, location: FlowLocation, className?: string) => HTMLButtonElement;
   /** The node with this id, if the map has one. */
   nodeOf: (id: string) => FlowNode | undefined;
@@ -46,7 +46,7 @@ export function createView(
     link: (text, location, className = "link") => {
       const element = h("button", className, text);
       element.type = "button";
-      element.title = "Show in editor";
+      element.title = location.object ? `Open ${location.object.name.toUpperCase()}` : "Show in editor";
       element.addEventListener("click", (event) => {
         event.stopPropagation();
         post({ type: "reveal", location });

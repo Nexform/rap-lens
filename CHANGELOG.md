@@ -58,3 +58,6 @@ and both IDE clients.
   the behavior pool and, for a projection, its projection views and the
   base behavior definition are read through the session of ABAP Development
   Tools, with read requests only. Preferences > RAP Lens switches this off.
+- Eclipse: a link opens its target in ADT also when it is not open. The
+  data definition, the tables and the implementation class of an entity
+  open in their own editors.

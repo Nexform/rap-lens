@@ -7,7 +7,10 @@ import com.sap.adt.communication.resources.ResourceException;
 import com.sap.adt.compatibility.filter.AdtCompatibleRestResourceFilterFactory;
 import com.sap.adt.compatibility.filter.IAdtCompatibleRestResourceFilter;
 import com.sap.adt.destinations.logon.AdtLogonServiceFactory;
+import com.sap.adt.tools.core.model.adtcore.IAdtCoreFactory;
+import com.sap.adt.tools.core.model.adtcore.IAdtObjectReference;
 import com.sap.adt.tools.core.project.AdtProjectServiceFactory;
+import com.sap.adt.tools.core.ui.navigation.AdtNavigationServiceFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -58,6 +61,19 @@ final class Adt {
         try (InputStream content = body.getContent()) {
             return new String(content.readAllBytes(), StandardCharsets.UTF_8);
         }
+    }
+
+    /**
+     * Opens the object behind an ADT resource in its editor; a fragment such as #start=10,0 places the
+     * cursor. Call on the UI thread. The reference comes from the factory of the package model.adtcore:
+     * the class AdtObjectReference, which other plug-ins use here, is not exported as API.
+     */
+    static void navigate(IProject project, String uri, String name, String type) {
+        IAdtObjectReference reference = IAdtCoreFactory.eINSTANCE.createAdtObjectReference();
+        reference.setUri(uri);
+        reference.setName(name);
+        reference.setType(type);
+        AdtNavigationServiceFactory.createNavigationService().navigate(project, reference, true);
     }
 
     /** The class of an error and its HTTP status if it has one; never its message, which can name a system. */

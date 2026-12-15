@@ -100,11 +100,12 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
   };
   // Set at each word of the header: where the characteristic that is being read begins.
   let first: Token | undefined;
-  const note = (text: string, value?: Name): void => {
+  const note = (text: string, value?: Name, names?: "table"): void => {
     const start = first?.range.start ?? name.range.start;
     entity.characteristics.push({
       text: value ? `${text} ${value.text}` : text,
       range: value?.range ?? { start, end: cursor.previous()?.range.end ?? start },
+      ...(value && names === "table" ? { table: value.text } : {}),
     });
   };
   while ((first = cursor.peek())) {
@@ -121,10 +122,10 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
       assign(entity, "implementationClass", cursor.word());
     } else if (cursor.accept("persistent", "table")) {
       assign(entity, "persistentTable", cursor.word());
-      note("persistent table", entity.persistentTable);
+      note("persistent table", entity.persistentTable, "table");
     } else if (cursor.accept("draft", "table")) {
       assign(entity, "draftTable", cursor.word());
-      note("draft table", entity.draftTable);
+      note("draft table", entity.draftTable, "table");
     } else if (cursor.accept("authorization", "master")) {
       entity.authorizationMaster = [...cursor.attributes().keys()];
       note(`authorization master (${entity.authorizationMaster.join(", ")})`);

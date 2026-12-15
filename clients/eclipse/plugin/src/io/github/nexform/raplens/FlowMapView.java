@@ -123,7 +123,7 @@ public final class FlowMapView extends ViewPart {
         );
     }
 
-    /** A message from the page: ready, refresh or reveal. */
+    /** A message from the page: ready, refresh or reveal. A place to reveal can name an object to open. */
     private void receive(String json) {
         JsonObject message = JsonParser.parseString(json).getAsJsonObject();
         String type = message.has("type") ? message.get("type").getAsString() : "";
@@ -140,11 +140,14 @@ public final class FlowMapView extends ViewPart {
             case "reveal" -> {
                 JsonObject location = message.getAsJsonObject("location");
                 JsonObject range = location.getAsJsonObject("range");
+                JsonObject named = location.has("object") ? location.getAsJsonObject("object") : null;
                 rapLens.reveal(
                     getSite().getPage(),
                     location.get("uri").getAsString(),
                     position(range.getAsJsonObject("start")),
-                    position(range.getAsJsonObject("end"))
+                    position(range.getAsJsonObject("end")),
+                    named == null ? null : named.get("type").getAsString(),
+                    named == null ? null : named.get("name").getAsString()
                 );
             }
             default -> {
