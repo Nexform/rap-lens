@@ -28,9 +28,9 @@ export function createSelection(root: HTMLElement, graph: FlowGraph): Selection 
       void related.set(other, [...(related.get(other) ?? []), text]);
     for (const edge of id ? graph.edges : []) {
       if (edge.from === id && edge.to !== id) {
-        note(edge.to, `← ${edge.label}`);
+        note(edge.to, `\u2190 ${edge.label}`);
       } else if (edge.to === id && edge.from !== id) {
-        note(edge.from, `${edge.label} →`);
+        note(edge.from, `${edge.label} \u2192`);
       }
     }
     for (const [cardId, card] of cards) {

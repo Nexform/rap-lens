@@ -30,7 +30,7 @@ export function entitySection(view: View, model: FlowEntity): HTMLElement {
         link(handler.label, handler.handler.location, "link chip entity-handler"),
       ),
     ),
-    model.characteristics.length > 0 && h("p", "characteristics", model.characteristics.join(" · ")),
+    model.characteristics.length > 0 && h("p", "characteristics", model.characteristics.join(" \u00b7 ")),
     hints[model.poolState] !== "" && h("p", "hint", hints[model.poolState]),
     view.graph.projection !== undefined && baseOf(view, model),
     lanes(view, model),
@@ -41,7 +41,7 @@ export function entitySection(view: View, model: FlowEntity): HTMLElement {
         "side-effects",
         h("h4", "", "Side effects"),
         ...model.sideEffects.map((effect) =>
-          link(`${effect.when} → ${effect.then}`, effect.location, "link side-effect"),
+          link(`${effect.when} \u2192 ${effect.then}`, effect.location, "link side-effect"),
         ),
       ),
   );

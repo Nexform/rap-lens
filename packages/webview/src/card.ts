@@ -38,7 +38,7 @@ export function card(view: View, node: FlowNode, owner: FlowEntity): HTMLElement
         "ul",
         "leads",
         ...outgoing.map((edge) =>
-          h("li", `lead lead-${edge.kind}`, `→ ${view.nameFrom(edge.to, owner)} (${edge.label})`),
+          h("li", `lead lead-${edge.kind}`, `\u2192 ${view.nameFrom(edge.to, owner)} (${edge.label})`),
         ),
       ),
     node.handler &&
