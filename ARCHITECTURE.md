@@ -176,20 +176,27 @@ the path, so it does not depend on the names of the include files.
   - `rapLens/readObject`, server to client. Params
     `{ type, name, near }`, where `type` is `CLAS`, `DDLS` or `BDEF` and
     `near` is the URI of the document that needs it. Result: a list of
-    `{ uri, text }`, one per include the client can reach. The server asks
-    by identity and each client maps that to its host; core finds the
-    handler classes in whatever comes back. An empty list or `null` means
-    "not reachable here": the graph marks the object as unresolved and no
-    error is raised.
+    `{ uri, text }`, one per source of the object that the client can
+    reach and that is not open. The server asks by identity and each client
+    maps that to its host; core finds the handler classes in whatever comes
+    back. An empty list or `null` means "nothing more reachable here". An
+    object without any source, open or read, is marked as unresolved in the
+    graph and no error is raised.
   - A projection needs two more objects than its class: its projection
     views (`DDLS`), whose `as projection on` names the base, and the base
     BDEF. The second is only known after the first, so an analysis runs in
     up to three rounds: analyze, ask for what was missing, analyze again.
 - Clients synchronize every ABAP source that is open, not only BDEFs. An
-  object that is open is taken from its documents; `readObject` is only
-  asked for objects that are not. The server records what each analysis
-  asked for, and a change of a source re-analyzes only the open BDEFs that
-  asked for it: as a class, as a projection view or as a base BDEF.
+  object can be open in part, for example a class with only its global
+  class include open. So the server asks `readObject` for every object an
+  analysis needs, takes the open sources from its documents, with their
+  unsaved edits, and adds what the client answers. The client leaves out
+  what is open. Its answer is kept per BDEF until a document that can
+  belong to the object opens or closes; an answer that was on its way
+  while that happened is dropped and asked for again.
+- The server records what each analysis asked for, and a change of a source
+  re-analyzes only the open BDEFs that asked for it: as a class, as a
+  projection view or as a base BDEF.
 - Documents see each other only inside one scope: one ABAP project in
   Eclipse.
 - The server never reads disk or network. Its only inputs are the text from
