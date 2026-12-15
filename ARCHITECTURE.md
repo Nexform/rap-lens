@@ -261,7 +261,9 @@ the path, so it does not depend on the names of the include files.
 - `rapLens/readObject` answers from editors that are open in ADT. An object
   that is not open, or that the user may not read (HTTP 403 from the
   backend), comes back as `null` and shows as unresolved, with a hint to
-  open it. No ADT SDK in v1 (B6).
+  open it. No ADT SDK in v1 (B6). Spike C (8.5) reopens this: reading
+  and navigation through ADT's Java API, so that opening the BDEF is
+  enough.
 - ADT is not a build dependency, and ADT bundles are never redistributed.
 
 ## 5. Request flow
@@ -473,6 +475,87 @@ small slices, each planned and approved before code:
 9. First rules.
 10. Release 0.1.0 for Eclipse.
 
+### 8.5 Spike C: reading and navigation through ADT
+
+Why: with the Eclipse client of 4.7 a developer has to open the behavior
+pool with its Local Types before handlers are linked, and for a projection
+the data definition and the base BDEF as well. A link works only into a
+source that is open. The goal is that opening the behavior definition is
+enough: every object it refers to is found, and every link opens its object
+in ADT.
+
+Core, server and UI are ready for this: the server already asks the client
+for what is not open with `rapLens/readObject` (4.3), in up to three
+rounds. Only the Eclipse client answers "not here". Answering needs ADT,
+which B6 decided against for v1. This spike reopens that decision.
+
+What would change, and stays the maintainer's decision until the spike is
+done:
+
+- `clients/eclipse` would call ADT's Java API, and ADT would become a
+  build dependency. ADT bundles are still never redistributed.
+- RAP Lens would read sources that the developer has not opened. It would
+  do so through ADT's own session, with the developer's authorizations. It
+  still holds no credentials, opens no connection of its own, and writes
+  nothing.
+
+Known before the spike, from the open-source ADT plug-in of abapGit, which
+is built with Tycho against SAP's ADT update site:
+
+- `AdtProjectServiceFactory` gives the destination of an ABAP project.
+- `AdtRestResourceFactory` gives a resource in a stateless session of that
+  destination; `IRestResource.get` reads it.
+- `AdtNavigationServiceFactory` opens an object reference in its ADT
+  editor.
+- The URIs of ADT's own resources, such as the source of a class include,
+  are not documented by SAP. Third-party tools use them as they are.
+
+Questions:
+
+- C1. API status and license. For every ADT package the client would call:
+  is it exported without `x-internal` and without `x-friends`? Check: the
+  spike prints the `Export-Package` entries of the installed ADT bundles
+  for these packages, and the public methods of the interfaces it uses.
+  The maintainer reads the license of the SDK for ADT. Decides: whether
+  RAP Lens may depend on ADT at all.
+- C2. Build. Tycho resolves the ADT bundles from SAP's update site in CI,
+  and the p2 site that is built contains none of them. Decides: the target
+  platform and the CI job.
+- C3. Project and session. From the `IFile` behind a BDEF editor to the
+  ABAP project, its destination and the state of the logon. Reading must
+  never open a logon dialog; without a session, objects stay unresolved.
+  Decides: when the client may read.
+- C4. Reading what is not open. For the behavior pool (local
+  implementations, local definitions, global class), the data definition of
+  each entity and a BDEF, each by name: the URI, the result or the HTTP
+  status, the size, and the time of a first and of a repeated read. Also a
+  namespaced object, an object the user may not read (HTTP 403), and an
+  object with an inactive version. Decides: `readObject` in Eclipse.
+- C5. Navigation. `IAdtNavigationService` opens, without the object being
+  open: a class, the local implementations at a line, a data definition, a
+  BDEF and a database table. Decides: `reveal` for sources that are not
+  open, and the links of the entity characteristics.
+- C6. Manners. Reads are GET requests in a stateless session: no lock, no
+  change of the object. How many requests does one business object with
+  several entities cost, and do they show in ADT's communication log?
+  Decides: caching, and whether reading needs a switch in the preferences.
+- C7. Without ADT. RAP Lens must still load in an Eclipse without ADT, and
+  with an ADT whose API differs. Decides: an optional dependency, and one
+  class that holds every ADT call.
+
+Decision rule: reading and navigation go into the product if C1 shows
+exported API for every call, C2 builds in CI, and C4 and C5 work on the
+maintainer's system. If only C5 works, navigation alone goes in. That the
+resource URIs are undocumented is recorded with the result of C4; whether
+that is acceptable is the maintainer's decision, not the spike's.
+
+Exit: C1 to C6 answered on one system, with the output of the spike
+console; C7 answered by design. The spike prints no system, project or user
+name.
+
+The spike plug-in lives on the branch `spike/eclipse-adt-sdk`, is built by
+its own workflow and is never merged.
+
 ## 9. Spike results and decisions
 
 Environment: Eclipse IDE for Java Developers 2026-12 (4.42.0), Java 25.0.5
@@ -528,6 +611,10 @@ and a synthetic test BO (`Z_R_RL_TRAVEL`).
   1.0.0 and Gson 2.14.0. On one machine an Eclipse 2026-09 stopped starting
   after an install on the same day (SWT not resolved); a clean Eclipse
   2026-12 worked, and the cause was not isolated.
+
+### Eclipse, reading and navigation through ADT (C1 to C7)
+
+Open. See 8.5.
 
 ### Other findings
 
