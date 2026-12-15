@@ -1,13 +1,21 @@
 import type { EmlModify, HandlerMethod } from "./abap/pool";
 import type {
+  Action,
+  Association,
+  BusinessEvent,
+  DetermineAction,
+  DraftAction,
   Element,
   Entity,
   ImplementationType,
   Name,
   Numbering,
+  Operation,
+  Prepare,
   SaveOption,
   SideEffectItem,
   Triggers,
+  Use,
 } from "./bdef/ast";
 import { pick, refersTo, sameName, type BusinessObject, type PoolState } from "./model";
 import type { Range } from "./text";
@@ -53,6 +61,8 @@ export interface FlowNode {
   handler?: FlowHandler;
   /** Events only: the methods that raise the event, each located at its RAISE ENTITY EVENT statement. */
   raisedIn?: FlowHandler[];
+  /** Projections only: the declaration in the base BDEF of what the node exposes. */
+  base?: FlowLocation;
 }
 
 export interface FlowEdge {
@@ -67,6 +77,30 @@ export interface FlowEdge {
 export interface FlowEntityHandler {
   label: string;
   handler: FlowHandler;
+}
+
+/**
+ * A field that the behavior definition or a handler names. The other fields
+ * of the entity are in its CDS view, which the flow map does not read.
+ */
+export interface FlowField {
+  name: string;
+  /** Field characteristics, for example `readonly` or `mandatory: create`. */
+  characteristics: string[];
+  /** The first field statement that names the field, if there is one. */
+  location?: FlowLocation;
+  /** Ids of the determinations and validations that a change of the field triggers. */
+  triggers: string[];
+  /** Ids of the determinations and actions whose handler writes the field with EML. */
+  writtenBy: string[];
+}
+
+/** Projections: the base entity of a projection entity and what the projection leaves out of it. */
+export interface FlowBase {
+  name: string;
+  location: FlowLocation;
+  /** Operations and actions that the base offers and the projection does not expose. */
+  notExposed: { label: string; location: FlowLocation }[];
 }
 
 export interface FlowSideEffect {
@@ -84,10 +118,15 @@ export interface FlowEntity {
   /** `managed` unless the entity or the header asks for an additional or unmanaged save. */
   save: "managed" | SaveOption;
   numbering?: Numbering;
+  /** Locking, ETags, authorization and tables from the entity header. */
+  characteristics: string[];
   nodes: FlowNode[];
+  fields: FlowField[];
   entityHandlers: FlowEntityHandler[];
   /** Redefined methods of the saver class, in the order of the save sequence. */
   saverMethods: FlowHandler[];
+  /** Projections only, and only if the projection view of the entity and the base BDEF are available. */
+  base?: FlowBase;
   sideEffects: FlowSideEffect[];
 }
 
@@ -96,9 +135,12 @@ export interface FlowGraph {
   uri: string;
   implementationType: ImplementationType;
   draft: boolean;
+  collaborativeDraft: boolean;
   strict: boolean;
-  /** False for BDEF types without a flow of their own: projection, interface, extension and abstract BDEFs. */
+  /** False for BDEF types without a flow of their own: interface, extension and abstract BDEFs. */
   supported: boolean;
+  /** Projections only: whether the root projection view and the base BDEF were available. */
+  projection?: { viewFound: boolean; base?: string; baseFound: boolean };
   entities: FlowEntity[];
   edges: FlowEdge[];
 }
@@ -110,7 +152,9 @@ const LANES: Partial<Record<Element["kind"], FlowLane>> = {
   validation: "checkBeforeSave",
   event: "save",
 };
-const UNSUPPORTED: readonly ImplementationType[] = ["projection", "interface", "extension", "abstract"];
+const UNSUPPORTED: readonly ImplementationType[] = ["interface", "extension", "abstract"];
+/** The names of the draft actions are fixed, so a projection can be read without its base. */
+const DRAFT_ACTIONS = ["edit", "activate", "discard", "resume"];
 const SAVE_SEQUENCE = [
   "finalize",
   "check_before_save",
@@ -136,8 +180,12 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
 
   const entities = document.entities.map((entity): FlowEntity => {
     const pool = bo.poolFor(entity);
+    const baseEntity = bo.base?.entityOf(entity);
+    const baseUri = bo.base?.source?.uri ?? "";
     const nodes = entity.elements.flatMap((element): FlowNode[] => {
-      if (!("name" in element) || (element.kind === "association" && !element.create)) {
+      const isAssociation =
+        element.kind === "association" || (element.kind === "use" && element.target === "association");
+      if (!("name" in element) || (isAssociation && !element.create)) {
         return [];
       }
       const id = idOf(entity, element);
@@ -147,20 +195,28 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
         element.kind === "determination" ||
         element.kind === "validation" ||
         (element.kind === "action" && !element.default) ||
-        (element.kind === "draftAction" && element.additionalImplementation);
+        (element.kind === "draftAction" && element.additionalImplementation) ||
+        (element.kind === "use" && element.augment);
       const state = bo.poolFor(entity, element).state;
+      const exposed = element.kind === "use" && baseEntity ? baseElementOf(baseEntity, element) : undefined;
+      const kind = element.kind === "use" ? kindOfUse(element, exposed) : kindOf(element);
       return [
         {
           id,
-          kind: element.kind === "action" ? element.flavor : element.kind,
+          kind,
           name: element.name.text,
           lane:
             element.kind === "determination" && element.timing === "save"
               ? "finalize"
-              : (LANES[element.kind] ?? "interaction"),
+              : kind === "prepare"
+                ? "prepare"
+                : kind === "event"
+                  ? "save"
+                  : (LANES[element.kind] ?? "interaction"),
           triggers: "triggers" in element ? describeTriggers(element.triggers) : [],
-          badges: badgesOf(element),
+          badges: [...new Set([...badgesOf(element), ...(exposed ? badgesOf(exposed) : [])])],
           location: { uri: source.uri, range: element.name.range },
+          ...(exposed ? { base: { uri: baseUri, range: exposed.name.range } } : {}),
           handlerState: handler ? "found" : !expected ? "none" : state === "resolved" ? "missing" : "unknown",
           ...(handler ? { handler: toHandler(handler) } : {}),
           ...(element.kind === "event"
@@ -181,7 +237,9 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
       location: { uri: source.uri, range: entity.name.range },
       ...(pool.className ? { implementationClass: pool.className } : {}),
       poolState: pool.state,
+      characteristics: entity.characteristics,
       nodes,
+      fields: [],
       save: entity.saveOption ?? document.saveOption ?? "managed",
       ...(entity.numbering ? { numbering: entity.numbering } : {}),
       entityHandlers: bo
@@ -194,6 +252,24 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
           location: { uri: saver.uri, range: saver.implementation ?? saver.method.range },
         }))
         .sort((left, right) => sequenceOf(left.method) - sequenceOf(right.method)),
+      ...(baseEntity
+        ? {
+            base: {
+              name: baseEntity.name.text,
+              location: { uri: baseUri, range: baseEntity.name.range },
+              // Events are raised by the base whether or not a projection names them: they are not listed.
+              notExposed: exposable(baseEntity)
+                .filter(
+                  (candidate) =>
+                    candidate.kind !== "event" && !pick(entity, "use").some((use) => exposes(use, candidate)),
+                )
+                .map((candidate) => ({
+                  label: describeExposable(candidate),
+                  location: { uri: baseUri, range: candidate.name.range },
+                })),
+            },
+          }
+        : {}),
       sideEffects: pick(entity, "sideEffects").flatMap((sideEffects) =>
         sideEffects.effects.map((effect) => ({
           when: describeItems(effect.sources),
@@ -205,6 +281,35 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
   });
 
   const reactive = (entity: Entity) => [...pick(entity, "determination"), ...pick(entity, "validation")];
+  /** The entry of a field in the field list of its entity; fields are told apart without regard to case. */
+  const fieldOf = (entity: Entity, name: string): FlowField => {
+    const fields = (entities[document.entities.indexOf(entity)] as FlowEntity).fields;
+    let field = fields.find((candidate) => sameName(candidate.name, name));
+    if (!field) {
+      field = { name, characteristics: [], triggers: [], writtenBy: [] };
+      fields.push(field);
+    }
+    return field;
+  };
+  const addOnce = (list: string[], value: string): void => {
+    if (!list.includes(value)) {
+      list.push(value);
+    }
+  };
+  for (const entity of document.entities) {
+    for (const statement of pick(entity, "field")) {
+      for (const name of statement.fields) {
+        const field = fieldOf(entity, name.text);
+        field.location ??= { uri: source.uri, range: name.range };
+        statement.attributes.forEach((attribute) => addOnce(field.characteristics, attribute));
+      }
+    }
+    for (const element of reactive(entity)) {
+      for (const trigger of element.triggers.fields) {
+        addOnce(fieldOf(entity, trigger.text).triggers, ids.get(element) as string);
+      }
+    }
+  }
   /** The entity of this BO that an EML MODIFY part changes; undefined for other BOs and dynamic EML. */
   const writtenEntity = (modify: EmlModify): Entity | undefined => {
     const root = document.entities[0];
@@ -250,6 +355,9 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
         if (!written) {
           continue;
         }
+        for (const field of modify.fields) {
+          addOnce(fieldOf(written, field).writtenBy, ids.get(element) as string);
+        }
         for (const target of reactive(written)) {
           const fields = modify.fields.filter((field) =>
             target.triggers.fields.some((trigger) => sameName(trigger.text, field)),
@@ -286,11 +394,121 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
     uri: source.uri,
     implementationType: document.implementationType,
     draft: document.draft,
+    collaborativeDraft: document.collaborativeDraft,
     strict: document.strict,
     supported,
+    ...(bo.base
+      ? {
+          projection: {
+            viewFound: bo.base.viewFound,
+            ...(bo.base.name ? { base: bo.base.name } : {}),
+            baseFound: bo.base.document !== undefined,
+          },
+        }
+      : {}),
     entities: supported ? entities : [],
     edges: supported ? dedupe(edges) : [],
   };
+}
+
+type NodeElement = Exclude<Named, Use>;
+
+function kindOf(element: NodeElement): FlowNodeKind {
+  if (element.kind === "action") {
+    return element.flavor;
+  }
+  // Field statements, side effects and unknown statements carry no name and are no nodes.
+  return element.kind as FlowNodeKind;
+}
+
+/** What a base entity offers to a projection: everything that is not internal. */
+type Exposable = Operation | Association | Action | DetermineAction | DraftAction | Prepare | BusinessEvent;
+
+function exposable(entity: Entity): Exposable[] {
+  return entity.elements.filter((element): element is Exposable => {
+    switch (element.kind) {
+      case "operation":
+      case "action":
+      case "determineAction":
+        return !element.internal;
+      case "association":
+        return element.create && !element.internal;
+      case "draftAction":
+      case "prepare":
+      case "event":
+        return true;
+      default:
+        return false;
+    }
+  });
+}
+
+/** True if the `use` statement exposes the base element. */
+function exposes(use: Use, candidate: Exposable): boolean {
+  const named = sameName(use.name.text, candidate.name.text);
+  switch (use.target) {
+    case "create":
+    case "update":
+    case "delete":
+      return candidate.kind === "operation" && candidate.operation === use.target;
+    case "association":
+      return candidate.kind === "association" && use.create && named;
+    case "function":
+      return candidate.kind === "action" && candidate.flavor === "function" && named;
+    case "event":
+      return candidate.kind === "event" && named;
+    case "action":
+      // Determine actions and draft actions are exposed with `use action` as well.
+      return (
+        named &&
+        (candidate.kind === "determineAction" ||
+          candidate.kind === "draftAction" ||
+          candidate.kind === "prepare" ||
+          (candidate.kind === "action" && candidate.flavor === "action"))
+      );
+  }
+}
+
+function baseElementOf(base: Entity, use: Use): Exposable | undefined {
+  return exposable(base).find((candidate) => exposes(use, candidate));
+}
+
+/** The kind of what a `use` statement exposes: from the base if it is known, else from the statement. */
+function kindOfUse(use: Use, exposed: Exposable | undefined): FlowNodeKind {
+  if (exposed) {
+    return kindOf(exposed);
+  }
+  switch (use.target) {
+    case "create":
+    case "update":
+    case "delete":
+      return "operation";
+    case "action": {
+      const name = use.name.text.toLowerCase();
+      return DRAFT_ACTIONS.includes(name) ? "draftAction" : name === "prepare" ? "prepare" : "action";
+    }
+    default:
+      return use.target;
+  }
+}
+
+function describeExposable(element: Exposable): string {
+  switch (element.kind) {
+    case "operation":
+      return element.operation;
+    case "association":
+      return `create by ${element.name.text}`;
+    case "action":
+      return `${element.flavor} ${element.name.text}`;
+    case "determineAction":
+      return `determine action ${element.name.text}`;
+    case "draftAction":
+      return `draft action ${element.name.text}`;
+    case "prepare":
+      return `draft determine action ${element.name.text}`;
+    case "event":
+      return `event ${element.name.text}`;
+  }
 }
 
 function describeTriggers(triggers: Triggers): string[] {
@@ -328,7 +546,7 @@ function describeItems(items: SideEffectItem[]): string {
 
 function badgesOf(element: Element): string[] {
   const flags: Record<string, unknown> = { ...element };
-  const badges = ["internal", "static", "factory", "precheck", "optimized"].filter(
+  const badges = ["internal", "static", "factory", "repeatable", "precheck", "optimized"].filter(
     (flag) => flags[flag] === true,
   );
   if (typeof flags.features === "string") {
@@ -336,6 +554,26 @@ function badgesOf(element: Element): string[] {
   }
   if (element.kind === "draftAction" && element.additionalImplementation) {
     badges.push("additional implementation");
+  }
+  if (element.kind === "action") {
+    badges.push(
+      ...(element.parameter ? [`parameter ${element.parameter.text}`] : []),
+      // `[ 0.. * ] $self` as the BDEF writes it: `[0..*] $self`.
+      ...(element.result
+        ? [
+            `result ${element.result.replace(/\[([^\]]*)\]/, (_, inner: string) => `[${inner.replace(/\s+/g, "")}]`)}`,
+          ]
+        : []),
+    );
+  }
+  if ("defaultFunction" in element && element.defaultFunction) {
+    badges.push(`default function ${element.defaultFunction.text}`);
+  }
+  if (element.kind === "use") {
+    badges.push(
+      ...(element.augment ? ["augment"] : []),
+      ...(element.alias ? [`as ${element.alias.text}`] : []),
+    );
   }
   if (element.kind === "event") {
     badges.push(

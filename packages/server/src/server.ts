@@ -2,11 +2,10 @@ import {
   analyze,
   containsPosition,
   identifyDocument,
-  implementationClasses,
-  isSourceOfClass,
-  parseBdef,
+  isSourceOf,
   type Analysis,
   type Finding,
+  type LookupType,
   type SourceFile,
 } from "@rap-lens/core";
 import {
@@ -34,6 +33,10 @@ import {
 const RULE_DOCS = "https://github.com/Nexform/rap-lens/blob/main/docs/rules";
 const DEBOUNCE_MS = 200;
 const READ_OBJECT_TIMEOUT_MS = 5000;
+/** An analysis can learn of further objects from the ones it reads: a projection view names the base BDEF. */
+const MAX_LOOKUP_ROUNDS = 3;
+const LOOKUP_TYPES: readonly LookupType[] = ["CLAS", "DDLS", "BDEF"];
+const keyOf = (type: LookupType, name: string): string => `${type}:${name.toLowerCase()}`;
 const SEVERITIES = {
   error: DiagnosticSeverity.Error,
   warning: DiagnosticSeverity.Warning,
@@ -48,8 +51,10 @@ const SEVERITIES = {
 export function startServer(connection: Connection): void {
   const documents = new TextDocuments(TextDocument);
   const analyses = new Map<string, Analysis>();
-  /** Per BDEF: sources the client returned for classes that are not open. */
+  /** Per BDEF: sources the client returned for objects that are not open, by type and name. */
   const fetched = new Map<string, Map<string, SourceFile[]>>();
+  /** Per BDEF: every object its last analysis asked for, by type and name. */
+  const dependencies = new Map<string, Set<string>>();
   /** Per target document: the diagnostics each BDEF contributed. */
   const published = new Map<string, Map<string, Diagnostic[]>>();
   const pending = new Set<string>();
@@ -59,20 +64,20 @@ export function startServer(connection: Connection): void {
 
   const isBdef = (uri: string): boolean => identifyDocument(uri)?.type === "BDEF";
 
-  const openSources = (scope: string, className: string): SourceFile[] =>
+  const openSources = (scope: string, type: LookupType, name: string): SourceFile[] =>
     documents
       .all()
       .filter((document) => {
         const identity = identifyDocument(document.uri);
-        return identity?.scope === scope && isSourceOfClass(identity, className);
+        return identity?.scope === scope && isSourceOf(identity, type, name);
       })
       .map((document) => ({ uri: document.uri, text: document.getText() }));
 
-  const readObject = async (name: string, near: string): Promise<SourceFile[]> => {
+  const readObject = async (type: LookupType, name: string, near: string): Promise<SourceFile[]> => {
     if (!clientReadsObjects) {
       return [];
     }
-    const params: ReadObjectParams = { type: "CLAS", name, near };
+    const params: ReadObjectParams = { type, name, near };
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       const result = await Promise.race([
@@ -149,21 +154,33 @@ export function startServer(connection: Connection): void {
     const scope = identifyDocument(uri)?.scope ?? "";
     const cache = fetched.get(uri) ?? new Map<string, SourceFile[]>();
     fetched.set(uri, cache);
-    for (const name of implementationClasses(parseBdef(document.getText()))) {
-      if (openSources(scope, name).length === 0 && !cache.has(name)) {
-        cache.set(name, await readObject(name, uri));
+    for (let round = 1; ; round++) {
+      const current = documents.get(uri);
+      if (!current) {
+        return;
+      }
+      const used = new Set<string>();
+      const missing: [LookupType, string][] = [];
+      const analysis = analyze({ uri, text: current.getText() }, (type, name) => {
+        const key = keyOf(type, name);
+        used.add(key);
+        const open = openSources(scope, type, name);
+        if (open.length === 0 && !cache.has(key)) {
+          missing.push([type, name]);
+        }
+        return open.length > 0 ? open : (cache.get(key) ?? []);
+      });
+      if (missing.length === 0 || round === MAX_LOOKUP_ROUNDS) {
+        analyses.set(uri, analysis);
+        dependencies.set(uri, used);
+        publish(uri, analysis.findings);
+        return;
+      }
+      // Ask the client for what is not open, then analyze again with the answers.
+      for (const [type, name] of missing) {
+        cache.set(keyOf(type, name), await readObject(type, name, uri));
       }
     }
-    const current = documents.get(uri);
-    if (!current) {
-      return;
-    }
-    const analysis = analyze({ uri, text: current.getText() }, (name) => {
-      const open = openSources(scope, name);
-      return open.length > 0 ? open : (cache.get(name) ?? []);
-    });
-    analyses.set(uri, analysis);
-    publish(uri, analysis.findings);
   };
 
   /** Runs analyses one after the other, so a slow client answer cannot interleave two runs. */
@@ -174,23 +191,31 @@ export function startServer(connection: Connection): void {
     return queue;
   };
 
-  /** The open BDEFs that an edit of this document can change: itself, or those implemented in the class. */
+  /**
+   * The open BDEFs that an edit of this document can change: the BDEF itself,
+   * and every BDEF that asked for the document as a class, a projection view
+   * or a base BDEF.
+   */
   const affectedBy = (changed: string): string[] => {
     const identity = identifyDocument(changed);
-    if (identity?.type === "BDEF") {
-      return [changed];
-    }
-    return documents
+    // Whatever the changed document can be, a BDEF is affected if its last analysis asked for it.
+    const keys = LOOKUP_TYPES.flatMap((type) =>
+      (identity?.names ?? [])
+        .filter((name) => isSourceOf(identity, type, name))
+        .map((name) => keyOf(type, name)),
+    );
+    const dependents = documents
       .all()
-      .filter((document) => {
-        const bdef = identifyDocument(document.uri);
-        return (
-          bdef?.type === "BDEF" &&
-          bdef.scope === identity?.scope &&
-          implementationClasses(parseBdef(document.getText())).some((name) => isSourceOfClass(identity, name))
-        );
-      })
-      .map((document) => document.uri);
+      .map((document) => document.uri)
+      .filter(
+        (uri) =>
+          uri !== changed &&
+          isBdef(uri) &&
+          identifyDocument(uri)?.scope === identity?.scope &&
+          // Not analyzed yet: its dependencies are unknown, so it may need the document.
+          (!dependencies.has(uri) || keys.some((key) => dependencies.get(uri)?.has(key))),
+      );
+    return identity?.type === "BDEF" ? [changed, ...dependents] : dependents;
   };
 
   const schedule = (changed: string): void => {
@@ -218,11 +243,11 @@ export function startServer(connection: Connection): void {
     if (isBdef(document.uri)) {
       analyses.delete(document.uri);
       fetched.delete(document.uri);
-      pending.delete(document.uri);
+      dependencies.delete(document.uri);
       retract(document.uri);
-    } else {
-      schedule(document.uri);
     }
+    // What used the closed document is analyzed again: handler classes, and projections of a closed BDEF.
+    schedule(document.uri);
   });
 
   connection.onHover(({ textDocument, position }): Hover | null => {

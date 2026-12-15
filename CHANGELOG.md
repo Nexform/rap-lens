@@ -27,6 +27,12 @@ and both IDE clients.
   unmanaged save), late numbering and the saver methods of each step.
 - Flow map: business events appear in the save step, with their parameter
   and the methods that raise them with RAISE ENTITY EVENT.
+- Flow map: a field list per entity with the characteristics of each field,
+  what it triggers and which handlers write it; locking, ETags,
+  authorization and tables of the entity; parameter, result and default
+  functions on the cards.
+- Flow map for projection behavior definitions: what is exposed with `use`,
+  augment methods, and what the projection leaves out of its base.
 - Eclipse client: follows the file buffers of ADT editors, shows findings as
   problem markers and the flow map in a view; built with Tycho in CI.
 - Contributor documentation: CONTRIBUTING.md, SECURITY.md, issue forms and

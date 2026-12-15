@@ -7,7 +7,7 @@ import {
 } from "./abap/pool";
 import type { BdefDocument, BusinessEvent, Element, Entity } from "./bdef/ast";
 import { parseBdef } from "./bdef/parser";
-import type { SourceFile } from "./source";
+import type { SourceFile, SourceLookup } from "./source";
 
 /**
  * How much of an implementation class is known:
@@ -26,8 +26,17 @@ export interface EntityPool {
   eventRaises: EventRaise[];
 }
 
-/** Returns every available source text of a class; empty if the class is not reachable. */
-export type PoolLookup = (className: string) => SourceFile[];
+/** Projection BDEFs: the business object behind the projection, as far as its sources are available. */
+export interface ProjectionBase {
+  /** False if the projection view of the root entity is not available: the base is then unknown. */
+  viewFound: boolean;
+  /** Name of the base BDEF, from `as projection on` in the projection view of the root entity. */
+  name?: string;
+  source?: SourceFile;
+  document?: BdefDocument;
+  /** The base entity of a projection entity; undefined if its projection view or the base BDEF is missing. */
+  entityOf(entity: Entity): Entity | undefined;
+}
 
 /** A parsed BDEF linked to the handler methods of its behavior pools. */
 export interface BusinessObject {
@@ -39,6 +48,8 @@ export interface BusinessObject {
   entityHandlersFor(entity: Entity): HandlerMethod[];
   /** The `RAISE ENTITY EVENT` statements for an event, in any implementation class of the BDEF. */
   raisesOf(entity: Entity, event: BusinessEvent): EventRaise[];
+  /** Set for projection BDEFs only. */
+  base?: ProjectionBase;
 }
 
 /** Kinds of handlers that belong to an entity as a whole, in the order they are listed. */
@@ -84,6 +95,14 @@ function targetOf(element: Element): Pick<HandlerTarget, "kind" | "name"> | unde
       return { kind: element.flavor, name: element.name.text };
     case "draftAction":
       return { kind: "action", name: element.name.text };
+    case "use":
+      // Only standard operations are implemented in a projection: by its augment methods.
+      if (element.target === "association") {
+        return element.create ? { kind: "create", name: element.name.text } : undefined;
+      }
+      return element.target === "create" || element.target === "update" || element.target === "delete"
+        ? { kind: element.target, name: "" }
+        : undefined;
     case "determination":
     case "validation":
       return { kind: element.kind, name: element.name.text };
@@ -92,7 +111,31 @@ function targetOf(element: Element): Pick<HandlerTarget, "kind" | "name"> | unde
   }
 }
 
-export function buildBusinessObject(source: SourceFile, lookup: PoolLookup): BusinessObject {
+const PROJECTION_ON = /\bas\s+projection\s+on\s+([\w/]+)/i;
+
+/** Follows `as projection on` in the projection views to the base BDEF and its entities. */
+function resolveBase(document: BdefDocument, lookup: SourceLookup): ProjectionBase {
+  // A data definition names its base; other sources of the same name, such as metadata extensions, do not.
+  const baseOf = (entity: Entity | undefined): string | undefined =>
+    entity &&
+    lookup("DDLS", entity.name.text.toLowerCase())
+      .map((view) => PROJECTION_ON.exec(view.text)?.[1])
+      .find((name) => name !== undefined);
+  const name = baseOf(document.entities[0]);
+  const source = name === undefined ? undefined : lookup("BDEF", name.toLowerCase())[0];
+  const base = source && parseBdef(source.text);
+  return {
+    viewFound: name !== undefined,
+    ...(name ? { name } : {}),
+    ...(source && base ? { source, document: base } : {}),
+    entityOf(entity) {
+      const target = base && baseOf(entity);
+      return target ? base.entities.find((candidate) => sameName(candidate.name.text, target)) : undefined;
+    },
+  };
+}
+
+export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): BusinessObject {
   const document = parseBdef(source.text);
   const pools = new Map<string, EntityPool>();
 
@@ -103,7 +146,7 @@ export function buildBusinessObject(source: SourceFile, lookup: PoolLookup): Bus
     const key = className.toLowerCase();
     let pool = pools.get(key);
     if (!pool) {
-      const parsed = lookup(key).map(parsePool);
+      const parsed = lookup("CLAS", key).map(parsePool);
       const handlers = parsed.flatMap((part) => part.handlers);
       const saverMethods = parsed.flatMap((part) => part.saverMethods);
       const eventRaises = parsed.flatMap((part) => part.eventRaises);
@@ -128,6 +171,7 @@ export function buildBusinessObject(source: SourceFile, lookup: PoolLookup): Bus
   return {
     source,
     document,
+    ...(document.implementationType === "projection" ? { base: resolveBase(document, lookup) } : {}),
     poolFor,
     handlerFor(entity, element) {
       const wanted = targetOf(element);

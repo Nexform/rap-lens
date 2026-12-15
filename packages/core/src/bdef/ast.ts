@@ -60,10 +60,13 @@ export interface Operation extends ElementBase {
   internal: boolean;
   features?: FeatureControl;
   precheck: boolean;
+  /** `create { default function GetDefaultsForCreate; }`. */
+  defaultFunction?: Name;
 }
 
 export interface FieldAttributes extends ElementBase {
   kind: "field";
+  /** As written, in lower case: `readonly`, `readonly: update`, `numbering: managed`. */
   attributes: string[];
   features?: FeatureControl;
   fields: Name[];
@@ -78,6 +81,8 @@ export interface Association extends ElementBase {
   internal: boolean;
   /** Feature control of the create. */
   features?: FeatureControl;
+  /** `create { default function ...; }`. */
+  defaultFunction?: Name;
   withDraft: boolean;
 }
 
@@ -88,12 +93,15 @@ export interface Action extends ElementBase {
   internal: boolean;
   static: boolean;
   factory: boolean;
+  repeatable: boolean;
   /** `default factory action`: the framework can provide the implementation. */
   default: boolean;
   features?: FeatureControl;
   precheck: boolean;
   parameter?: Name;
   result?: string;
+  /** `action ... { default function ...; }`. */
+  defaultFunction?: Name;
 }
 
 export interface Determination extends ElementBase {
@@ -159,6 +167,21 @@ export interface BusinessEvent extends ElementBase {
   parameter?: Name;
 }
 
+/** `use ...` in a projection BDEF: behavior of the base BDEF that the projection exposes. */
+export interface Use extends ElementBase {
+  kind: "use";
+  target: "create" | "update" | "delete" | "action" | "function" | "association" | "event";
+  /** The operation keyword, or the name of the element in the base BDEF. */
+  name: Name;
+  /** `as <alias>`: the name of the element in the projection. */
+  alias?: Name;
+  /** `( augment )`: the projection adds data before the base operation runs. */
+  augment: boolean;
+  precheck: boolean;
+  /** Associations: `{ create; }` exposes the create by association. */
+  create: boolean;
+}
+
 /** A statement the parser does not model, such as `mapping for`. */
 export interface UnknownElement extends ElementBase {
   kind: "unknown";
@@ -177,6 +200,7 @@ export type Element =
   | Prepare
   | SideEffects
   | BusinessEvent
+  | Use
   | UnknownElement;
 
 export interface Entity {
@@ -188,6 +212,12 @@ export interface Entity {
   saveOption?: SaveOption;
   numbering?: Numbering;
   authorizationMaster: string[];
+  /**
+   * Locking, ETags, authorization and tables of the header as short texts in
+   * source order, for example `lock master` or `etag master LastChangedAt`.
+   * The flow map lists them; nothing is derived from them.
+   */
+  characteristics: string[];
   elements: Element[];
   range: Range;
 }
@@ -200,6 +230,8 @@ export interface BdefDocument {
   saveOption?: SaveOption;
   strict: boolean;
   draft: boolean;
+  /** `with collaborative draft`. */
+  collaborativeDraft: boolean;
   entities: Entity[];
   comments: Comment[];
   issues: ParseIssue[];

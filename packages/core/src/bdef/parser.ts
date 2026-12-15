@@ -13,6 +13,7 @@ import type {
   SideEffect,
   SideEffectItem,
   Triggers,
+  Use,
 } from "./ast";
 import { lex, type Token } from "./lexer";
 
@@ -28,6 +29,7 @@ export function parseBdef(source: string): BdefDocument {
     implementationType: "unknown",
     strict: false,
     draft: false,
+    collaborativeDraft: false,
     entities: [],
     comments,
     issues,
@@ -61,6 +63,7 @@ const IMPLEMENTATION_TYPES: readonly ImplementationType[] = [
   "interface",
 ];
 const MODIFIERS = new Set(["internal", "static", "factory", "repeatable", "default"]);
+const DEPENDENTS = ["lock", "etag", "authorization"] as const;
 
 const lower = (token: Token | undefined): string => (token?.kind === "word" ? token.text.toLowerCase() : "");
 const isPunct = (token: Token | undefined, char: string): boolean =>
@@ -212,6 +215,52 @@ function readModifiers(cursor: Cursor): Set<string> {
   return modifiers;
 }
 
+const USE_TARGETS = ["create", "update", "delete", "action", "function", "association", "event"] as const;
+
+/** Reads what follows `use`: `create ( augment )`, `action accept as approve`, `association _Item { create; }`. */
+function parseUse(cursor: Cursor, block: Statement[], base: Pick<Use, "range" | "group">): Use[] | undefined {
+  const keyword = cursor.peek();
+  const target = USE_TARGETS.find((candidate) => lower(keyword) === candidate);
+  if (!keyword || !target) {
+    return undefined;
+  }
+  cursor.next();
+  const standard = target === "create" || target === "update" || target === "delete";
+  const name = standard ? toName(keyword) : cursor.word();
+  if (!name) {
+    return undefined;
+  }
+  // The attributes of a create by association are on the `create` inside the block.
+  const create = block.map((inner) => new Cursor(inner.head)).find((inside) => inside.accept("create"));
+  const attributes =
+    target === "association" ? (create?.attributes() ?? new Map<string, string>()) : cursor.attributes();
+  const alias = cursor.accept("as") ? cursor.word() : undefined;
+  return [
+    {
+      kind: "use",
+      target,
+      name,
+      ...(alias ? { alias } : {}),
+      augment: attributes.has("augment"),
+      precheck: attributes.has("precheck"),
+      create: create !== undefined,
+      ...base,
+    },
+  ];
+}
+
+/** Reads `{ default function GetDefaultsFor...; }` behind an operation or action. */
+function defaultFunctionOf(block: Statement[] | undefined): { defaultFunction?: Name } {
+  for (const inner of block ?? []) {
+    const cursor = new Cursor(inner.head);
+    const name = cursor.accept("default", "function") ? cursor.word() : undefined;
+    if (name) {
+      return { defaultFunction: name };
+    }
+  }
+  return {};
+}
+
 function featuresOf(attributes: Map<string, string>): { features?: FeatureControl } {
   const value = attributes.get("features");
   return value === "instance" || value === "global" ? { features: value } : {};
@@ -236,8 +285,10 @@ function applyHeader(statement: Statement, document: BdefDocument): void {
   if (words[0] === "strict") {
     document.strict = true;
   }
-  if (words[0] === "with" && words.at(-1) === "draft") {
+  // `with draft;`, and `use draft;` in a projection.
+  if ((words[0] === "with" || words[0] === "use") && words.at(-1) === "draft") {
     document.draft = true;
+    document.collaborativeDraft = words.includes("collaborative");
   }
 }
 
@@ -258,18 +309,45 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
     issues.push({ message: "Missing entity name", range: statement.range });
     return undefined;
   }
-  const entity: Entity = { name, authorizationMaster: [], elements: [], range: statement.range };
+  const entity: Entity = {
+    name,
+    authorizationMaster: [],
+    characteristics: [],
+    elements: [],
+    range: statement.range,
+  };
+  const note = (text: string, value?: Name): void => {
+    entity.characteristics.push(value ? `${text} ${value.text}` : text);
+  };
   while (cursor.peek()) {
+    const dependent = DEPENDENTS.find((word) => cursor.accept(word, "dependent"));
+    if (dependent) {
+      // The association follows `by`; old releases list key fields in parentheses instead.
+      const association = cursor.accept("by") ? cursor.word() : undefined;
+      note(association ? `${dependent} dependent by` : `${dependent} dependent`, association);
+      continue;
+    }
     if (cursor.accept("alias")) {
       assign(entity, "alias", cursor.word());
     } else if (cursor.accept("implementation", "in", "class")) {
       assign(entity, "implementationClass", cursor.word());
     } else if (cursor.accept("persistent", "table")) {
       assign(entity, "persistentTable", cursor.word());
+      note("persistent table", entity.persistentTable);
     } else if (cursor.accept("draft", "table")) {
       assign(entity, "draftTable", cursor.word());
+      note("draft table", entity.draftTable);
     } else if (cursor.accept("authorization", "master")) {
       entity.authorizationMaster = [...cursor.attributes().keys()];
+      note(`authorization master (${entity.authorizationMaster.join(", ")})`);
+    } else if (cursor.accept("lock", "master")) {
+      note("lock master");
+    } else if (cursor.accept("use", "etag")) {
+      note("use etag");
+    } else if (cursor.accept("total", "etag")) {
+      note("total etag", cursor.word());
+    } else if (cursor.accept("etag", "master")) {
+      note("etag master", cursor.word());
     } else if (cursor.accept("with", "additional", "save")) {
       entity.saveOption = "additional";
     } else if (cursor.accept("with", "unmanaged", "save")) {
@@ -372,8 +450,17 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
       .filter((token) => token.kind === "word")
       .map(toName);
     return [
-      { kind: "field", attributes: [...attributes.keys()], ...featuresOf(attributes), fields, ...base },
+      {
+        kind: "field",
+        attributes: [...attributes].map(([key, value]) => (value ? `${key}: ${value}` : key)),
+        ...featuresOf(attributes),
+        fields,
+        ...base,
+      },
     ];
+  }
+  if (cursor.accept("use")) {
+    return parseUse(cursor, block, base) ?? unknown();
   }
   const managed = cursor.accept("managed", "event");
   if (managed || cursor.accept("event")) {
@@ -390,7 +477,9 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
       .map((inner) => {
         const inside = new Cursor(inner.head);
         const internal = readModifiers(inside).has("internal");
-        return inside.accept("create") ? { internal, ...featuresOf(inside.attributes()) } : undefined;
+        return inside.accept("create")
+          ? { internal, ...featuresOf(inside.attributes()), ...defaultFunctionOf(inner.block) }
+          : undefined;
       })
       .find((candidate) => candidate !== undefined);
     return name
@@ -401,6 +490,7 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
             create: create !== undefined,
             internal: create?.internal ?? false,
             ...(create?.features ? { features: create.features } : {}),
+            ...(create?.defaultFunction ? { defaultFunction: create.defaultFunction } : {}),
             withDraft: block.some(
               (inner) => lower(inner.head[0]) === "with" && lower(inner.head[1]) === "draft",
             ),
@@ -423,6 +513,7 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
         internal: modifiers.has("internal"),
         ...featuresOf(attributes),
         precheck: attributes.has("precheck"),
+        ...defaultFunctionOf(block),
         ...base,
       },
     ];
@@ -444,6 +535,7 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
             internal: modifiers.has("internal"),
             static: modifiers.has("static"),
             factory: modifiers.has("factory"),
+            repeatable: modifiers.has("repeatable"),
             default: modifiers.has("default"),
             ...featuresOf(attributes),
             precheck: attributes.has("precheck"),
@@ -456,6 +548,7 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
                     .join(" "),
                 }
               : {}),
+            ...defaultFunctionOf(block),
             ...base,
           },
         ]

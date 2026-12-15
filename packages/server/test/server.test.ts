@@ -144,6 +144,42 @@ describe("language server", () => {
     ).toBeNull();
   });
 
+  it("compares a projection with its base once the projection view is open, and follows the base", async () => {
+    const projectionUri = `${PROJECT}/wbobj2/bo/bdef/z_c_rl_travel/z_c_rl_travel.asbdef`;
+    const viewUri = `${PROJECT}/ddic/ddl/sources/z_c_rl_travel/z_c_rl_travel.asddls`;
+    const map = async () =>
+      (await client.sendRequest<FlowMapResult | null>(FLOW_MAP, { uri: projectionUri }))?.graph;
+    const notExposed = async () =>
+      (await map())?.entities[0]?.base?.notExposed.map((element) => element.label);
+
+    let analyzed = diagnosticsFor(projectionUri);
+    await open(projectionUri, "bdef", fixture("../projection/z_c_rl_travel.bdef.asbdef"));
+    await analyzed;
+    expect(readRequests.slice(-2)).toEqual(
+      expect.arrayContaining([
+        { type: "DDLS", name: "z_c_rl_travel", near: projectionUri },
+        { type: "CLAS", name: "z_bp_c_rl_travel", near: projectionUri },
+      ]),
+    );
+    expect((await map())?.projection).toEqual({ viewFound: false, baseFound: false });
+
+    // The view names the base BDEF, which is open already.
+    analyzed = diagnosticsFor(projectionUri);
+    await open(viewUri, "abap", fixture("../projection/z_c_rl_travel.ddls.asddls"));
+    await analyzed;
+    expect((await map())?.projection).toEqual({ viewFound: true, base: "Z_R_RL_TRAVEL", baseFound: true });
+    expect(await notExposed()).toEqual(["delete", "action rejectTravel"]);
+
+    analyzed = diagnosticsFor(projectionUri);
+    await client.sendNotification("textDocument/didChange", {
+      textDocument: { uri: BDEF_URI, version: 3 },
+      contentChanges: [{ text: fixture("z_r_rl_travel.bdef.asbdef").replace(/^.*rejectTravel.*$/m, "") }],
+    });
+    await analyzed;
+    expect(await notExposed()).toEqual(["delete"]);
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri: projectionUri } });
+  });
+
   it("clears diagnostics when the BDEF is closed and answers null for unknown documents", async () => {
     const pool = diagnosticsFor(POOL_URI);
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: BDEF_URI } });

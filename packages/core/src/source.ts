@@ -4,7 +4,13 @@ export interface SourceFile {
   text: string;
 }
 
-export type ObjectType = "BDEF" | "CLAS" | "ABAP";
+export type ObjectType = "BDEF" | "CLAS" | "DDLS" | "ABAP";
+
+/** The objects an analysis can ask for: classes, data definitions (CDS views) and other BDEFs. */
+export type LookupType = "CLAS" | "DDLS" | "BDEF";
+
+/** Returns every available source text of an object; empty if the object is not reachable. */
+export type SourceLookup = (type: LookupType, name: string) => SourceFile[];
 
 /** What a URI says about the object behind it. `ABAP` is an ADT source whose type the path does not reveal. */
 export interface DocumentIdentity {
@@ -17,6 +23,7 @@ export interface DocumentIdentity {
 
 const BDEF_FILE = /^(.+)\.bdef\.(?:asbdef|abdl)$/;
 const CLASS_FILE = /^(.+)\.clas(?:\.[a-z_]+)?\.abap$/;
+const DDLS_FILE = /^(.+)\.ddls\.(?:asddls|acds)$/;
 const ECLIPSE_BDEF_EXTENSIONS = new Set(["asbdef", "apbdef"]);
 
 /**
@@ -45,13 +52,22 @@ export function identifyDocument(uri: string): DocumentIdentity | undefined {
   if (clas?.[1]) {
     return { type: "CLAS", names: [decodeNamespace(clas[1])], scope: "" };
   }
+  const ddls = DDLS_FILE.exec(file);
+  if (ddls?.[1]) {
+    return { type: "DDLS", names: [decodeNamespace(ddls[1])], scope: "" };
+  }
   return undefined;
 }
 
-/** True if the document can hold source of the given class. */
-export function isSourceOfClass(identity: DocumentIdentity | undefined, className: string): boolean {
+/**
+ * True if the document can hold source of the given object. A document of
+ * unknown type can be a class or a data definition; its text decides.
+ */
+export function isSourceOf(identity: DocumentIdentity | undefined, type: LookupType, name: string): boolean {
   return (
-    identity !== undefined && identity.type !== "BDEF" && identity.names.includes(className.toLowerCase())
+    identity !== undefined &&
+    (identity.type === type || (identity.type === "ABAP" && type !== "BDEF")) &&
+    identity.names.includes(name.toLowerCase())
   );
 }
 

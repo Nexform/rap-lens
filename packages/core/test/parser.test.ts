@@ -42,7 +42,7 @@ describe("parseBdef on a complete BDEF", () => {
       "update",
       "delete",
     ]);
-    expect(pick(entity, "field")[0]).toMatchObject({ attributes: ["numbering", "readonly"] });
+    expect(pick(entity, "field")[0]).toMatchObject({ attributes: ["numbering: managed", "readonly"] });
     const actions = pick(entity, "action");
     expect(actions.map((action) => action.name.text)).toEqual([
       "acceptTravel",

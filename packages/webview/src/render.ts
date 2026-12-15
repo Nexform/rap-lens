@@ -123,7 +123,7 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
   if (!graph.supported) {
     renderMessage(
       root,
-      `Flow maps cover managed and unmanaged behavior definitions. This one is of type ${graph.implementationType}.`,
+      `Flow maps cover managed, unmanaged and projection behavior definitions. This one is of type ${graph.implementationType}.`,
     );
     return;
   }
@@ -136,6 +136,8 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
   }
   const root0 = graph.entities[0] as FlowEntity;
   const isDraft = (node: FlowNode): boolean => node.kind === "draftAction" || node.kind === "prepare";
+  const isEvent = (node: FlowNode): boolean => node.kind === "event";
+  const projection = graph.projection;
   const link = (text: string, location: FlowLocation, className = "link"): HTMLButtonElement => {
     const button = h("button", className, text);
     button.type = "button";
@@ -227,6 +229,7 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
         ),
       node.handler && handlerLink(node.handler),
       node.handlerState === "missing" && h("div", "handler-missing", "No handler method found"),
+      node.base && link("declared in the base BDEF", node.base, "link handler"),
       ...(node.raisedIn ?? []).map((raise) =>
         link(`raised in ${raise.className}~${raise.method}`, raise.location, "link handler"),
       ),
@@ -275,6 +278,21 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
       title: group.title,
       children: entity.nodes.filter(group.accepts).map((node) => card(node, entity)),
     }));
+    if (projection) {
+      // A projection has no save sequence of its own and shows only what it exposes.
+      const exposed = definition.saveSequence
+        ? [{ title: "Events", children: entity.nodes.filter(isEvent).map((node) => card(node, entity)) }]
+        : groups;
+      return h(
+        "div",
+        "lane",
+        h("h3", "", definition.title),
+        h("p", "lane-note", definition.saveSequence ? "Runs in the base business object." : definition.note),
+        ...exposed
+          .filter(({ children }) => children.length > 0)
+          .map(({ title, children }) => h("section", "group", h("h4", "", title), ...children)),
+      );
+    }
     const sections = definition.saveSequence ? saveSequence(groups, entity) : groups;
     return h(
       "div",
@@ -335,6 +353,75 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
     return steps.map((step, index) => ({ ...step, title: `${index + 1}. ${step.title}` }));
   };
 
+  /** Projections: the base entity and what is left out of it, or what to open to find out. */
+  const baseOf = (model: FlowEntity): HTMLElement | false => {
+    if (model.base) {
+      const { name, location, notExposed } = model.base;
+      return h(
+        "div",
+        "base",
+        h("span", "base-label", "Projection of"),
+        link(name, location, "link base-entity"),
+        h("span", "base-label", notExposed.length > 0 ? "Not exposed:" : "Everything it offers is exposed."),
+        ...notExposed.map((element) => link(element.label, element.location, "link chip not-exposed")),
+      );
+    }
+    // The base is found through the projection views, then in the base BDEF. Say which one is missing.
+    const isRoot = model === root0;
+    const hint = !projection?.viewFound
+      ? isRoot && `Open the data definition ${model.name} to compare this projection with its base.`
+      : !projection.baseFound
+        ? isRoot &&
+          `Open the behavior definition ${projection.base} to see what this projection does not expose.`
+        : !isRoot && `Open the data definition ${model.name} to compare this entity with its base.`;
+    return hint ? h("p", "hint", hint) : false;
+  };
+
+  /** The fields the BDEF and the handlers name: what each one triggers and which handlers write it. */
+  const fieldTable = (model: FlowEntity): HTMLElement => {
+    const references = (ids: string[]): Child[] =>
+      ids.map((id) =>
+        button("link field-ref", nameFrom(id, model), "Show this element on the map", () => {
+          setPinned(id);
+          show(cards.get(id));
+        }),
+      );
+    const cell = (...children: Child[]): HTMLElement => h("td", "", ...children);
+    return h(
+      "section",
+      "fields",
+      h("h4", "", "Fields"),
+      h("p", "lane-note", "Fields that the behavior definition or a handler method names."),
+      h(
+        "table",
+        "",
+        h(
+          "thead",
+          "",
+          h(
+            "tr",
+            "",
+            ...["Field", "Characteristics", "Triggers", "Written by"].map((title) => h("th", "", title)),
+          ),
+        ),
+        h(
+          "tbody",
+          "",
+          ...model.fields.map((field) =>
+            h(
+              "tr",
+              "",
+              cell(field.location ? link(field.name, field.location, "link field-name") : field.name),
+              cell(...field.characteristics.map((characteristic) => h("span", "chip badge", characteristic))),
+              cell(...references(field.triggers)),
+              cell(...references(field.writtenBy)),
+            ),
+          ),
+        ),
+      ),
+    );
+  };
+
   const sections = new Map<FlowEntity, HTMLElement>();
   const entity = (model: FlowEntity): HTMLElement => {
     const pool = model.implementationClass?.toUpperCase();
@@ -361,8 +448,11 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
           link(handler.label, handler.handler.location, "link chip entity-handler"),
         ),
       ),
+      model.characteristics.length > 0 && h("p", "characteristics", model.characteristics.join(" \u00b7 ")),
       hints[model.poolState] !== "" && h("p", "hint", hints[model.poolState]),
+      projection !== undefined && baseOf(model),
       h("div", "lanes", ...LANES.map((definition) => lane(definition, model))),
+      model.fields.length > 0 && fieldTable(model),
       model.sideEffects.length > 0 &&
         h(
           "section",
@@ -394,7 +484,7 @@ export function renderFlowMap(root: HTMLElement, { graph, findings }: FlowMapRes
       "top",
       h("h1", "", root0.alias ?? root0.name),
       h("span", "chip", graph.implementationType),
-      graph.draft && h("span", "chip", "draft"),
+      graph.draft && h("span", "chip", graph.collaborativeDraft ? "collaborative draft" : "draft"),
       graph.strict && h("span", "chip", "strict"),
       graph.entities.length > 1 &&
         h(
