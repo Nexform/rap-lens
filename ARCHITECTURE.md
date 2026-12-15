@@ -331,9 +331,16 @@ the path, so it does not depend on the names of the include files.
   in `clients/eclipse` to build the p2 site, which is kept as a workflow
   artifact. The VSIX build with @vscode/vsce joins with the VS Code client.
 - One SemVer version for all packages and both clients, and one
-  CHANGELOG.md. Publishing to the VS Code Marketplace, Open VSX and the
-  Eclipse update site is done by the maintainer, not by CI; the steps are
-  in `docs/RELEASING.md`.
+  CHANGELOG.md. Publishing is done by the maintainer; the steps are in
+  `docs/RELEASING.md`.
+- The Eclipse update site is published by the workflow `release`, which
+  only the maintainer starts, with a tag. It builds from the tag, creates a
+  draft GitHub release with the update site as a zip file, and waits. After
+  the maintainer has tested that zip file and approved the `github-pages`
+  environment, the same build goes to GitHub Pages
+  (`https://nexform.github.io/rap-lens/updates/`) and the release is
+  published. The site holds the latest release; older ones stay as zip
+  files in the GitHub releases. The bundles are not signed.
 
 ## 7. Invariants and how they are enforced
 

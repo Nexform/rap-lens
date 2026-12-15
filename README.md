@@ -73,9 +73,13 @@ Working with the map:
 Requirements: an Eclipse release that ADT supports (2026-06 or later), ADT
 itself, and Java 21 or later.
 
-1. Help > Install New Software > Add > Archive, and select the RAP Lens
-   update site archive.
-2. Install "RAP Lens" and restart. The Node.js runtime for the language
+1. Help > Install New Software > Add, with the location
+   `https://nexform.github.io/rap-lens/updates/`. On a machine that cannot
+   reach this address, download `rap-lens-eclipse-site-<version>.zip` from
+   the [releases](https://github.com/Nexform/rap-lens/releases) and choose
+   Add > Archive instead.
+2. Install "RAP Lens" and restart. The bundles are not signed, so Eclipse
+   asks whether to trust unsigned content. The Node.js runtime for the language
    server comes with the "Node.js embedder" of Wild Web Developer, which the
    installer adds from the Eclipse update sites.
 3. Open a behavior definition. Findings appear in the Problems view and in

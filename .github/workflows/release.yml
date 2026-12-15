@@ -1,0 +1,173 @@
+# Builds a release from its tag and, on request, publishes it: a draft GitHub release with the update site as
+# a zip file, then, after the maintainer has approved the "github-pages" environment, the update site on
+# GitHub Pages. Only the maintainer starts this workflow; the steps are in docs/RELEASING.md.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag to release, for example v0.1.0. For a dry run also a branch."
+        required: true
+        type: string
+      publish:
+        description: "Publish: draft release, approval, update site. Off: build and check only (dry run)."
+        type: boolean
+        default: false
+  # A change to the release build is tried as a dry run on its pull request.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - clients/eclipse/site/pages/**
+
+permissions:
+  contents: read
+
+# One release at a time, and none is cancelled halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Empty on a pull request: the pull request itself.
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Check that the tag is the tag of this version
+        id: version
+        shell: bash
+        env:
+          REF: ${{ inputs.ref }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISH" = "true" ] && [ "$REF" != "v$version" ]; then
+            echo "::error::'$REF' is not the tag of version $version; expected v$version"
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: npm run stage:eclipse
+      - name: Build the plug-in and the p2 update site
+        working-directory: clients/eclipse
+        shell: bash
+        run: mvn -B -ntp verify
+      - name: Check what is released
+        shell: bash
+        run: |
+          repo=clients/eclipse/site/target/repository
+          jar=$(ls $repo/plugins/io.github.nexform.raplens_*.jar)
+          for file in server/server.cjs server/THIRD-PARTY-NOTICES.txt web/flowmap.js web/flowmap.css; do
+            unzip -l "$jar" "$file" > /dev/null || { echo "::error::$file is missing from the plug-in"; exit 1; }
+          done
+          if ls $repo/plugins $repo/features | grep -i "com.sap"; then
+            echo "::error::the update site contains SAP bundles"; exit 1
+          fi
+          for file in p2.index content.jar artifacts.jar; do
+            test -f "$repo/$file" || { echo "::error::$file is missing from the update site"; exit 1; }
+          done
+          echo "::notice title=update site::$(ls $repo $repo/plugins $repo/features | tr '\n' ' ')"
+      - name: Take the release notes from the changelog
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          awk -v heading="## $VERSION" 'index($0, "## ") == 1 { on = index($0, heading) == 1; next } on' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            if [ "$PUBLISH" = "true" ]; then
+              echo "::error::CHANGELOG.md has no section for $VERSION"; exit 1
+            fi
+            echo "::notice::CHANGELOG.md has no section for $VERSION yet"
+          fi
+      - name: Pack the update site as a zip file and as pages
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          repo=clients/eclipse/site/target/repository
+          (cd $repo && zip -qr "$GITHUB_WORKSPACE/rap-lens-eclipse-site-$VERSION.zip" .)
+          mkdir -p _site/updates
+          cp -r $repo/. _site/updates/
+          # The same page for people who open either address in a browser; p2 ignores it.
+          cp clients/eclipse/site/pages/index.html _site/index.html
+          cp clients/eclipse/site/pages/index.html _site/updates/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            rap-lens-eclipse-site-*.zip
+            notes.md
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  # The zip file of the draft is what the maintainer installs and tests before approving the next job.
+  draft-release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: Create the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.ref }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "RAP Lens $VERSION" --notes-file notes.md "rap-lens-eclipse-site-$VERSION.zip"
+
+  publish:
+    needs: [build, draft-release]
+    runs-on: ubuntu-latest
+    # The maintainer is the required reviewer of this environment, so the job waits for the approval.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}updates/
+    permissions:
+      pages: write
+      id-token: write
+      contents: write
+    steps:
+      - name: Publish the update site
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Check that the update site answers
+        shell: bash
+        env:
+          URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for file in p2.index content.jar artifacts.jar; do
+            curl --fail --silent --show-error --location --retry 5 --retry-delay 10 --retry-all-errors \
+              --output /dev/null "${URL}updates/$file"
+          done
+      - name: Publish the GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.ref }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

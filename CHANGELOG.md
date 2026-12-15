@@ -61,3 +61,5 @@ and both IDE clients.
 - Eclipse: a link opens its target in ADT also when it is not open. The
   data definition, the tables and the implementation class of an entity
   open in their own editors.
+- Eclipse: update site at `https://nexform.github.io/rap-lens/updates/`;
+  every release also as a zip file in the GitHub releases.
