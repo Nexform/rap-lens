@@ -1,0 +1,128 @@
+import type { ImplementationType, Numbering, SaveOption } from "../bdef/ast";
+import type { PoolState } from "../model";
+import type { Range } from "../text";
+
+export interface FlowLocation {
+  uri: string;
+  range: Range;
+}
+
+export type FlowNodeKind =
+  | "operation"
+  /** A create by association, declared as `association _Child { create; }`. */
+  | "association"
+  | "action"
+  | "function"
+  | "determination"
+  | "validation"
+  | "determineAction"
+  | "draftAction"
+  | "prepare"
+  | "event";
+
+/** Where a node runs: during the interaction phase, in draft Prepare, or in a step of the save sequence. */
+export type FlowLane = "interaction" | "prepare" | "finalize" | "checkBeforeSave" | "save";
+
+export interface FlowHandler {
+  className: string;
+  method: string;
+  location: FlowLocation;
+}
+
+export interface FlowNode {
+  id: string;
+  kind: FlowNodeKind;
+  name: string;
+  lane: FlowLane;
+  /** Trigger conditions, for example `create` or `field BookingFee`. */
+  triggers: string[];
+  badges: string[];
+  location: FlowLocation;
+  /** `unknown` means the behavior pool is not available; `none` means no handler is expected. */
+  handlerState: "found" | "missing" | "unknown" | "none";
+  handler?: FlowHandler;
+  /** Events only: the methods that raise the event, each located at its RAISE ENTITY EVENT statement. */
+  raisedIn?: FlowHandler[];
+  /** Projections only: the declaration in the base BDEF of what the node exposes. */
+  base?: FlowLocation;
+}
+
+export interface FlowEdge {
+  from: string;
+  to: string;
+  /** `writes` edges are detected from EML MODIFY statements in handler methods. */
+  kind: "triggers" | "executes" | "writes";
+  label: string;
+}
+
+/** A handler of the entity as a whole, for example `instance features` or `early numbering`. */
+export interface FlowEntityHandler {
+  label: string;
+  handler: FlowHandler;
+}
+
+/**
+ * A field that the behavior definition or a handler names. The other fields
+ * of the entity are in its CDS view, which the flow map does not read.
+ */
+export interface FlowField {
+  name: string;
+  /** Field characteristics, for example `readonly` or `mandatory: create`. */
+  characteristics: string[];
+  /** The first field statement that names the field, if there is one. */
+  location?: FlowLocation;
+  /** Ids of the determinations and validations that a change of the field triggers. */
+  triggers: string[];
+  /** Ids of the determinations and actions whose handler writes the field with EML. */
+  writtenBy: string[];
+}
+
+/** Projections: the base entity of a projection entity and what the projection leaves out of it. */
+export interface FlowBase {
+  name: string;
+  location: FlowLocation;
+  /** Operations and actions that the base offers and the projection does not expose. */
+  notExposed: { label: string; location: FlowLocation }[];
+}
+
+export interface FlowSideEffect {
+  when: string;
+  then: string;
+  location: FlowLocation;
+}
+
+export interface FlowEntity {
+  name: string;
+  alias?: string;
+  location: FlowLocation;
+  implementationClass?: string;
+  poolState: PoolState;
+  /** `managed` unless the entity or the header asks for an additional or unmanaged save. */
+  save: "managed" | SaveOption;
+  numbering?: Numbering;
+  /** Locking, ETags, authorization and tables from the entity header. */
+  characteristics: string[];
+  nodes: FlowNode[];
+  fields: FlowField[];
+  entityHandlers: FlowEntityHandler[];
+  /** Redefined methods of the saver class, in the order of the save sequence. */
+  saverMethods: FlowHandler[];
+  /** Projections only, and only if the projection view of the entity and the base BDEF are available. */
+  base?: FlowBase;
+  sideEffects: FlowSideEffect[];
+}
+
+export interface FlowGraph {
+  schemaVersion: 1;
+  uri: string;
+  implementationType: ImplementationType;
+  draft: boolean;
+  collaborativeDraft: boolean;
+  strict: boolean;
+  /** False for BDEF types without a flow of their own: interface, extension and abstract BDEFs. */
+  supported: boolean;
+  /** Projections only: whether the root projection view and the base BDEF were available. */
+  projection?: { viewFound: boolean; base?: string; baseFound: boolean };
+  entities: FlowEntity[];
+  edges: FlowEdge[];
+}

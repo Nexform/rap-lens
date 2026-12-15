@@ -34,6 +34,12 @@ describe.each(rules.map((rule) => rule.id))("%s fixtures", (rule) => {
     expect(names.some((name) => name.startsWith("negative"))).toBe(true);
   });
 
+  it("has a documentation page with its limits", () => {
+    const page = new URL(`../../../docs/rules/${rule}.md`, import.meta.url);
+    expect(existsSync(page)).toBe(true);
+    expect(readFileSync(page, "utf8")).toMatch(/^## Limits$/m);
+  });
+
   it.each(names)("%s", (name) => {
     const findings = run(rule, name);
     const subjects = expected[`${rule}/${name}`] ?? [];

@@ -4,22 +4,20 @@ import {
   identifyDocument,
   isSourceOf,
   type Analysis,
-  type Finding,
   type LookupType,
   type SourceFile,
 } from "@rap-lens/core";
 import {
-  DiagnosticSeverity,
   ErrorCodes,
   ResponseError,
   TextDocuments,
   TextDocumentSyncKind,
   type Connection,
-  type Diagnostic,
   type Hover,
 } from "vscode-languageserver";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { version } from "../package.json";
+import { diagnosticsPublisher } from "./diagnostics";
 import { describeNode } from "./hover";
 import {
   FLOW_MAP,
@@ -29,7 +27,6 @@ import {
   type ReadObjectParams,
 } from "./protocol";
 
-const RULE_DOCS = "https://github.com/Nexform/rap-lens/blob/main/docs/rules";
 const DEBOUNCE_MS = 200;
 const READ_OBJECT_TIMEOUT_MS = 5000;
 /** An analysis can learn of further objects from the ones it reads: a projection view names the base BDEF. */
@@ -41,11 +38,6 @@ const isSourceFile = (value: unknown): value is SourceFile =>
   value !== null &&
   typeof (value as Partial<SourceFile>).uri === "string" &&
   typeof (value as Partial<SourceFile>).text === "string";
-const SEVERITIES = {
-  error: DiagnosticSeverity.Error,
-  warning: DiagnosticSeverity.Warning,
-  info: DiagnosticSeverity.Information,
-} as const;
 
 /**
  * Wires core to a language server connection. All sources come from the
@@ -59,8 +51,9 @@ export function startServer(connection: Connection): void {
   const fetched = new Map<string, Map<string, SourceFile[]>>();
   /** Per BDEF: every object its last analysis asked for, by type and name. */
   const dependencies = new Map<string, Set<string>>();
-  /** Per target document: the diagnostics each BDEF contributed. */
-  const published = new Map<string, Map<string, Diagnostic[]>>();
+  const diagnostics = diagnosticsPublisher(
+    (uri, list) => void connection.sendDiagnostics({ uri, diagnostics: list }),
+  );
   const pending = new Set<string>();
   let clientReadsObjects = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -102,53 +95,6 @@ export function startServer(connection: Connection): void {
     }
   };
 
-  const publish = (owner: string, findings: Finding[]): void => {
-    const byTarget = new Map<string, Diagnostic[]>([[owner, []]]);
-    for (const finding of findings) {
-      const diagnostics = byTarget.get(finding.uri) ?? [];
-      diagnostics.push({
-        range: finding.range,
-        severity: SEVERITIES[finding.severity],
-        source: "rap-lens",
-        code: finding.ruleId,
-        codeDescription: { href: `${RULE_DOCS}/${finding.ruleId}.md` },
-        message: finding.message,
-      });
-      byTarget.set(finding.uri, diagnostics);
-    }
-    const targets = new Set(byTarget.keys());
-    for (const [target, owners] of published) {
-      if (owners.has(owner)) {
-        targets.add(target);
-      }
-    }
-    for (const target of targets) {
-      const owners = published.get(target) ?? new Map<string, Diagnostic[]>();
-      const own = byTarget.get(target);
-      if (own) {
-        owners.set(owner, own);
-      } else {
-        owners.delete(owner);
-      }
-      if (owners.size > 0) {
-        published.set(target, owners);
-      } else {
-        published.delete(target);
-      }
-      void connection.sendDiagnostics({ uri: target, diagnostics: [...owners.values()].flat() });
-    }
-  };
-
-  /** Removes everything a closed BDEF contributed, also its own empty entry. */
-  const retract = (owner: string): void => {
-    publish(owner, []);
-    const owners = published.get(owner);
-    owners?.delete(owner);
-    if (owners?.size === 0) {
-      published.delete(owner);
-    }
-  };
-
   const analyzeBdef = async (uri: string): Promise<void> => {
     const document = documents.get(uri);
     if (!document) {
@@ -176,13 +122,12 @@ export function startServer(connection: Connection): void {
       if (missing.length === 0 || round === MAX_LOOKUP_ROUNDS) {
         analyses.set(uri, analysis);
         dependencies.set(uri, used);
-        publish(uri, analysis.findings);
+        diagnostics.publish(uri, analysis.findings);
         return;
       }
       // Ask the client for what is not open, then analyze again with the answers.
-      for (const [type, name] of missing) {
-        cache.set(keyOf(type, name), await readObject(type, name, uri));
-      }
+      const answers = await Promise.all(missing.map(([type, name]) => readObject(type, name, uri)));
+      missing.forEach(([type, name], index) => cache.set(keyOf(type, name), answers[index] ?? []));
     }
   };
 
@@ -247,7 +192,7 @@ export function startServer(connection: Connection): void {
       analyses.delete(document.uri);
       fetched.delete(document.uri);
       dependencies.delete(document.uri);
-      retract(document.uri);
+      diagnostics.retract(document.uri);
     }
     // What used the closed document is analyzed again: handler classes, and projections of a closed BDEF.
     schedule(document.uri);

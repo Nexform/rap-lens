@@ -94,6 +94,8 @@ describe("rap-lens cli", () => {
   it("rejects bad usage with exit code 2", () => {
     expect(cli().code).toBe(2);
     expect(cli("--format", "xml", folder).code).toBe(2);
+    // A name that every JavaScript object knows is still not a format.
+    expect(cli("--format", "toString", folder).code).toBe(2);
     expect(cli("--unknown", folder).code).toBe(2);
     expect(cli(join(folder, "missing")).code).toBe(2);
     expect(cli("--help")).toMatchObject({ code: 0 });

@@ -7,6 +7,10 @@ import type { Finding, Rule } from "./rule";
 
 export const rules: readonly Rule[] = [rap001, rap002, rap003];
 
+/** Where the documentation of a rule is published; each rule has a page `docs/rules/<ID>.md`. */
+export const ruleDocumentation = (ruleId: string): string =>
+  `https://github.com/Nexform/rap-lens/blob/main/docs/rules/${ruleId}.md`;
+
 const SUPPRESSION = /rap-lens-disable(-next-line)?\s+(RAP\d{3}(?:\s*,\s*RAP\d{3})*)/i;
 
 /**

@@ -5,6 +5,7 @@ import {
   analyze,
   identifyDocument,
   isSourceOf,
+  ruleDocumentation,
   rules,
   type Finding,
   type Severity,
@@ -24,7 +25,6 @@ Options:
 `;
 const SEVERITIES: readonly Severity[] = ["info", "warning", "error"];
 const SARIF_LEVELS = { info: "note", warning: "warning", error: "error" } as const;
-const RULE_DOCS = "https://github.com/Nexform/rap-lens/blob/main/docs/rules";
 const SKIPPED_FOLDERS = new Set(["node_modules", ".git"]);
 
 export interface Output {
@@ -61,7 +61,8 @@ export function run(argv: string[], output: Output): number {
     output.out(`${version}\n`);
     return 0;
   }
-  const format = FORMATS[options.format];
+  // Not `FORMATS[...]` alone: that would also find what every object inherits, such as `toString`.
+  const format = Object.hasOwn(FORMATS, options.format) ? FORMATS[options.format] : undefined;
   const failOn = options["fail-on"];
   const [folder] = folders;
   if (
@@ -95,7 +96,7 @@ export function run(argv: string[], output: Output): number {
     : 0;
 }
 
-/** Reads all BDEF and class sources below a folder; URIs are paths relative to it with forward slashes. */
+/** Reads every source that RAP Lens knows below a folder; URIs are paths relative to it with forward slashes. */
 function collect(folder: string, prefix: string): SourceFile[] {
   return readdirSync(folder, { withFileTypes: true })
     .sort((left, right) => left.name.localeCompare(right.name))
@@ -133,7 +134,7 @@ const FORMATS: Record<string, (findings: Finding[], bdefs: number) => string> = 
               rules: rules.map((rule) => ({
                 id: rule.id,
                 shortDescription: { text: rule.title },
-                helpUri: `${RULE_DOCS}/${rule.id}.md`,
+                helpUri: ruleDocumentation(rule.id),
                 defaultConfiguration: { level: SARIF_LEVELS[rule.severity] },
               })),
             },
