@@ -60,7 +60,12 @@ public final class FlowMapView extends ViewPart {
                 @Override
                 public Object function(Object[] arguments) {
                     if (arguments.length > 0) {
-                        receive(String.valueOf(arguments[0]));
+                        try {
+                            receive(String.valueOf(arguments[0]));
+                        } catch (RuntimeException e) {
+                            // A message this version cannot read must not end in the page as a script error.
+                            Log.error("RAP Lens cannot handle a message of the flow map", e);
+                        }
                     }
                     return null;
                 }

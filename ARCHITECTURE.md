@@ -115,6 +115,21 @@ Rule fixtures live next to the tests in
 - RAP semantics follow SAP's RAP documentation. Anything uncertain is
   marked "verify in ADT" and checked on a real system before a rule ships.
 
+Where things are in `packages/core/src`, in the order the data flows:
+
+| Module | What it does |
+| --- | --- |
+| `source.ts` | Which object a URI stands for; the lookup that hands sources to an analysis. |
+| `bdef/lexer.ts`, `bdef/statements.ts` | Text to tokens to generic statements (`head ;` or `head { ... }`), with recovery. |
+| `bdef/elements.ts` | One small parser function per kind of statement in an entity body. |
+| `bdef/parser.ts`, `bdef/ast.ts` | Header and entities; the syntax tree. |
+| `abap/pool.ts` | Handler and saver methods, EML MODIFY and RAISE ENTITY EVENT of a behavior pool include. |
+| `model.ts` | The business object: the BDEF linked to its pools, and for a projection to its base. |
+| `rules/` | One file per rule; `index.ts` runs them and applies suppression comments. |
+| `graph/nodes.ts`, `edges.ts`, `fields.ts`, `projection.ts` | What the flow map shows: cards, relations, the field list, what a projection leaves out. |
+| `graph/index.ts`, `graph/types.ts` | The assembly, and the `FlowGraph` that server, CLI and UI share. |
+| `analyze.ts` | The one entry point: source and lookup in, business object, findings and graph out. |
+
 ### 4.2 Object names and file names
 
 Three naming schemes exist, and @abaplint/core knows only one of them.
@@ -293,6 +308,15 @@ the path, so it does not depend on the names of the include files.
   MANIFEST.MF, feature.xml and the pom.xml files carry the same version.
 - One license text: the same check compares feature.xml with LICENSE.
 - One code style: Prettier formats and checks TypeScript and Java.
+- Types that hold at the seams: TypeScript with `noUncheckedIndexedAccess`
+  and `exactOptionalPropertyTypes`, and the type-checked strict rule set of
+  typescript-eslint. What comes from another process (the client's answer
+  to `rapLens/readObject`, messages of the host to the UI) is typed
+  `unknown` until it is checked. A `switch` without `default` must name
+  every case, so a new kind of element cannot be forgotten in one place.
+- Every rule has its documentation page and a positive and a negative
+  fixture: a test fails otherwise.
+- The packages are checked on Linux and on Windows.
 
 ## 8. Spike plan
 
