@@ -8,8 +8,8 @@ export {
   implementationClasses,
   type BusinessObject,
   type EntityPool,
-  type PoolLookup,
   type PoolState,
+  type ProjectionBase,
 } from "./model";
 export type * from "./graph";
 export type { Finding, Rule, Severity } from "./rules/rule";

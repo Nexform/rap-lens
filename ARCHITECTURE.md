@@ -30,7 +30,9 @@ Constraints behind every decision below:
 - No client code or system data in this repository. Fixtures are synthetic
   or public SAP samples with their license noted.
 
-Not in v1: writing to SAP, auto-fixes, projection and extension BDEFs.
+Not in v1: writing to SAP, auto-fixes, interface and extension BDEFs.
+Projection BDEFs are mapped: what they expose, and what they leave out of
+their base.
 
 ## 2. Overview
 
@@ -157,16 +159,22 @@ the path, so it does not depend on the names of the include files.
   - `rapLens/flowMap`, client to server. Params `{ uri, refresh? }`.
     Result `{ graph, findings }` or `null`.
   - `rapLens/readObject`, server to client. Params
-    `{ type: "CLAS", name, near }`, where `near` is the URI of the document
-    that needs it. Result: a list of `{ uri, text }`, one per include the
-    client can reach. The server asks by identity and each client maps that
-    to its host; core finds the handler classes in whatever comes back. An
-    empty list or `null` means "not reachable here": the graph marks the
-    class as unresolved and no error is raised.
-- Clients synchronize every ABAP source that is open, not only BDEFs. A
-  class that is open is taken from its documents; `readObject` is only
-  asked for classes that are not. A change of a source re-analyzes only the
-  open BDEFs that are implemented in it.
+    `{ type, name, near }`, where `type` is `CLAS`, `DDLS` or `BDEF` and
+    `near` is the URI of the document that needs it. Result: a list of
+    `{ uri, text }`, one per include the client can reach. The server asks
+    by identity and each client maps that to its host; core finds the
+    handler classes in whatever comes back. An empty list or `null` means
+    "not reachable here": the graph marks the object as unresolved and no
+    error is raised.
+  - A projection needs two more objects than its class: its projection
+    views (`DDLS`), whose `as projection on` names the base, and the base
+    BDEF. The second is only known after the first, so an analysis runs in
+    up to three rounds: analyze, ask for what was missing, analyze again.
+- Clients synchronize every ABAP source that is open, not only BDEFs. An
+  object that is open is taken from its documents; `readObject` is only
+  asked for objects that are not. The server records what each analysis
+  asked for, and a change of a source re-analyzes only the open BDEFs that
+  asked for it: as a class, as a projection view or as a base BDEF.
 - Documents see each other only inside one scope: one ABAP project in
   Eclipse.
 - The server never reads disk or network. Its only inputs are the text from

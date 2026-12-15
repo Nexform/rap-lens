@@ -1,0 +1,21 @@
+projection implementation in class z_bp_c_rl_travel unique;
+strict ( 2 );
+use draft;
+
+define behavior for Z_C_RL_TRAVEL alias Travel
+use etag
+{
+  use create ( augment );
+  use update;
+
+  use action acceptTravel as approve;
+  use action checkDates;
+
+  use action Edit;
+  use action Activate;
+  use action Discard;
+  use action Resume;
+  use action Prepare;
+
+  field ( readonly ) TotalPrice;
+}

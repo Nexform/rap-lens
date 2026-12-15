@@ -1,4 +1,4 @@
-import type { SourceFile } from "@rap-lens/core";
+import type { LookupType, SourceFile } from "@rap-lens/core";
 
 export type { FlowMapResult } from "@rap-lens/core";
 
@@ -18,7 +18,8 @@ export interface FlowMapParams {
 export const READ_OBJECT = "rapLens/readObject";
 
 export interface ReadObjectParams {
-  type: "CLAS";
+  /** A class, a data definition (CDS view) or a behavior definition. */
+  type: LookupType;
   /** Object name in lower case. */
   name: string;
   /** URI of the document that needs the object. */

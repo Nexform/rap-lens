@@ -13,6 +13,7 @@ import type {
   SideEffect,
   SideEffectItem,
   Triggers,
+  Use,
 } from "./ast";
 import { lex, type Token } from "./lexer";
 
@@ -214,6 +215,40 @@ function readModifiers(cursor: Cursor): Set<string> {
   return modifiers;
 }
 
+const USE_TARGETS = ["create", "update", "delete", "action", "function", "association", "event"] as const;
+
+/** Reads what follows `use`: `create ( augment )`, `action accept as approve`, `association _Item { create; }`. */
+function parseUse(cursor: Cursor, block: Statement[], base: Pick<Use, "range" | "group">): Use[] | undefined {
+  const keyword = cursor.peek();
+  const target = USE_TARGETS.find((candidate) => lower(keyword) === candidate);
+  if (!keyword || !target) {
+    return undefined;
+  }
+  cursor.next();
+  const standard = target === "create" || target === "update" || target === "delete";
+  const name = standard ? toName(keyword) : cursor.word();
+  if (!name) {
+    return undefined;
+  }
+  // The attributes of a create by association are on the `create` inside the block.
+  const create = block.map((inner) => new Cursor(inner.head)).find((inside) => inside.accept("create"));
+  const attributes =
+    target === "association" ? (create?.attributes() ?? new Map<string, string>()) : cursor.attributes();
+  const alias = cursor.accept("as") ? cursor.word() : undefined;
+  return [
+    {
+      kind: "use",
+      target,
+      name,
+      ...(alias ? { alias } : {}),
+      augment: attributes.has("augment"),
+      precheck: attributes.has("precheck"),
+      create: create !== undefined,
+      ...base,
+    },
+  ];
+}
+
 /** Reads `{ default function GetDefaultsFor...; }` behind an operation or action. */
 function defaultFunctionOf(block: Statement[] | undefined): { defaultFunction?: Name } {
   for (const inner of block ?? []) {
@@ -250,7 +285,8 @@ function applyHeader(statement: Statement, document: BdefDocument): void {
   if (words[0] === "strict") {
     document.strict = true;
   }
-  if (words[0] === "with" && words.at(-1) === "draft") {
+  // `with draft;`, and `use draft;` in a projection.
+  if ((words[0] === "with" || words[0] === "use") && words.at(-1) === "draft") {
     document.draft = true;
     document.collaborativeDraft = words.includes("collaborative");
   }
@@ -306,6 +342,8 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
       note(`authorization master (${entity.authorizationMaster.join(", ")})`);
     } else if (cursor.accept("lock", "master")) {
       note("lock master");
+    } else if (cursor.accept("use", "etag")) {
+      note("use etag");
     } else if (cursor.accept("total", "etag")) {
       note("total etag", cursor.word());
     } else if (cursor.accept("etag", "master")) {
@@ -420,6 +458,9 @@ function parseElement(statement: Statement, group: Group | undefined): Element[]
         ...base,
       },
     ];
+  }
+  if (cursor.accept("use")) {
+    return parseUse(cursor, block, base) ?? unknown();
   }
   const managed = cursor.accept("managed", "event");
   if (managed || cursor.accept("event")) {

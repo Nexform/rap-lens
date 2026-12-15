@@ -167,6 +167,21 @@ export interface BusinessEvent extends ElementBase {
   parameter?: Name;
 }
 
+/** `use ...` in a projection BDEF: behavior of the base BDEF that the projection exposes. */
+export interface Use extends ElementBase {
+  kind: "use";
+  target: "create" | "update" | "delete" | "action" | "function" | "association" | "event";
+  /** The operation keyword, or the name of the element in the base BDEF. */
+  name: Name;
+  /** `as <alias>`: the name of the element in the projection. */
+  alias?: Name;
+  /** `( augment )`: the projection adds data before the base operation runs. */
+  augment: boolean;
+  precheck: boolean;
+  /** Associations: `{ create; }` exposes the create by association. */
+  create: boolean;
+}
+
 /** A statement the parser does not model, such as `mapping for`. */
 export interface UnknownElement extends ElementBase {
   kind: "unknown";
@@ -185,6 +200,7 @@ export type Element =
   | Prepare
   | SideEffects
   | BusinessEvent
+  | Use
   | UnknownElement;
 
 export interface Entity {

@@ -35,8 +35,17 @@ client for ABAP Development Tools for VS Code follows.
 - **Relations**: what an operation triggers, what a determine action
   executes, and what a handler triggers by changing fields with EML. Point
   at a card to see its relations; click it to keep them highlighted.
-- Managed and unmanaged business objects. Projection, interface, extension
-  and abstract behavior definitions are not mapped.
+- **Fields**: for every field that the behavior definition or a handler
+  names, its characteristics (readonly, mandatory, ...), the determinations
+  and validations it triggers, and the handlers that write it.
+- **Entity characteristics**: locking, ETags, authorization and tables.
+- **Projections**: what a projection behavior definition exposes with `use`,
+  where it augments, and what it leaves out of its base. The comparison
+  needs the projection view (data definition) and the base behavior
+  definition; in Eclipse both must be open, and the map says which one is
+  missing.
+- Managed and unmanaged business objects and their projections. Interface,
+  extension and abstract behavior definitions are not mapped.
 
 ## Eclipse with ABAP Development Tools
 

@@ -4,7 +4,7 @@ import {
   analyze,
   identifyDocument,
   implementationClasses,
-  isSourceOfClass,
+  isSourceOf,
   parseBdef,
   parsePool,
 } from "../src/index";
@@ -48,8 +48,25 @@ describe("identifyDocument", () => {
       "semanticfs:/P01_100_user_en/.adt/classlib/classes/z_bp_rl_travel/includes/implementations.acinc",
     );
     expect(include?.type).toBe("ABAP");
-    expect(isSourceOfClass(include, "Z_BP_RL_TRAVEL")).toBe(true);
-    expect(isSourceOfClass(include, "z_bp_other")).toBe(false);
+    expect(isSourceOf(include, "CLAS", "Z_BP_RL_TRAVEL")).toBe(true);
+    expect(isSourceOf(include, "CLAS", "z_bp_other")).toBe(false);
+  });
+
+  it("tells data definitions, classes and BDEFs apart where the name of the file allows it", () => {
+    const view = identifyDocument("src/#dmo#c_travel.ddls.asddls");
+    expect(view).toEqual({ type: "DDLS", names: ["/dmo/c_travel"], scope: "" });
+    expect(identifyDocument("src/zc_travel.ddls.acds")?.type).toBe("DDLS");
+    expect(isSourceOf(view, "DDLS", "/DMO/C_Travel")).toBe(true);
+    expect(isSourceOf(view, "CLAS", "/dmo/c_travel")).toBe(false);
+    expect(isSourceOf(identifyDocument("src/zc_travel.bdef.asbdef"), "BDEF", "zc_travel")).toBe(true);
+    expect(isSourceOf(identifyDocument("src/zc_travel.bdef.asbdef"), "DDLS", "zc_travel")).toBe(false);
+    // In Eclipse the path of a data definition does not say what it is: its text decides.
+    const adt = identifyDocument("semanticfs:/P/.adt/ddic/ddl/sources/zc_travel/zc_travel.asddls");
+    expect([isSourceOf(adt, "DDLS", "zc_travel"), isSourceOf(adt, "CLAS", "zc_travel")]).toEqual([
+      true,
+      true,
+    ]);
+    expect(isSourceOf(adt, "BDEF", "zc_travel")).toBe(false);
   });
 });
 
@@ -185,7 +202,9 @@ ENDCLASS.`;
 });
 
 describe("analyze on the travel BO", () => {
-  const { graph, findings, bo } = analyze(bdef, (name) => (name === "z_bp_rl_travel" ? [pool] : []));
+  const { graph, findings, bo } = analyze(bdef, (type, name) =>
+    type === "CLAS" && name === "z_bp_rl_travel" ? [pool] : [],
+  );
   const entity = graph.entities[0];
   const node = (name: string) => entity?.nodes.find((candidate) => candidate.name === name);
 
@@ -304,6 +323,137 @@ describe("analyze on an unmanaged BO", () => {
     expect(withSave("managed;", "with additional save")).toBe("additional");
     expect(withSave("managed with unmanaged save with full data;", "persistent table zx")).toBe("unmanaged");
     expect(withSave("managed with additional save;", "with unmanaged save")).toBe("unmanaged");
+  });
+});
+
+describe("analyze on a projection BDEF", () => {
+  const projection = fixture("projection/z_c_rl_travel.bdef.asbdef");
+  const view = fixture("projection/z_c_rl_travel.ddls.asddls");
+  const augments = fixture("projection/z_bp_c_rl_travel.clas.locals_imp.abap");
+  const sources: Record<string, (typeof view)[]> = {
+    "DDLS:z_c_rl_travel": [view],
+    "BDEF:z_r_rl_travel": [bdef],
+    "CLAS:z_bp_c_rl_travel": [augments],
+  };
+  const project = (...available: string[]) =>
+    analyze(projection, (type, name) => {
+      const key = `${type}:${name}`;
+      return available.includes(key) ? (sources[key] ?? []) : [];
+    });
+
+  it("maps what the projection exposes without any other source", () => {
+    const { graph, findings } = project();
+    expect(findings).toEqual([]);
+    expect(graph).toMatchObject({
+      supported: true,
+      implementationType: "projection",
+      draft: true,
+      projection: { viewFound: false, baseFound: false },
+      edges: [],
+    });
+    const [travel] = graph.entities;
+    expect(travel?.characteristics).toEqual(["use etag"]);
+    expect(travel?.base).toBeUndefined();
+    expect(travel?.nodes.map((node) => [node.kind, node.name, node.lane, node.badges])).toEqual([
+      ["operation", "create", "interaction", ["augment"]],
+      ["operation", "update", "interaction", []],
+      ["action", "acceptTravel", "interaction", ["as approve"]],
+      // Without the base it cannot be known that this is a determine action.
+      ["action", "checkDates", "interaction", []],
+      ["draftAction", "Edit", "interaction", []],
+      ["draftAction", "Activate", "interaction", []],
+      ["draftAction", "Discard", "interaction", []],
+      ["draftAction", "Resume", "interaction", []],
+      ["prepare", "Prepare", "prepare", []],
+    ]);
+    expect(travel?.nodes[0]).toMatchObject({ handlerState: "unknown" });
+    expect(travel?.fields).toMatchObject([{ name: "TotalPrice", characteristics: ["readonly"] }]);
+  });
+
+  it("names the base as soon as the projection view is available", () => {
+    expect(project("DDLS:z_c_rl_travel").graph.projection).toEqual({
+      viewFound: true,
+      base: "Z_R_RL_TRAVEL",
+      baseFound: false,
+    });
+  });
+
+  it("links to the base BDEF, takes over its properties and lists what is not exposed", () => {
+    const { graph } = project("DDLS:z_c_rl_travel", "BDEF:z_r_rl_travel", "CLAS:z_bp_c_rl_travel");
+    const [travel] = graph.entities;
+    const node = (name: string) => travel?.nodes.find((candidate) => candidate.name === name);
+    expect(graph.projection).toMatchObject({ baseFound: true });
+    expect(travel?.base).toMatchObject({
+      name: "Z_R_RL_TRAVEL",
+      location: { uri: bdef.uri, range: { start: { line: 4 } } },
+      // The internal action recalcTotalPrice cannot be exposed and is not listed.
+      notExposed: [{ label: "delete" }, { label: "action rejectTravel", location: { uri: bdef.uri } }],
+    });
+    expect(node("create")).toMatchObject({
+      handlerState: "found",
+      handler: { className: "lhc_travel", method: "augment_create" },
+      base: { uri: bdef.uri },
+    });
+    expect(node("acceptTravel")).toMatchObject({
+      kind: "action",
+      badges: ["as approve", "features: instance", "result [1] $self"],
+      base: { uri: bdef.uri, range: { start: { line: 20 } } },
+    });
+    expect(node("checkDates")?.kind).toBe("determineAction");
+    expect(node("Activate")?.badges).toEqual(["optimized"]);
+  });
+
+  it("links a used event to the base and does not count unused events as left out", () => {
+    const base = {
+      uri: "z_r_x.bdef.asbdef",
+      text: `managed with additional save;
+define behavior for Z_R_X alias X
+{
+  create;
+  internal update;
+  event Released;
+  event Archived;
+}`,
+    };
+    const { graph } = analyze(
+      {
+        uri: "z_c_x.bdef.asbdef",
+        text: "projection;\ndefine behavior for Z_C_X alias X { use create; use event Released; }",
+      },
+      (type) =>
+        type === "DDLS"
+          ? [
+              {
+                uri: "z_c_x.ddls.asddls",
+                text: "define root view entity Z_C_X as projection on Z_R_X { key Id }",
+              },
+            ]
+          : type === "BDEF"
+            ? [base]
+            : [],
+    );
+    expect(graph.entities[0]?.nodes).toMatchObject([
+      { kind: "operation", name: "create" },
+      { kind: "event", name: "Released", lane: "save", base: { uri: base.uri } },
+    ]);
+    expect(graph.entities[0]?.base?.notExposed).toEqual([]);
+  });
+
+  it("reads use statements for associations, functions and events", () => {
+    const entity = parseBdef(`projection; define behavior for Z_C_X alias X {
+  use association _Item { create ( augment ); with draft; }
+  use association _Parent { with draft; }
+  use function getTotal;
+  use event Released;
+  use delete ( precheck );
+}`).entities[0];
+    expect(entity?.elements).toMatchObject([
+      { kind: "use", target: "association", name: { text: "_Item" }, create: true, augment: true },
+      { kind: "use", target: "association", name: { text: "_Parent" }, create: false, augment: false },
+      { kind: "use", target: "function", name: { text: "getTotal" } },
+      { kind: "use", target: "event", name: { text: "Released" } },
+      { kind: "use", target: "delete", precheck: true },
+    ]);
   });
 });
 
@@ -572,9 +722,9 @@ ENDCLASS.`;
     ]);
   });
 
-  it("does not map projection BDEFs", () => {
+  it("does not map interface, extension and abstract BDEFs", () => {
     const { graph } = analyze(
-      { uri: "z_c_x.bdef.asbdef", text: "projection;\ndefine behavior for Z_C_X { use create; }" },
+      { uri: "z_i_x.bdef.asbdef", text: "interface;\ndefine behavior for Z_I_X { use create; }" },
       () => [],
     );
     expect(graph).toMatchObject({ supported: false, entities: [], edges: [] });

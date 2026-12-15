@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import {
   analyze,
   identifyDocument,
-  isSourceOfClass,
+  isSourceOf,
   rules,
   type Finding,
   type Severity,
@@ -85,7 +85,7 @@ export function run(argv: string[], output: Output): number {
   const bdefs = files.filter((file) => identities.get(file)?.type === "BDEF");
   const findings = bdefs.flatMap(
     (bdef) =>
-      analyze(bdef, (className) => files.filter((file) => isSourceOfClass(identities.get(file), className)))
+      analyze(bdef, (type, name) => files.filter((file) => isSourceOf(identities.get(file), type, name)))
         .findings,
   );
   output.out(format(findings, bdefs.length));

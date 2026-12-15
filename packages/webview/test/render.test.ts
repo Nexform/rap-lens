@@ -308,13 +308,73 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
     expect(root.querySelector(".not-raised")).toBeNull();
   });
 
+  it("maps a projection: what it exposes, its base and what it leaves out", () => {
+    const projection = fixture("projection/z_c_rl_travel.bdef.asbdef");
+    const view = fixture("projection/z_c_rl_travel.ddls.asddls");
+    const augments = fixture("projection/z_bp_c_rl_travel.clas.locals_imp.abap");
+    const sources: Record<string, (typeof view)[]> = { DDLS: [view], BDEF: [bdef], CLAS: [augments] };
+    renderFlowMap(
+      root,
+      analyze(projection, (type) => sources[type] ?? []),
+      post,
+    );
+    expect([...root.querySelectorAll(".top .chip")].map((chip) => chip.textContent)).toEqual([
+      "projection",
+      "draft",
+      "strict",
+    ]);
+    expect(root.querySelector(".base")?.textContent).toBe(
+      "Projection ofZ_R_RL_TRAVELNot exposed:deleteaction rejectTravel",
+    );
+    root.querySelector<HTMLElement>(".not-exposed")?.click();
+    expect(posted.at(-1)).toMatchObject({ type: "reveal", location: { uri: bdef.uri } });
+    expect([...card("acceptTravel").querySelectorAll(".badge")].map((badge) => badge.textContent)).toEqual([
+      "as approve",
+      "features: instance",
+      "result [1] $self",
+    ]);
+    expect(card("create").querySelector(".handler")?.textContent).toBe("lhc_travel~augment_create");
+    expect(card("checkDates").querySelector(".kind")?.textContent).toBe("determine action");
+    // No save sequence of its own, and no empty groups.
+    const lanes = [...root.querySelectorAll(".lane")];
+    expect(lanes.at(-1)?.textContent).toBe("Save sequenceRuns in the base business object.");
+    expect([...root.querySelectorAll(".lane h4")].map((title) => title.textContent)).toEqual([
+      "Operations",
+      "Actions and functions",
+      "Draft actions",
+      "Prepare",
+    ]);
+    expect(root.querySelector(".none")).toBeNull();
+  });
+
+  it("says what to open when the base of a projection is not known", () => {
+    const projection = fixture("projection/z_c_rl_travel.bdef.asbdef");
+    const view = fixture("projection/z_c_rl_travel.ddls.asddls");
+    renderFlowMap(
+      root,
+      analyze(projection, () => []),
+      post,
+    );
+    expect(root.querySelector(".entity .hint:last-of-type")?.textContent).toBe(
+      "Open the data definition Z_C_RL_TRAVEL to compare this projection with its base.",
+    );
+    renderFlowMap(
+      root,
+      analyze(projection, (type) => (type === "DDLS" ? [view] : [])),
+      post,
+    );
+    expect(root.querySelector(".entity .hint:last-of-type")?.textContent).toBe(
+      "Open the behavior definition Z_R_RL_TRAVEL to see what this projection does not expose.",
+    );
+  });
+
   it("explains unsupported and empty behavior definitions", () => {
     renderFlowMap(
       root,
-      analyze({ uri: "x", text: "projection;\ndefine behavior for Z_C { use create; }" }, () => []),
+      analyze({ uri: "x", text: "interface;\ndefine behavior for Z_I { use create; }" }, () => []),
       post,
     );
-    expect(root.textContent).toContain("of type projection");
+    expect(root.textContent).toContain("of type interface");
     renderFlowMap(
       root,
       analyze({ uri: "x", text: "abstract;\ndefine behavior for Z_D { }" }, () => []),
