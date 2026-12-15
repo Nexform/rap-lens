@@ -1,6 +1,6 @@
 import type { BdefDocument, Entity, ImplementationType, Name, ParseIssue, SaveOption } from "./ast";
 import { parseElement } from "./elements";
-import { lex } from "./lexer";
+import { lex, type Token } from "./lexer";
 import { Cursor, lower, readStatements, startsEntity, toName, type Statement } from "./statements";
 
 // `extension` comes first: `extension using interface ...` is an extension, not an interface BDEF.
@@ -98,10 +98,16 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
     elements: [],
     range: statement.range,
   };
+  // Set at each word of the header: where the characteristic that is being read begins.
+  let first: Token | undefined;
   const note = (text: string, value?: Name): void => {
-    entity.characteristics.push(value ? `${text} ${value.text}` : text);
+    const start = first?.range.start ?? name.range.start;
+    entity.characteristics.push({
+      text: value ? `${text} ${value.text}` : text,
+      range: value?.range ?? { start, end: cursor.previous()?.range.end ?? start },
+    });
   };
-  while (cursor.peek()) {
+  while ((first = cursor.peek())) {
     const dependent = DEPENDENTS.find((word) => cursor.accept(word, "dependent"));
     if (dependent) {
       // The association follows `by`; old releases list key fields in parentheses instead.

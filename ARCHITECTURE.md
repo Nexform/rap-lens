@@ -540,8 +540,12 @@ and a synthetic test BO (`Z_R_RL_TRAVEL`).
 
 ### End-to-end test of the Eclipse client
 
-Run with the plug-in built from `main` on Eclipse 2026-12, Java 25 and ADT
-3.62.1, on a synthetic draft BO with one entity and its behavior pool.
+Run by the maintainer on Eclipse 2026-12, Java 25 and ADT 3.62.1, on a
+synthetic draft BO with one entity and its behavior pool. Only what was
+seen there is listed; the rest of the test plan is still open.
+
+First round, with the plug-in built from `main` before the flow map showed
+relations on the cards:
 
 - The flow map shows the three lanes, links every element to its handler
   method once the pool is open with its Local Types, and lists the feature
@@ -549,7 +553,12 @@ Run with the plug-in built from `main` on Eclipse 2026-12, Java 25 and ADT
 - Links reveal the element in the BDEF editor and the handler method in the
   Local Types include of the class editor.
 - RAP001, RAP002 and RAP003 report on unsaved edits, as markers and on the
-  cards of the map, and the map refreshes after each analysis.
+  cards of the map, and the map refreshes after each analysis. RAP003 also
+  reports while the MODIFY statement is still being typed.
+- A save option that is typed into the BDEF and not saved changes the text
+  of the save step.
+- The bar stays in view while the map scrolls, and on a very wide monitor
+  the lanes keep a readable width.
 - Table source syntax differs by release: the test system needs
   `@AbapCatalog.enhancementCategory`. Fixtures stay release-neutral.
 - The ABAP syntax check reports a determination without a handler method
@@ -557,8 +566,25 @@ Run with the plug-in built from `main` on Eclipse 2026-12, Java 25 and ADT
   it and is therefore informational; it stays because the CLI has no
   syntax check to rely on.
 
+Second round, with the plug-in built from `main` after the restructuring of
+core and UI:
+
+- The map, the links into the BDEF and into the class, and the linked
+  handlers work as before.
+- The light and the dark Eclipse theme both render correctly. The UI now
+  takes the theme from one class that it sets itself.
+- The relation rows show on the cards: what `create` triggers, `run by` on
+  the validations, `called by` on an action that a handler executes.
+- The field list shows characteristics, triggers and writers, and the
+  controls of the bar end where the entity ends on a very wide monitor.
+
+Still open in Eclipse: selecting a card through a relation and the
+scrolling that follows, filter and folding, events, projections with their
+data definition and base BDEF open, the narrow layout, and that no Node.js
+process is left when Eclipse closes.
+
 Still to verify in ADT: what an EML MODIFY in a validation does at runtime
-(RAP003).
+(RAP003), and whether a `default factory action` needs a handler method.
 
 ### VS Code (A1 to A8)
 

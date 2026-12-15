@@ -101,6 +101,11 @@ export class Cursor {
     return this.tokens[this.index++];
   }
 
+  /** The token that was consumed last. */
+  previous(): Token | undefined {
+    return this.tokens[this.index - 1];
+  }
+
   rest(): Token[] {
     return this.tokens.slice(this.index);
   }

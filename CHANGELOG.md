@@ -38,6 +38,9 @@ and both IDE clients.
   such a row selects that card, also in another entity.
 - Flow map: `authorization` of operations and actions as a badge, and the
   strict mode with its number.
+- Flow map: the characteristics of an entity lead to their place in the
+  behavior definition, with the table, field or association selected, so
+  that F3 in the editor opens it.
 - Flow map: a filter (press `/`), entities and field lists that fold, a
   count of findings that goes from finding to finding, and a help panel.
   Filter, folded parts and the selected card are kept while the behavior

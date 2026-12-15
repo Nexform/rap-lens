@@ -317,6 +317,15 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
         "etag master LocalLastChangedAt",
       ].join(" \u00b7 "),
     );
+    // Each characteristic leads to its place in the behavior definition: here to the name of the table.
+    root.querySelector<HTMLElement>(".characteristic")?.click();
+    expect(posted.at(-1)).toEqual({
+      type: "reveal",
+      location: {
+        uri: bdef.uri,
+        range: { start: { line: 5, character: 17 }, end: { line: 5, character: 28 } },
+      },
+    });
     const rows = [...root.querySelectorAll(".fields tbody tr")].map((row) =>
       [...row.querySelectorAll("td")].map((cell) =>
         [...cell.childNodes].map((child) => child.textContent).join("|"),

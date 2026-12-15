@@ -31,7 +31,16 @@ export function entitySection(view: View, model: FlowEntity, index: number): HTM
       ),
     ),
     ...[
-      model.characteristics.length > 0 && h("p", "characteristics", model.characteristics.join(" \u00b7 ")),
+      model.characteristics.length > 0 &&
+        h(
+          "p",
+          "characteristics",
+          // Each one leads to its place in the behavior definition; from a table name the editor leads on.
+          ...model.characteristics.flatMap(({ text, location }, index) => [
+            index > 0 && " \u00b7 ",
+            link(text, location, "link characteristic"),
+          ]),
+        ),
       hints[model.poolState] !== "" && h("p", "hint", hints[model.poolState]),
       view.graph.projection !== undefined && baseOf(view, model),
       lanes(view, model),

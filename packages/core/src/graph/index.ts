@@ -65,7 +65,10 @@ function toEntity(bo: BusinessObject, entity: Entity, writes: Write[], idOf: IdO
     location: { uri: source.uri, range: entity.name.range },
     ...(pool.className ? { implementationClass: pool.className } : {}),
     poolState: pool.state,
-    characteristics: entity.characteristics,
+    characteristics: entity.characteristics.map(({ text, range }) => ({
+      text,
+      location: { uri: source.uri, range },
+    })),
     nodes: entity.elements.filter(isNode).map((element) => nodeOf(bo, entity, element, idOf(element), base)),
     fields: fieldsOf(bo, entity, writes, idOf),
     save: entity.saveOption ?? document.saveOption ?? "managed",
