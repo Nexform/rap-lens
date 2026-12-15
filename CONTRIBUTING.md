@@ -1,0 +1,83 @@
+# Contributing to RAP Lens
+
+Thank you for helping. This page says how the project is built and what a
+change needs before it can be merged.
+
+## No client code, no system data
+
+RAP Lens is developed in the open. Never put customer code, SAP system
+names, user names, or anything copied from a productive system into an
+issue, a pull request, a fixture or a screenshot. Use a synthetic example,
+or a public SAP sample and name its license.
+
+## Setup
+
+Node.js 22 or later; for the Eclipse client also Java 21 and Maven.
+
+```
+npm ci
+npm run check       # ASCII-only sources, one version, one license text
+npm run lint        # ESLint and Prettier, TypeScript and Java
+npm run typecheck
+npm test
+npm run build
+npm run smoke       # starts the bundled language server once
+```
+
+The Eclipse plug-in is built with Tycho and needs network access to the
+Eclipse update sites:
+
+```
+npm run build && npm run stage:eclipse
+cd clients/eclipse && mvn verify
+```
+
+The update site is then in `clients/eclipse/site/target/repository`.
+
+## Where a change belongs
+
+[ARCHITECTURE.md](ARCHITECTURE.md) describes the design. In short:
+
+- All logic is in `packages/core`: BDEF parser, behavior pool reader, model,
+  rules and flow graph. Core has no IDE imports and does no I/O.
+- `packages/server` wires core to LSP. It never reads disk or network; every
+  source comes from the client.
+- `packages/webview` is the flow-map UI, one bundle for every IDE.
+- `clients/*` stay thin: they connect an IDE to the server and the UI.
+
+If a change needs logic in a client, it is probably in the wrong place.
+
+## Rules
+
+Precision comes before recall: a wrong finding costs more trust than a
+missing one.
+
+A rule needs, in the same pull request:
+
+- an ID (`RAP004`, ...), a title, a default severity and a rationale;
+- `docs/rules/<ID>.md`, with a "Limits" section;
+- fixtures in `packages/core/test/fixtures/<ID>/`: at least `positive` and
+  one `negative*`, all synthetic;
+- no finding on the public SAP samples that is not checked by hand and
+  explained in the pull request;
+- suppression through the BDEF comment, which the rule runner provides.
+
+If a RAP semantic is not certain, write "Verify in ADT" in the rule page
+and say in the pull request what has to be checked on a system. If in
+doubt, lower the severity or do not ship the rule.
+
+## Pull requests
+
+- Small, one topic each. Describe what changed and how it was tested.
+- Tests for every fix: a fix without a test that fails before it is not
+  done.
+- Source files are ASCII only. Code, comments and documentation are in
+  English.
+- Every new dependency is justified in one line in the pull request.
+- RAP Lens stays read-only and offline: no writing to SAP, no network
+  access, no telemetry.
+- Add a line to `CHANGELOG.md` under "Unreleased" for anything a user
+  notices.
+
+Nothing counts as tested in an IDE until the maintainer has run it in
+Eclipse with ADT; say in the pull request what should be tried there.

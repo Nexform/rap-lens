@@ -1,11 +1,14 @@
 # RAP Lens
 
-RAP Lens shows how an ABAP RAP business object behaves, inside the IDE:
+RAP Lens shows how an ABAP RAP business object behaves, inside the IDE.
+
+![Flow map of a draft-enabled travel business object with one finding](docs/images/flow-map.png)
 
 - A **flow map** per business object: which determinations and validations
   run, on which trigger and in which phase (interaction, draft Prepare, save
-  sequence), next to actions, feature control, authorization and side
-  effects, each linked to its handler method.
+  sequence), next to operations, actions, feature control, authorization,
+  numbering and side effects. Every element links to its declaration in the
+  behavior definition and to its handler method in the behavior pool.
 - **RAP-specific lint** with stable rule IDs, documented in
   [docs/rules](docs/rules).
 
@@ -17,10 +20,26 @@ affiliated with SAP.
 Status: version 0.1.0 is in development. The Eclipse client comes first; the
 client for ABAP Development Tools for VS Code follows.
 
+## What the flow map shows
+
+- **Interaction**: standard operations and creates by association, actions,
+  functions and determine actions, and determinations on modify with their
+  trigger operations and trigger fields.
+- **Draft**: the draft actions, and what the draft determine action Prepare
+  executes.
+- **Save sequence**, in order: determinations on save, validations, late
+  numbering, the save itself (managed, additional or unmanaged save) and the
+  methods of the saver class.
+- **Relations**: what an operation triggers, what a determine action
+  executes, and what a handler triggers by changing fields with EML. Point
+  at a card to see its relations; click it to keep them highlighted.
+- Managed and unmanaged business objects. Projection, interface, extension
+  and abstract behavior definitions are not mapped.
+
 ## Eclipse with ABAP Development Tools
 
-Requirements: an Eclipse release that ADT supports (2026-06 or later) and
-ADT itself.
+Requirements: an Eclipse release that ADT supports (2026-06 or later), ADT
+itself, and Java 21 or later.
 
 1. Help > Install New Software > Add > Archive, and select the RAP Lens
    update site archive.
@@ -28,14 +47,28 @@ ADT itself.
    server comes with the "Node.js embedder" of Wild Web Developer, which the
    installer adds from the Eclipse update sites.
 3. Open a behavior definition. Findings appear in the Problems view and in
-   the editor ruler.
+   the editor ruler, also for text that is not saved yet.
 4. Open the map with "Show RAP Flow Map" in the editor's context menu, or
-   through Window > Show View > Other > RAP Lens > RAP Flow Map.
+   through Window > Show View > Other > RAP Lens > RAP Flow Map. The map
+   follows the behavior definition in the active editor.
 
 Handler methods are linked when the behavior pool is open in an editor,
-with its Local Types.
+with its Local Types. RAP Lens never reads an object from the system
+itself, so a class that is not open is not linked; the map then says which
+class to open.
+
+### If something does not work
+
+- The view says that the language server did not start: check that the
+  "Node.js embedder" feature is installed (Help > About > Installation
+  Details). To use another Node.js, start Eclipse with
+  `-Draplens.node=/path/to/node`. "Refresh" in the view tries again.
+- Errors are written to the Eclipse error log (Window > Show View > Error
+  Log) with the prefix "RAP Lens".
 
 ## Command line
+
+The same analysis runs on an abapGit folder, for example in a pipeline:
 
 ```
 npm ci
@@ -55,6 +88,9 @@ SARIF 2.1.0 for code scanning.
 | [RAP002](docs/rules/RAP002.md) | info    | Declared behavior has no handler method                      |
 | [RAP003](docs/rules/RAP003.md) | warning | Validation handler changes data with EML MODIFY              |
 
+A rule ships only with positive and negative fixtures and without a known
+false positive on the public SAP samples it is tested against.
+
 A comment in the behavior definition switches a rule off:
 `// rap-lens-disable-next-line RAP001` for the next line, or
 `// rap-lens-disable RAP001` for the whole behavior definition.
@@ -63,6 +99,8 @@ A comment in the behavior definition switches a rule off:
 
 The design is described in [ARCHITECTURE.md](ARCHITECTURE.md). All logic
 lives in TypeScript packages; the IDE clients stay thin.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and add a
+rule.
 
 ```
 npm ci
@@ -76,6 +114,12 @@ The Eclipse client is built with Maven Tycho:
 npm run build && npm run stage:eclipse
 cd clients/eclipse && mvn verify
 ```
+
+## Security and privacy
+
+RAP Lens opens no network connection, collects no telemetry and writes
+nothing to the SAP system. See [SECURITY.md](SECURITY.md) for how to report
+a vulnerability.
 
 ## License
 

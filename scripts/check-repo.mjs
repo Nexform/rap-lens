@@ -30,6 +30,11 @@ const eclipse = [
   ["clients/eclipse/plugin/META-INF/MANIFEST.MF", /^Bundle-Version: (\d+\.\d+\.\d+)\.qualifier$/m],
   ["clients/eclipse/feature/feature.xml", /<feature[^>]*?\sversion="(\d+\.\d+\.\d+)\.qualifier"/s],
   ["clients/eclipse/pom.xml", /<version>(\d+\.\d+\.\d+)-SNAPSHOT<\/version>/],
+  // The modules name the version of their parent.
+  ...["plugin", "feature", "site"].map((module) => [
+    `clients/eclipse/${module}/pom.xml`,
+    /<parent>.*?<version>(\d+\.\d+\.\d+)-SNAPSHOT<\/version>/s,
+  ]),
 ];
 for (const [file, pattern] of eclipse.filter(([name]) => existsSync(name))) {
   expectVersion(file, pattern.exec(readFileSync(file, "utf8"))?.[1]);

@@ -1,0 +1,47 @@
+name: Bug report
+description: Something does not work, or the flow map shows something wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste customer code, system names or user names. Reduce the problem to a small synthetic example.
+  - type: input
+    id: version
+    attributes:
+      label: RAP Lens version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: Where
+      options:
+        - Eclipse with ADT
+        - Command line
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Eclipse release, ADT version and Java version, or the Node.js version for the command line.
+      placeholder: "Eclipse 2026-12, ADT 3.62.1, Java 25"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Smallest behavior definition (and handler class) that shows it
+      description: Synthetic code only.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Entries of the Eclipse error log that start with "RAP Lens"
+      render: text

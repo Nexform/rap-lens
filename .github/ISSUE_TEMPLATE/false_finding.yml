@@ -1,0 +1,37 @@
+name: Wrong or missing finding
+description: A rule reports something that is fine, or misses something it should report.
+labels: [rule]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste customer code, system names or user names. Reduce the problem to a small synthetic example.
+  - type: input
+    id: rule
+    attributes:
+      label: Rule
+      placeholder: "RAP001"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: RAP Lens version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Smallest behavior definition (and handler class) that shows it
+      description: Synthetic code only. It becomes a fixture if the report is confirmed.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why the finding is wrong, or which finding is missing
+      description: If you checked the behavior on a system, name the release.
+    validations:
+      required: true
