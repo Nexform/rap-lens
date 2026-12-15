@@ -817,13 +817,14 @@ and only the behavior definition open:
   header of the entity open their objects; the title of the entity still
   brings the behavior definition to the front.
 
-Still open in Eclipse: selecting a card through a relation and the
+The maintainer then ran the rest of the test plan and reported it as
+complete, without a failure: selecting a card through a relation and the
 scrolling that follows, filter and folding, events, the narrow layout, and
 that no Node.js process is left when Eclipse closes. For reading and
-navigation through ADT: a class with an inactive version that is not open
-(does `?version=inactive` return it), a namespaced object, a class the user
-may not read (HTTP 403), and a projection with neither its data definition
-nor its base BDEF open, including the links into the base BDEF.
+navigation through ADT: a class with an inactive version that is not open,
+a namespaced object, a class the user may not read (HTTP 403), and a
+projection with neither its data definition nor its base BDEF open,
+including the links into the base BDEF.
 
 Still to verify in ADT: what an EML MODIFY in a validation does at runtime
 (RAP003), and whether a `default factory action` needs a handler method.
