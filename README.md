@@ -32,9 +32,11 @@ client for ABAP Development Tools for VS Code follows.
   methods of the saver class.
 - **Business events**: every event of the behavior definition, with its
   parameter and the methods that raise it with `RAISE ENTITY EVENT`.
-- **Relations**: what an operation triggers, what a determine action
-  executes, and what a handler triggers by changing fields with EML. Point
-  at a card to see its relations; click it to keep them highlighted.
+- **Relations**, on every card and in both directions: what an operation
+  triggers, what a determine action or Prepare runs and what it is run by,
+  and what a handler calls or triggers with EML, with the field it writes.
+  A name in such a row selects that card. Point at a card to light up
+  everything it is related to; click it to keep that.
 - **Fields**: for every field that the behavior definition or a handler
   names, its characteristics (readonly, mandatory, ...), the determinations
   and validations it triggers, and the handlers that write it.

@@ -42,7 +42,12 @@ describe("analyze on the travel BO", () => {
       handler: { className: "lhc_travel", method: "validatedates" },
     });
     expect(node("Prepare")).toMatchObject({ kind: "prepare", lane: "prepare", handlerState: "none" });
-    expect(node("acceptTravel")?.badges).toEqual(["features: instance", "result [1] $self"]);
+    expect(node("acceptTravel")?.badges).toEqual([
+      "features: instance",
+      "authorization: update",
+      "result [1] $self",
+    ]);
+    expect(node("checkDates")?.badges).toEqual(["authorization: update"]);
     expect(node("create")).toMatchObject({ kind: "operation", handlerState: "none" });
   });
 
@@ -204,7 +209,7 @@ describe("analyze on a projection BDEF", () => {
     });
     expect(node("acceptTravel")).toMatchObject({
       kind: "action",
-      badges: ["as approve", "features: instance", "result [1] $self"],
+      badges: ["as approve", "features: instance", "authorization: update", "result [1] $self"],
       base: { uri: bdef.uri, range: { start: { line: 20 } } },
     });
     expect(node("checkDates")?.kind).toBe("determineAction");
@@ -332,6 +337,26 @@ define behavior for Z_X_OLD lock dependent ( id = id ) { }`,
       triggers: ["0:determination:calculatetotalprice"],
       writtenBy: [],
     });
+  });
+
+  it("names the strict mode and shows the authorization of an element as a badge", () => {
+    const { graph } = analyze(
+      {
+        uri: "z_x.bdef.asbdef",
+        text: `managed; strict ( 2 );
+define behavior for Z_X alias X
+{
+  create ( authorization : update );
+  action ( features : instance, authorization : none ) release;
+}`,
+      },
+      () => [],
+    );
+    expect(graph).toMatchObject({ strict: true, strictMode: 2 });
+    expect(graph.entities[0]?.nodes.map((node) => node.badges)).toEqual([
+      ["authorization: update"],
+      ["features: instance", "authorization: none"],
+    ]);
   });
 
   it("shows parameter, result, repeatable and default functions of operations and actions", () => {

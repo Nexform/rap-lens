@@ -1,5 +1,5 @@
-import type { FlowEntity, FlowNode } from "@rap-lens/core";
-import { h } from "./dom";
+import type { FlowEdge, FlowEntity, FlowNode } from "@rap-lens/core";
+import { button, h } from "./dom";
 import type { View } from "./view";
 
 const KIND_LABELS: Record<FlowNode["kind"], string> = {
@@ -15,10 +15,38 @@ const KIND_LABELS: Record<FlowNode["kind"], string> = {
   event: "event",
 };
 
+/**
+ * How two cards are related, in the words of the card that leads and of the
+ * card that follows.
+ * - runs: a determine action or Prepare lists the element in the behavior definition.
+ * - calls: the handler executes an action with EML.
+ * - triggers: an operation meets a trigger condition, or the handler writes a trigger field with EML.
+ */
+const VERBS = {
+  runs: ["runs", "run by"],
+  calls: ["calls", "called by"],
+  triggers: ["triggers", "triggered by"],
+} as const;
+/** The rows of a card: first what it leads to, then what leads to it. */
+const VERB_ORDER: readonly string[] = [
+  ...Object.values(VERBS).map(([leading]) => leading),
+  ...Object.values(VERBS).map(([, following]) => following),
+];
+/** Their executions are declared in the behavior definition; those of other elements are read from the handler. */
+const DECLARING: readonly FlowNode["kind"][] = ["prepare", "determineAction"];
+
+interface Relation {
+  verb: string;
+  /** The node on the other side. */
+  id: string;
+  /** What the relation depends on, for example `writes BookingFee`. */
+  note: string;
+}
+
 /** One element of the behavior definition: what it is, when it runs, what it leads to and where its code is. */
 export function card(view: View, node: FlowNode, owner: FlowEntity): HTMLElement {
-  const { graph, link } = view;
-  const outgoing = graph.edges.filter((edge) => edge.from === node.id && edge.kind !== "triggers");
+  const { link } = view;
+  const relations = relationsOf(view, node);
   const element = h(
     "article",
     `card kind-${node.kind}`,
@@ -27,24 +55,16 @@ export function card(view: View, node: FlowNode, owner: FlowEntity): HTMLElement
       "card-head",
       link(node.name, node.location, "link card-title"),
       h("span", "kind", KIND_LABELS[node.kind]),
-      h("span", "relation"),
     ),
     node.triggers.length > 0 &&
-      h("div", "chips", ...node.triggers.map((trigger) => h("span", "chip", trigger))),
+      h("div", "chips", h("span", "chips-label", "on"), ...node.triggers.map(triggerChip)),
     node.badges.length > 0 &&
       h("div", "chips", ...node.badges.map((badge) => h("span", "chip badge", badge))),
-    outgoing.length > 0 &&
-      h(
-        "ul",
-        "leads",
-        ...outgoing.map((edge) =>
-          h("li", `lead lead-${edge.kind}`, `\u2192 ${view.nameFrom(edge.to, owner)} (${edge.label})`),
-        ),
-      ),
+    relations.length > 0 && relationList(view, relations, owner),
     node.handler &&
       link(`${node.handler.className}~${node.handler.method}`, node.handler.location, "link handler"),
     node.handlerState === "missing" && h("div", "handler-missing", "No handler method found"),
-    node.base && link("declared in the base BDEF", node.base, "link handler"),
+    node.base && link("Declared in the base BDEF", node.base, "link source-note"),
     ...(node.raisedIn ?? []).map((raise) =>
       link(`raised in ${raise.className}~${raise.method}`, raise.location, "link handler"),
     ),
@@ -64,4 +84,72 @@ export function card(view: View, node: FlowNode, owner: FlowEntity): HTMLElement
   );
   view.selection.attach(node.id, element);
   return element;
+}
+
+/** A trigger condition. Operations are marked, so the card can show which one made it light up. */
+function triggerChip(trigger: string): HTMLElement {
+  const chip = h("span", "chip", trigger);
+  if (!trigger.includes(" ")) {
+    chip.dataset.trigger = trigger;
+  }
+  return chip;
+}
+
+/**
+ * What the node leads to and what leads to it. That an operation triggers a
+ * determination or validation is said once, on the card of the operation: the
+ * other card has the operation among its trigger conditions.
+ */
+function relationsOf(view: View, node: FlowNode): Relation[] {
+  const { edges } = view.graph;
+  const relation = (edge: FlowEdge, source: FlowNode, leading: boolean): Relation => ({
+    verb: VERBS[verbOf(edge, source)][leading ? 0 : 1],
+    id: leading ? edge.to : edge.from,
+    note: edge.kind === "writes" ? edge.label : edge.label.startsWith("always") ? "always" : "",
+  });
+  const leading = edges.filter((edge) => edge.from === node.id).map((edge) => relation(edge, node, true));
+  const following = edges
+    .filter((edge) => edge.to === node.id && edge.from !== node.id && edge.kind !== "triggers")
+    .flatMap((edge) => {
+      const source = view.nodeOf(edge.from);
+      return source ? [relation(edge, source, false)] : [];
+    });
+  return [...leading, ...following];
+}
+
+function verbOf(edge: FlowEdge, source: FlowNode): keyof typeof VERBS {
+  if (edge.kind !== "executes") {
+    return "triggers";
+  }
+  return DECLARING.includes(source.kind) ? "runs" : "calls";
+}
+
+/** The relations as rows: a verb, and the names it applies to. A name selects the card it names. */
+function relationList(view: View, relations: Relation[], owner: FlowEntity): HTMLElement {
+  const item = ({ id, note }: Relation): HTMLElement => {
+    const name = button(
+      "link relation-ref",
+      view.nameFrom(id, owner),
+      "Show this element on the map",
+      (event) => {
+        event.stopPropagation();
+        view.selection.select(id);
+      },
+    );
+    name.dataset.ref = id;
+    // `Entity~name` may wrap behind the tilde, not in the middle of a word.
+    const [entity, own] = name.textContent.split("~");
+    if (own !== undefined) {
+      name.replaceChildren(`${entity}~`, document.createElement("wbr"), own);
+    }
+    return h("span", "relation", name, note !== "" && h("span", "relation-note", `(${note})`));
+  };
+  return h(
+    "dl",
+    "relations",
+    ...VERB_ORDER.flatMap((verb) => {
+      const items = relations.filter((candidate) => candidate.verb === verb);
+      return items.length > 0 ? [h("dt", "", verb), h("dd", "", ...items.map(item))] : [];
+    }),
+  );
 }

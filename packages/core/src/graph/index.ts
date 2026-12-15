@@ -39,6 +39,7 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
     draft: document.draft,
     collaborativeDraft: document.collaborativeDraft,
     strict: document.strict,
+    ...(document.strictMode === undefined ? {} : { strictMode: document.strictMode }),
     supported,
     ...(bo.base
       ? {

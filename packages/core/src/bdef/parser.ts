@@ -62,6 +62,10 @@ function applyHeader(statement: Statement, document: BdefDocument): void {
   }
   if (words[0] === "strict") {
     document.strict = true;
+    const mode = Number(statement.head.find((token) => /^\d+$/.test(token.text))?.text);
+    if (Number.isInteger(mode)) {
+      document.strictMode = mode;
+    }
   }
   // `with draft;`, and `use draft;` in a projection.
   if ((words[0] === "with" || words[0] === "use") && words.at(-1) === "draft") {

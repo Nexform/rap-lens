@@ -197,6 +197,27 @@ define behavior for Z_R_X alias X
     });
   });
 
+  it("reads the strict mode and the authorization of operations, actions and creates by association", () => {
+    const source = (strict: string) => `managed; ${strict}
+define behavior for Z_X {
+  create ( features : instance, authorization : update );
+  delete;
+  action ( authorization : none ) release;
+  association _Item { create ( authorization : update ); }
+}`;
+    const document = parseBdef(source("strict ( 2 );"));
+    expect(document).toMatchObject({ strict: true, strictMode: 2 });
+    expect(parseBdef(source("strict;"))).toMatchObject({ strict: true });
+    expect(parseBdef(source("strict;"))).not.toHaveProperty("strictMode");
+    expect(parseBdef(source(""))).toMatchObject({ strict: false });
+    const entity = document.entities[0] as Entity;
+    const [create, remove] = pick(entity, "operation");
+    expect(create).toMatchObject({ features: "instance", authorization: "update" });
+    expect(remove).not.toHaveProperty("authorization");
+    expect(pick(entity, "action")[0]).toMatchObject({ authorization: "none" });
+    expect(pick(entity, "association")[0]).toMatchObject({ create: true, authorization: "update" });
+  });
+
   it("reads static factory actions, functions, prechecks and associations", () => {
     const entity = only(`managed; define behavior for Z_X {
   create ( precheck, features : global );

@@ -33,6 +33,11 @@ and both IDE clients.
   functions on the cards.
 - Flow map for projection behavior definitions: what is exposed with `use`,
   augment methods, and what the projection leaves out of its base.
+- Flow map: every card names what it leads to and what leads to it (runs
+  and run by, calls and called by, triggers and triggered by). A name in
+  such a row selects that card, also in another entity.
+- Flow map: `authorization` of operations and actions as a badge, and the
+  strict mode with its number.
 - Eclipse client: follows the file buffers of ADT editors, shows findings as
   problem markers and the flow map in a view; built with Tycho in CI.
 - Contributor documentation: CONTRIBUTING.md, SECURITY.md, issue forms and

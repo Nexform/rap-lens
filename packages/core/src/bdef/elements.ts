@@ -102,7 +102,7 @@ function draftAction({ cursor, base }: Context): Element[] | undefined {
       name,
       optimized: rest.includes("optimized"),
       additionalImplementation: rest.includes("additional"),
-      ...featuresOf(attributes),
+      ...featuresOnly(attributes),
       ...base,
     },
   ];
@@ -112,7 +112,7 @@ function determineAction({ cursor, modifiers, block, base }: Context): Element[]
   if (!cursor.accept("determine", "action")) {
     return undefined;
   }
-  cursor.attributes();
+  const { authorization } = controlOf(cursor.attributes());
   const name = cursor.word();
   if (!name) {
     return UNREADABLE;
@@ -122,6 +122,7 @@ function determineAction({ cursor, modifiers, block, base }: Context): Element[]
       kind: "determineAction",
       name,
       internal: modifiers.has("internal"),
+      ...(authorization ? { authorization } : {}),
       executes: parseExecutes(block),
       ...base,
     },
@@ -168,7 +169,7 @@ function field({ cursor, base }: Context): Element[] | undefined {
     {
       kind: "field",
       attributes: [...attributes].map(([key, value]) => (value ? `${key}: ${value}` : key)),
-      ...featuresOf(attributes),
+      ...featuresOnly(attributes),
       fields,
       ...base,
     },
@@ -231,7 +232,7 @@ function association({ cursor, block, base }: Context): Element[] | undefined {
       const inside = new Cursor(inner.head);
       const internal = readModifiers(inside).has("internal");
       return inside.accept("create")
-        ? { internal, ...featuresOf(inside.attributes()), ...defaultFunctionOf(inner.block) }
+        ? { internal, ...controlOf(inside.attributes()), ...defaultFunctionOf(inner.block) }
         : undefined;
     })
     .find((candidate) => candidate !== undefined);
@@ -245,6 +246,7 @@ function association({ cursor, block, base }: Context): Element[] | undefined {
       create: create !== undefined,
       internal: create?.internal ?? false,
       ...(create?.features ? { features: create.features } : {}),
+      ...(create?.authorization ? { authorization: create.authorization } : {}),
       ...(create?.defaultFunction ? { defaultFunction: create.defaultFunction } : {}),
       withDraft: block.some((inner) => lower(inner.head[0]) === "with" && lower(inner.head[1]) === "draft"),
       ...base,
@@ -266,7 +268,7 @@ function operation({ cursor, modifiers, block, base }: Context): Element[] | und
       operation: word,
       name: toName(keyword),
       internal: modifiers.has("internal"),
-      ...featuresOf(attributes),
+      ...controlOf(attributes),
       precheck: attributes.has("precheck"),
       ...defaultFunctionOf(block),
       ...base,
@@ -299,7 +301,7 @@ function action({ cursor, modifiers, block, base }: Context): Element[] | undefi
       factory: modifiers.has("factory"),
       repeatable: modifiers.has("repeatable"),
       default: modifiers.has("default"),
-      ...featuresOf(attributes),
+      ...controlOf(attributes),
       precheck: attributes.has("precheck"),
       ...(parameter?.kind === "word" ? { parameter: toName(parameter) } : {}),
       ...(resultAt >= 0
@@ -336,9 +338,19 @@ function defaultFunctionOf(block: Statement[] | undefined): { defaultFunction?: 
   return {};
 }
 
-function featuresOf(attributes: Map<string, string>): { features?: FeatureControl } {
-  const value = attributes.get("features");
-  return value === "instance" || value === "global" ? { features: value } : {};
+function featuresOnly(attributes: Map<string, string>): { features?: FeatureControl } {
+  const { features } = controlOf(attributes);
+  return features ? { features } : {};
+}
+
+/** `features` and `authorization` of `( features : instance, authorization : update )`. */
+function controlOf(attributes: Map<string, string>): { features?: FeatureControl; authorization?: string } {
+  const features = attributes.get("features");
+  const authorization = attributes.get("authorization");
+  return {
+    ...(features === "instance" || features === "global" ? { features } : {}),
+    ...(authorization ? { authorization } : {}),
+  };
 }
 
 function parseTriggers(block: Statement[]): Triggers {
