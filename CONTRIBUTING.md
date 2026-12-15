@@ -25,7 +25,9 @@ npm run smoke       # starts the bundled language server once
 ```
 
 The Eclipse plug-in is built with Tycho and needs network access to the
-Eclipse update sites:
+Eclipse update sites and to SAP's update site for ADT
+(`https://tools.hana.ondemand.com/latest/`). The ADT bundles are only
+compiled against and never packaged:
 
 ```
 npm run build && npm run stage:eclipse
@@ -95,8 +97,9 @@ doubt, lower the severity or do not ship the rule.
 - Source files are ASCII only. Code, comments and documentation are in
   English.
 - Every new dependency is justified in one line in the pull request.
-- RAP Lens stays read-only and offline: no writing to SAP, no network
-  access, no telemetry.
+- RAP Lens stays read-only: no writing to SAP, no telemetry and no network
+  access of its own. The Eclipse client reads through ADT's session, and
+  every call into ADT is in `Adt.java`.
 - Add a line to `CHANGELOG.md` under "Unreleased" for anything a user
   notices.
 

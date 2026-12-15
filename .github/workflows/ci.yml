@@ -62,6 +62,15 @@ jobs:
           for file in server/server.cjs server/THIRD-PARTY-NOTICES.txt web/flowmap.js web/flowmap.css; do
             unzip -l "$jar" "$file" > /dev/null || { echo "::error::$file is missing from the plug-in"; exit 1; }
           done
+      # ADT is only compiled against: nothing of SAP may end up in the update site.
+      - name: Check that the update site contains nothing of SAP
+        shell: bash
+        run: |
+          repo=clients/eclipse/site/target/repository
+          echo "::notice title=update site::$(ls $repo/plugins $repo/features | tr '\n' ' ')"
+          if ls $repo/plugins $repo/features | grep -i "com.sap"; then
+            echo "::error::the update site contains SAP bundles"; exit 1
+          fi
       - name: Report build errors
         if: failure()
         shell: bash

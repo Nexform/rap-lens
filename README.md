@@ -12,10 +12,12 @@ RAP Lens shows how an ABAP RAP business object behaves, inside the IDE.
 - **RAP-specific lint** with stable rule IDs, documented in
   [docs/rules](docs/rules).
 
-It is read-only and offline: it reads only what the IDE has already opened,
-sends nothing anywhere, needs no SAP credentials and installs nothing in the
-backend. RAP Lens is an open-source project by Nexform Consulting and is not
-affiliated with SAP.
+It is read-only: it writes nothing to SAP, has no telemetry, needs no SAP
+credentials of its own and installs nothing in the backend. In Eclipse
+it reads what a behavior definition refers to through the session of ABAP
+Development Tools; see [What RAP Lens reads](#what-rap-lens-reads). RAP Lens
+is an open-source project by Nexform Consulting and is not affiliated with
+SAP.
 
 Status: version 0.1.0 is in development. The Eclipse client comes first; the
 client for ABAP Development Tools for VS Code follows.
@@ -80,10 +82,30 @@ itself, and Java 21 or later.
    through Window > Show View > Other > RAP Lens > RAP Flow Map. The map
    follows the behavior definition in the active editor.
 
-Handler methods are linked when the behavior pool is open in an editor,
-with its Local Types. RAP Lens never reads an object from the system
-itself, so a class that is not open is not linked; the map then says which
-class to open.
+Opening the behavior definition is enough: RAP Lens reads the objects it
+refers to, so handler methods are linked without the behavior pool being
+open.
+
+### What RAP Lens reads
+
+- The local types of the behavior pool and, for a projection, its
+  projection views and the base behavior definition. Nothing else.
+- Through the session of ABAP Development Tools, with your authorizations
+  and with read requests only: no lock and no change. RAP Lens has no
+  credentials and no connection of its own.
+- Only while ADT is logged on to the system. RAP Lens never asks you to log
+  on; after you have logged on, "Refresh" in the map reads again.
+- A source that is open in an editor is taken from the editor, with its
+  unsaved changes. What is not open is read once per behavior definition
+  and again with "Refresh".
+- An object that you may not read stays unresolved, and the map says which
+  class to open.
+- To switch reading off: Window > Preferences > RAP Lens. Handler methods
+  are then linked when the behavior pool is open with its Local Types.
+
+RAP Lens reads through the resource addresses that ADT itself uses. SAP
+does not document them; if a release of ADT changes them, objects stay
+unresolved until they are open in an editor.
 
 ### If something does not work
 

@@ -23,9 +23,12 @@ local abapGit folders through a CLI.
 
 Constraints behind every decision below:
 
-- Read-only and offline. RAP Lens opens no network connection of its own,
-  writes nothing to SAP and holds no SAP credentials. It sees only what the
-  host IDE already shows the developer.
+- Read-only. RAP Lens writes nothing to SAP, holds no SAP credentials and
+  opens no network connection of its own. It sees what the host IDE
+  already shows the developer. In Eclipse it also reads the objects that
+  an open behavior definition refers to, through ADT's own session, with
+  the developer's authorizations and with GET requests only (4.7). That
+  can be switched off.
 - No telemetry and no backend install.
 - No client code or system data in this repository. Fixtures are synthetic
   or public SAP samples with their license noted.
@@ -163,6 +166,11 @@ the path, so it does not depend on the names of the include files.
 - Object identity of an opened document comes from its URI: from the file
   name for abapGit and AFF, from the semantic file system path in Eclipse
   (B1).
+- A source that the Eclipse client reads through ADT carries the URI
+  `adt://<project><resource>`, with the ADT resource of 9 (C4), for
+  example `adt://<project>/sap/bc/adt/oo/classes/<name>/includes/implementations`.
+  The server does not need an identity for it: it is the answer to a
+  question by type and name.
 
 ### 4.3 packages/server
 
@@ -254,8 +262,8 @@ the path, so it does not depend on the names of the include files.
 - Editor integration is our own glue, not LSP4E (B3). ADT keeps every open
   source, including each include of a class, in a text file buffer below
   the project's `.adt` folder. The client follows file buffers
-  (`IFileBufferListener`) and sends their documents to the server. It uses
-  only the Eclipse text and resource API, never ADT classes.
+  (`IFileBufferListener`) and sends their documents to the server. For
+  that it uses only the Eclipse text and resource API.
 - Diagnostics are markers of our own problem marker type on the `IFile`
   behind the ADT editor. They show in the Problems view, the ruler and the
   ruler hover (B5).
@@ -265,12 +273,26 @@ the path, so it does not depend on the names of the include files.
 - Node runtime: the Wild Web Developer Node.js embedder, a p2 dependency
   (B7). The server starts with the first open BDEF and is shut down when
   the plug-in stops.
-- `rapLens/readObject` answers from editors that are open in ADT. An object
-  that is not open, or that the user may not read (HTTP 403 from the
-  backend), comes back as `null` and shows as unresolved, with a hint to
-  open it. No ADT SDK in v1 (B6). Spike C (8.5) reopens this: reading
-  and navigation through ADT's Java API, so that opening the BDEF is
-  enough.
+- `rapLens/readObject` is answered by reading through ADT (spike C, 9), so
+  that opening the behavior definition is enough. Of a class the client
+  reads the local definitions and the local implementations, of a data
+  definition and of a behavior definition the source, each with
+  `?version=inactive`: what an editor would show. It leaves out what is
+  open as a file of the same project; ADT names those files after the
+  object and the include (4.2). Requests go one after the other on a
+  thread of their own.
+- Reading has three conditions: the ADT bundles are there, ADT has a
+  session for the project (RAP Lens never opens a logon dialog), and the
+  preference "Read objects that are not open through ADT" is on, which is
+  the default. Otherwise, and for an object the user may not read (HTTP
+  403), the answer is empty and the object shows as unresolved, with a
+  hint to open it.
+- ADT is an optional dependency of the plug-in, compiled against SAP's
+  update site and never packaged. Every ADT call is in one class,
+  `Adt.java`, which uses only packages that the ADT bundles export as API
+  (C1). In an Eclipse without ADT, or with an ADT whose API differs, the
+  first call fails with a `LinkageError`; the client then works from open
+  editors only.
 - ADT is not a build dependency, and ADT bundles are never redistributed.
 
 ## 5. Request flow
@@ -312,6 +334,9 @@ the path, so it does not depend on the names of the include files.
   actions in v1.
 - No telemetry: no telemetry dependency, and every new dependency is
   justified in one line in its pull request.
+- Nothing of SAP is redistributed: CI fails if the update site contains a
+  bundle of SAP. In the Eclipse client only `Adt.java` imports ADT
+  packages.
 - ASCII-only source files: a CI check for non-ASCII bytes.
 - One version everywhere: a CI check that the package.json files,
   MANIFEST.MF, feature.xml and the pom.xml files carry the same version.
@@ -767,6 +792,11 @@ process is left when Eclipse closes.
 
 Still to verify in ADT: what an EML MODIFY in a validation does at runtime
 (RAP003), and whether a `default factory action` needs a handler method.
+For reading through ADT: that `?version=inactive` returns the inactive
+version of a class that has one, that the file of the local definitions is
+named `definitions` as the file of the local implementations is named
+`implementations`, and the cases that spike C did not run (a namespaced
+object, HTTP 403, a project without a session).
 
 ### VS Code (A1 to A8)
 
