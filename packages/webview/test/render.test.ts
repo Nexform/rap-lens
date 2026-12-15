@@ -292,7 +292,7 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
       post,
     );
     expect(relations("Prepare")).toEqual({ runs: ["check", "Item~check"] });
-    const [, itemCheck] = root.querySelectorAll(".kind-validation");
+    const [, itemCheck] = root.querySelectorAll(".card.kind-validation");
     expect(itemCheck?.querySelector(".relations")?.textContent).toBe("run byX~Prepare");
     const saves = [...root.querySelectorAll(".lane:last-child .group:last-child p")];
     expect(saves.map((save) => save.textContent)).toEqual([
@@ -347,7 +347,7 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
       analyze({ uri: "x", text }, () => []),
       post,
     );
-    expect([...root.querySelectorAll(".top .chip")].map((chip) => chip.textContent)).toEqual([
+    expect([...root.querySelectorAll(".top > .chip")].map((chip) => chip.textContent)).toEqual([
       "managed",
       "collaborative draft",
     ]);
@@ -401,7 +401,7 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
       analyze(projection, (type) => sources[type] ?? []),
       post,
     );
-    expect([...root.querySelectorAll(".top .chip")].map((chip) => chip.textContent)).toEqual([
+    expect([...root.querySelectorAll(".top > .chip")].map((chip) => chip.textContent)).toEqual([
       "projection",
       "draft",
       "strict(2)",
@@ -419,9 +419,15 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
     ]);
     expect(card("create").querySelector(".handler")?.textContent).toBe("lhc_travel~augment_create");
     expect(card("checkDates").querySelector(".kind")?.textContent).toBe("determine action");
-    // No save sequence of its own, and no empty groups.
-    const lanes = [...root.querySelectorAll(".lane")];
-    expect(lanes.at(-1)?.textContent).toBe("Save sequenceRuns in the base business object.");
+    // No save sequence of its own: no lane for it, a line instead. And no empty groups.
+    expect([...root.querySelectorAll(".lane h3")].map((title) => title.textContent)).toEqual([
+      "Interaction",
+      "Draft",
+    ]);
+    expect(root.querySelector(".lanes")?.classList.contains("lanes-2")).toBe(true);
+    expect(root.querySelector(".lanes + .lane-note")?.textContent).toBe(
+      "The save sequence runs in the base business object.",
+    );
     expect([...root.querySelectorAll(".lane h4")].map((title) => title.textContent)).toEqual([
       "Operations",
       "Actions and functions",
@@ -439,7 +445,7 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
       analyze(projection, () => []),
       post,
     );
-    expect(root.querySelector(".entity .hint:last-of-type")?.textContent).toBe(
+    expect([...root.querySelectorAll(".entity .hint")].at(-1)?.textContent).toBe(
       "Open the data definition Z_C_RL_TRAVEL to compare this projection with its base.",
     );
     renderFlowMap(
@@ -447,7 +453,7 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
       analyze(projection, (type) => (type === "DDLS" ? [view] : [])),
       post,
     );
-    expect(root.querySelector(".entity .hint:last-of-type")?.textContent).toBe(
+    expect([...root.querySelectorAll(".entity .hint")].at(-1)?.textContent).toBe(
       "Open the behavior definition Z_R_RL_TRAVEL to see what this projection does not expose.",
     );
   });

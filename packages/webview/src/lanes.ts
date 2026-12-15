@@ -81,7 +81,9 @@ const isEvent = (node: FlowNode): boolean => node.kind === "event";
 
 /** The lanes of one entity: interaction, draft and the save sequence, each with its cards. */
 export function lanes(view: View, entity: FlowEntity): HTMLElement {
-  return h("div", "lanes", ...LANES.map((definition) => lane(view, definition, entity)));
+  const parts = LANES.map((definition) => lane(view, definition, entity)).filter((part) => part !== false);
+  // The style sheet lays out as many columns as there are lanes, and one column where they do not fit.
+  return h("div", `lanes lanes-${parts.length}`, ...parts);
 }
 
 function lane(view: View, definition: Lane, entity: FlowEntity): HTMLElement | false {
@@ -108,16 +110,20 @@ function lane(view: View, definition: Lane, entity: FlowEntity): HTMLElement | f
     children: cardsOf(group.accepts),
   }));
   if (graph.projection) {
-    // A projection has no save sequence of its own and shows only what it exposes.
-    const exposed = definition.saveSequence ? [{ title: "Events", children: cardsOf(isEvent) }] : groups;
+    // A projection shows only what it exposes. It has no save sequence of its own: of that lane only
+    // the events are left, if it exposes any.
+    const exposed = (
+      definition.saveSequence ? [{ title: "Events", children: cardsOf(isEvent) }] : groups
+    ).filter(({ children }) => children.length > 0);
+    if (definition.saveSequence && exposed.length === 0) {
+      return false;
+    }
     return h(
       "div",
       "lane",
       h("h3", "", definition.title),
       h("p", "lane-note", definition.saveSequence ? "Runs in the base business object." : definition.note),
-      ...exposed
-        .filter(({ children }) => children.length > 0)
-        .map(({ title, children }) => h("section", "group", h("h4", "", title), ...children)),
+      ...exposed.map(({ title, children }) => h("section", "group", h("h4", "", title), ...children)),
     );
   }
   const sections = definition.saveSequence ? saveSequence(view, groups, entity) : groups;

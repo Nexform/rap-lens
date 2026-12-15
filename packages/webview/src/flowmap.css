@@ -37,6 +37,15 @@
   --info: #79b8ff;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+/* Wins over any `display` below: the filter and the controls hide elements with the attribute. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   padding: 0 16px 24px;
@@ -49,6 +58,7 @@ body {
 }
 
 h1,
+h2,
 h3,
 h4,
 p {
@@ -69,9 +79,88 @@ p {
   align-items: center;
   gap: 8px;
   margin: 0 -16px 12px;
-  padding: 10px 16px 8px;
+  /* On a wide view the controls end where the entities end, not at the far edge. */
+  padding: 10px max(16px, calc(100% - 1592px)) 8px 16px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-left: auto;
+}
+
+.filter-input {
+  width: 150px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.filter-count {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pinned {
+  border-color: var(--link);
+  color: var(--link);
+  cursor: pointer;
+}
+
+.collapse-all,
+.help-toggle {
+  color: var(--link);
+}
+
+.no-match {
+  display: none;
+}
+
+.has-no-match .no-match {
+  display: block;
+}
+
+.is-filtered-out {
+  display: none;
+}
+
+.help {
+  box-sizing: border-box;
+  max-width: 1608px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.help dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.help dt {
+  font-weight: 600;
+}
+
+.help dd {
+  margin: 0;
+}
+
+.legend {
+  border-left: 4px solid var(--accent);
+  padding-left: 4px;
+  margin-right: 12px;
 }
 
 .jump {
@@ -94,7 +183,6 @@ p {
 }
 
 .summary {
-  margin-left: auto;
   color: var(--muted);
 }
 
@@ -108,12 +196,23 @@ button {
   color: inherit;
 }
 
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+
 .refresh {
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--panel);
   padding: 2px 10px;
   cursor: pointer;
+}
+
+.refresh:hover {
+  border-color: var(--muted);
 }
 
 .link {
@@ -137,7 +236,50 @@ button {
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 16px;
-  scroll-margin-top: 52px;
+}
+
+/* Scrolling to an entity or a card leaves it below the bar; render.ts measures the bar. */
+.entity,
+.card {
+  scroll-margin-top: calc(var(--top-height, 44px) + 8px);
+}
+
+.entity.is-collapsed > :not(.entity-head) {
+  display: none;
+}
+
+.entity.is-collapsed .entity-head {
+  margin-bottom: 0;
+}
+
+.entity-head h2 {
+  font: inherit;
+}
+
+/* A chevron drawn with borders: down while the entity is open, to the right while it is collapsed. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.toggle::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.is-collapsed .toggle::before {
+  transform: translateX(-2px) rotate(-45deg);
 }
 
 .entity-head {
@@ -184,20 +326,40 @@ button {
   font-style: italic;
 }
 
+/* A chip that leads somewhere: a handler method, a saver method, a declaration in the base. */
+.chip.link {
+  color: var(--link);
+}
+
 .pool-unresolved,
 .pool-partial {
   border-style: dashed;
   color: var(--muted);
 }
 
+/* As many columns as lanes, each as wide as a lane of three; one column where they do not fit. */
 .lanes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
-.card {
-  scroll-margin-top: 52px;
+.lanes-1,
+.lanes-2 {
+  grid-template-columns: repeat(2, minmax(0, 528px));
+}
+
+@media (max-width: 899px) {
+  .lanes-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 599px) {
+  .lanes-1,
+  .lanes-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .link,
@@ -223,11 +385,15 @@ button {
 }
 
 .group h4,
-.side-effects h4,
-.fields h4 {
+.side-effects summary,
+.fields summary {
   font-size: 12px;
   font-weight: 600;
   margin: 10px 0 4px;
+}
+
+summary {
+  cursor: pointer;
 }
 
 .base {
@@ -283,8 +449,12 @@ button {
   color: var(--link);
 }
 
-.card {
+.card,
+.legend {
   --accent: var(--operation);
+}
+
+.card {
   background: var(--bg);
   border: 1px solid var(--border);
   border-left: 4px solid var(--accent);
@@ -341,7 +511,17 @@ button {
 }
 
 .card.is-dim {
-  opacity: 0.35;
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .card {
+    transition: none;
+  }
 }
 
 .card:focus-visible {

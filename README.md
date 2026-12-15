@@ -2,7 +2,7 @@
 
 RAP Lens shows how an ABAP RAP business object behaves, inside the IDE.
 
-![Flow map of a draft-enabled travel business object with one finding](docs/images/flow-map.png)
+![Flow map of a draft-enabled travel business object. The validation validateDates is selected; the operation that triggers it and the determine actions that run it are lit up.](docs/images/flow-map.png)
 
 - A **flow map** per business object: which determinations and validations
   run, on which trigger and in which phase (interaction, draft Prepare, save
@@ -48,6 +48,18 @@ client for ABAP Development Tools for VS Code follows.
   missing.
 - Managed and unmanaged business objects and their projections. Interface,
   extension and abstract behavior definitions are not mapped.
+
+Working with the map:
+
+- **Filter**: press `/` and type. The map shows only what contains every
+  word: in its name, its kind, its trigger conditions, its relations or its
+  handler. The name of a field shows everything that has to do with it.
+- **Fold** an entity to its header, or its field list and side effects, and
+  jump between entities from the bar at the top.
+- **Findings**: the count in the bar goes from finding to finding.
+- **Help** in the bar explains lanes, colors and the words of the relations.
+- The view keeps filter, folded parts and the selected card while you edit
+  the behavior definition.
 
 ## Eclipse with ABAP Development Tools
 

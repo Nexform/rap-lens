@@ -4,7 +4,7 @@ import { lanes } from "./lanes";
 import type { View } from "./view";
 
 /** One entity of the business object: its header, its lanes, its fields and its side effects. */
-export function entitySection(view: View, model: FlowEntity): HTMLElement {
+export function entitySection(view: View, model: FlowEntity, index: number): HTMLElement {
   const { link } = view;
   const pool = model.implementationClass?.toUpperCase();
   const hints: Record<FlowEntity["poolState"], string> = {
@@ -13,13 +13,13 @@ export function entitySection(view: View, model: FlowEntity): HTMLElement {
     unresolved: `Open ${pool} to link handler methods.`,
     partial: `Open the Local Types of ${pool} to link handler methods.`,
   };
-  return h(
-    "section",
-    "entity",
+  const section = h("section", "entity");
+  section.append(
     h(
       "header",
       "entity-head",
-      link(model.alias ?? model.name, model.location, "link entity-title"),
+      view.collapsing.toggleOf(section, `entity:${index}`),
+      h("h2", "", link(model.alias ?? model.name, model.location, "link entity-title")),
       model.alias !== undefined && h("span", "entity-name", model.name),
       pool !== undefined && h("span", `chip pool pool-${model.poolState}`, pool),
       // The handler link below says the same once the pool is known.
@@ -30,21 +30,48 @@ export function entitySection(view: View, model: FlowEntity): HTMLElement {
         link(handler.label, handler.handler.location, "link chip entity-handler"),
       ),
     ),
-    model.characteristics.length > 0 && h("p", "characteristics", model.characteristics.join(" \u00b7 ")),
-    hints[model.poolState] !== "" && h("p", "hint", hints[model.poolState]),
-    view.graph.projection !== undefined && baseOf(view, model),
-    lanes(view, model),
-    model.fields.length > 0 && fieldTable(view, model),
-    model.sideEffects.length > 0 &&
-      h(
-        "section",
-        "side-effects",
-        h("h4", "", "Side effects"),
-        ...model.sideEffects.map((effect) =>
-          link(`${effect.when} \u2192 ${effect.then}`, effect.location, "link side-effect"),
+    ...[
+      model.characteristics.length > 0 && h("p", "characteristics", model.characteristics.join(" \u00b7 ")),
+      hints[model.poolState] !== "" && h("p", "hint", hints[model.poolState]),
+      view.graph.projection !== undefined && baseOf(view, model),
+      lanes(view, model),
+      view.graph.projection !== undefined &&
+        h("p", "lane-note", "The save sequence runs in the base business object."),
+      model.fields.length > 0 && fieldTable(view, model, index),
+      model.sideEffects.length > 0 &&
+        foldable(
+          view,
+          `sideEffects:${index}`,
+          "side-effects",
+          `Side effects (${model.sideEffects.length})`,
+          ...model.sideEffects.map((effect) =>
+            link(`${effect.when} \u2192 ${effect.then}`, effect.location, "link side-effect"),
+          ),
         ),
-      ),
+    ].filter((part) => part !== false),
   );
+  return section;
+}
+
+/** A part of an entity that the user can fold away; the view remembers it for this behavior definition. */
+function foldable(
+  view: View,
+  key: string,
+  className: string,
+  title: string,
+  ...children: Child[]
+): HTMLDetailsElement {
+  const { collapsed } = view.state;
+  const element = h("details", className, h("summary", "", title), ...children);
+  element.open = !collapsed.has(key);
+  element.addEventListener("toggle", () => {
+    if (element.open) {
+      collapsed.delete(key);
+    } else {
+      collapsed.add(key);
+    }
+  });
+  return element;
 }
 
 /** Projections: the base entity and what is left out of it, or what to open to find out. */
@@ -74,7 +101,7 @@ function baseOf(view: View, model: FlowEntity): HTMLElement | false {
 }
 
 /** The fields the BDEF and the handlers name: what each one triggers and which handlers write it. */
-function fieldTable(view: View, model: FlowEntity): HTMLElement {
+function fieldTable(view: View, model: FlowEntity, index: number): HTMLElement {
   const references = (ids: string[]): Child[] =>
     ids.map((id) =>
       button("link field-ref", view.nameFrom(id, model), "Show this element on the map", () =>
@@ -82,10 +109,11 @@ function fieldTable(view: View, model: FlowEntity): HTMLElement {
       ),
     );
   const cell = (...children: Child[]): HTMLElement => h("td", "", ...children);
-  return h(
-    "section",
+  return foldable(
+    view,
+    `fields:${index}`,
     "fields",
-    h("h4", "", "Fields"),
+    `Fields (${model.fields.length})`,
     h("p", "lane-note", "Fields that the behavior definition or a handler method names."),
     h(
       "table",

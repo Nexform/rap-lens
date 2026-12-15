@@ -1,4 +1,5 @@
 import type { HostMessage, ViewMessage } from "./messages";
+import { focusFilterOnSlash } from "./filter";
 import { renderFlowMap, renderMessage } from "./render";
 
 declare global {
@@ -57,6 +58,7 @@ systemTheme.addEventListener("change", (event) => {
     setTheme(event.matches);
   }
 });
+document.addEventListener("keydown", (event) => focusFilterOnSlash(root, event));
 window.rapLensReceive = receive;
 window.addEventListener("message", (event) => receive(event.data as HostMessage | null | undefined));
 renderMessage(root, "Open a behavior definition to see its flow map.");

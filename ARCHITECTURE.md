@@ -192,8 +192,16 @@ the path, so it does not depend on the names of the include files.
 - VS Code implements the bridge with `acquireVsCodeApi().postMessage`,
   Eclipse with `BrowserFunction` and `Browser.execute`.
 - No graph layout library. The map is plain DOM: one lane per phase, one
-  card per element, relations as text on the cards and as highlighting.
-  The only state of the view is the pinned card.
+  card per element, relations as rows on the cards and as highlighting.
+- The map is rendered anew for every result, which arrives after every
+  edit of the BDEF. What the user has set up is kept in a small state per
+  view and behavior definition (`state.ts`): the pinned card, the filter
+  text, what is folded. Each render applies it again, and puts the keyboard
+  focus back where it was.
+- Modules: `render.ts` assembles a map from `topbar.ts`, `entity.ts`,
+  `lanes.ts` and `card.ts`. `selection.ts`, `filter.ts` and `collapse.ts`
+  each own one kind of interaction. `view.ts` is what all of them share
+  while one result is rendered.
 
 ### 4.5 packages/cli
 

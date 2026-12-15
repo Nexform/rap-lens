@@ -27,6 +27,7 @@ export function button(
   return element;
 }
 
+/** Scrolls smoothly unless the user has asked the system for less motion: the style sheet decides. */
 export function scrollTo(element: Element | null | undefined): void {
-  element?.scrollIntoView({ block: "start", behavior: "smooth" });
+  element?.scrollIntoView({ block: "start" });
 }
