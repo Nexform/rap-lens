@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { PassThrough } from "node:stream";
+import type { SourceFile } from "@rap-lens/core";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   createConnection,
@@ -23,10 +24,12 @@ startServer(createConnection(new StreamMessageReader(toServer), new StreamMessag
 const client = createMessageConnection(new StreamMessageReader(toClient), new StreamMessageWriter(toServer));
 
 const readRequests: ReadObjectParams[] = [];
+/** What the client answers to `rapLens/readObject`; an empty list unless a test sets something else. */
+let answer: (params: ReadObjectParams) => SourceFile[] | Promise<SourceFile[]> = () => [];
 const waiting: { uri: string; resolve: (params: PublishDiagnosticsParams) => void }[] = [];
 client.onRequest(READ_OBJECT, (params: ReadObjectParams) => {
   readRequests.push(params);
-  return [];
+  return answer(params);
 });
 let publications = 0;
 client.onNotification("textDocument/publishDiagnostics", (params: PublishDiagnosticsParams) => {
@@ -178,6 +181,82 @@ describe("language server", () => {
     await analyzed;
     expect(await notExposed()).toEqual(["delete"]);
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: projectionUri } });
+  });
+
+  describe("with a client that reads what is not open", () => {
+    // A project of its own, so that nothing of the tests above is open here.
+    const project = "semanticfs:/R01_100_user_en/.adt";
+    const bdefUri = `${project}/wbobj2/bo/bdef/z_r_rl_travel/z_r_rl_travel.asbdef`;
+    const mainUri = `${project}/classlib/classes/z_bp_rl_travel/z_bp_rl_travel.aclass`;
+    const includeUri = `${project}/classlib/classes/z_bp_rl_travel/includes/implementations.acinc`;
+    const readUri = "adt://R01_100_user_en/sap/bc/adt/oo/classes/z_bp_rl_travel/includes/implementations";
+    const MAIN = [
+      "CLASS z_bp_rl_travel DEFINITION PUBLIC ABSTRACT FINAL FOR BEHAVIOR OF z_r_rl_travel.",
+      "ENDCLASS.",
+      "CLASS z_bp_rl_travel IMPLEMENTATION.",
+      "ENDCLASS.",
+    ].join("\n");
+    const read: SourceFile = { uri: readUri, text: fixture("z_bp_rl_travel.clas.locals_imp.abap") };
+    const map = () => client.sendRequest<FlowMapResult | null>(FLOW_MAP, { uri: bdefUri });
+    const handlerUri = (result: FlowMapResult | null) =>
+      result?.graph.entities[0]?.nodes.find((node) => node.name === "validateDates")?.handler?.location.uri;
+    const asked = () => readRequests.filter((request) => request.near === bdefUri).length;
+
+    it("adds what the client reads to a class that is open in part", async () => {
+      answer = ({ type }) => (type === "CLAS" ? [read] : []);
+      await open(mainUri, "abap", MAIN);
+      const published = diagnosticsFor(bdefUri);
+      await open(bdefUri, "bdef", fixture("z_r_rl_travel.bdef.asbdef"));
+      await published;
+      expect(asked()).toBe(1);
+      const result = await map();
+      expect(result?.graph.entities[0]?.poolState).toBe("resolved");
+      expect(handlerUri(result)).toBe(readUri);
+    });
+
+    it("asks again when an include opens, and takes the open one", async () => {
+      // The client leaves out what is open.
+      answer = () => [];
+      const published = diagnosticsFor(bdefUri);
+      await open(includeUri, "abap", fixture("z_bp_rl_travel.clas.locals_imp.abap"));
+      await published;
+      expect(asked()).toBe(2);
+      const result = await map();
+      expect(handlerUri(result)).toBe(includeUri);
+      expect(JSON.stringify(result)).not.toContain(readUri);
+    });
+
+    it("asks again when the include closes", async () => {
+      answer = ({ type }) => (type === "CLAS" ? [read] : []);
+      const published = diagnosticsFor(bdefUri);
+      await client.sendNotification("textDocument/didClose", { textDocument: { uri: includeUri } });
+      await published;
+      expect(asked()).toBe(3);
+      expect(handlerUri(await map())).toBe(readUri);
+    });
+
+    it("drops an answer that was given before a document opened", async () => {
+      let release: (sources: SourceFile[]) => void = () => undefined;
+      answer = () =>
+        new Promise<SourceFile[]>((resolve) => {
+          release = resolve;
+        });
+      const before = asked();
+      const refreshed = client.sendRequest<FlowMapResult | null>(FLOW_MAP, { uri: bdefUri, refresh: true });
+      await expect.poll(asked).toBe(before + 1);
+      // The include opens while the client is still reading it.
+      answer = () => [];
+      await open(includeUri, "abap", fixture("z_bp_rl_travel.clas.locals_imp.abap"));
+      const published = diagnosticsFor(bdefUri);
+      release([read]);
+      await refreshed;
+      await published;
+      const result = await map();
+      expect(handlerUri(result)).toBe(includeUri);
+      expect(JSON.stringify(result)).not.toContain(readUri);
+      await client.sendNotification("textDocument/didClose", { textDocument: { uri: bdefUri } });
+      answer = () => [];
+    });
   });
 
   it("clears diagnostics when the BDEF is closed and answers null for unknown documents", async () => {

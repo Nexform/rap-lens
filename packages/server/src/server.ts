@@ -4,6 +4,7 @@ import {
   identifyDocument,
   isSourceOf,
   type Analysis,
+  type DocumentIdentity,
   type LookupType,
   type SourceFile,
 } from "@rap-lens/core";
@@ -47,7 +48,7 @@ const isSourceFile = (value: unknown): value is SourceFile =>
 export function startServer(connection: Connection): void {
   const documents = new TextDocuments(TextDocument);
   const analyses = new Map<string, Analysis>();
-  /** Per BDEF: sources the client returned for objects that are not open, by type and name. */
+  /** Per BDEF: what the client returned for the sources of an object that are not open, by type and name. */
   const fetched = new Map<string, Map<string, SourceFile[]>>();
   /** Per BDEF: every object its last analysis asked for, by type and name. */
   const dependencies = new Map<string, Set<string>>();
@@ -56,10 +57,20 @@ export function startServer(connection: Connection): void {
   );
   const pending = new Set<string>();
   let clientReadsObjects = true;
+  /** Counts documents that open or close: an answer of the client is only good for the set it was given for. */
+  let openings = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let queue: Promise<void> = Promise.resolve();
 
   const isBdef = (uri: string): boolean => identifyDocument(uri)?.type === "BDEF";
+
+  /** Every object a document can be a source of, as keys. */
+  const keysOf = (identity: DocumentIdentity | undefined): string[] =>
+    LOOKUP_TYPES.flatMap((type) =>
+      (identity?.names ?? [])
+        .filter((name) => isSourceOf(identity, type, name))
+        .map((name) => keyOf(type, name)),
+    );
 
   const openSources = (scope: string, type: LookupType, name: string): SourceFile[] =>
     documents
@@ -113,11 +124,11 @@ export function startServer(connection: Connection): void {
       const analysis = analyze({ uri, text: current.getText() }, (type, name) => {
         const key = keyOf(type, name);
         used.add(key);
-        const open = openSources(scope, type, name);
-        if (open.length === 0 && !cache.has(key)) {
+        if (!cache.has(key)) {
           missing.push([type, name]);
         }
-        return open.length > 0 ? open : (cache.get(key) ?? []);
+        // An object can be open in part, such as one include of a class: the client adds the rest.
+        return [...openSources(scope, type, name), ...(cache.get(key) ?? [])];
       });
       if (missing.length === 0 || round === MAX_LOOKUP_ROUNDS) {
         analyses.set(uri, analysis);
@@ -126,8 +137,12 @@ export function startServer(connection: Connection): void {
         return;
       }
       // Ask the client for what is not open, then analyze again with the answers.
+      const asked = openings;
       const answers = await Promise.all(missing.map(([type, name]) => readObject(type, name, uri)));
-      missing.forEach(([type, name], index) => cache.set(keyOf(type, name), answers[index] ?? []));
+      if (asked === openings) {
+        missing.forEach(([type, name], index) => cache.set(keyOf(type, name), answers[index] ?? []));
+      }
+      // Otherwise a document opened or closed meanwhile and an answer may repeat or miss it: ask again.
     }
   };
 
@@ -147,11 +162,7 @@ export function startServer(connection: Connection): void {
   const affectedBy = (changed: string): string[] => {
     const identity = identifyDocument(changed);
     // Whatever the changed document can be, a BDEF is affected if its last analysis asked for it.
-    const keys = LOOKUP_TYPES.flatMap((type) =>
-      (identity?.names ?? [])
-        .filter((name) => isSourceOf(identity, type, name))
-        .map((name) => keyOf(type, name)),
-    );
+    const keys = keysOf(identity);
     const dependents = documents
       .all()
       .map((document) => document.uri)
@@ -185,9 +196,25 @@ export function startServer(connection: Connection): void {
     serverInfo: { name: "rap-lens", version },
   }));
 
+  /**
+   * The client answers `rapLens/readObject` with the sources that are not
+   * open. Once a document opens or closes, its answers for the objects that
+   * the document can belong to are out of date.
+   */
+  const forgetAnswersFor = (uri: string): void => {
+    openings++;
+    const keys = keysOf(identifyDocument(uri));
+    for (const cache of fetched.values()) {
+      keys.forEach((key) => cache.delete(key));
+    }
+  };
+
+  documents.onDidOpen(({ document }) => forgetAnswersFor(document.uri));
+
   documents.onDidChangeContent(({ document }) => schedule(document.uri));
 
   documents.onDidClose(({ document }) => {
+    forgetAnswersFor(document.uri);
     if (isBdef(document.uri)) {
       analyses.delete(document.uri);
       fetched.delete(document.uri);

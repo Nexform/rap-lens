@@ -2,7 +2,7 @@ import type { LookupType, SourceFile } from "@rap-lens/core";
 
 export type { FlowMapResult } from "@rap-lens/core";
 
-/** Client to server: the flow map of an open BDEF. `refresh` reads objects that are not open again. */
+/** Client to server: the flow map of an open BDEF. `refresh` reads sources that are not open again. */
 export const FLOW_MAP = "rapLens/flowMap";
 
 export interface FlowMapParams {
@@ -11,9 +11,13 @@ export interface FlowMapParams {
 }
 
 /**
- * Server to client: the source of an object that is not open. The server
- * never reads disk or network itself. An empty list or null means "not
- * reachable here"; the flow map then shows the object as unresolved.
+ * Server to client: the sources of an object that are not open. The server
+ * never reads disk or network itself. It asks for every object an analysis
+ * needs, also for one that is open in part, such as a class with one include
+ * open. The client answers with the sources it has not synchronized as open
+ * documents and leaves the open ones out: those the server has already, with
+ * their unsaved edits. An empty list or null means "nothing more reachable
+ * here"; an object without any source shows as unresolved in the flow map.
  */
 export const READ_OBJECT = "rapLens/readObject";
 
