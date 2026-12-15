@@ -797,20 +797,37 @@ core and UI:
 - The field list shows characteristics, triggers and writers, and the
   controls of the bar end where the entity ends on a very wide monitor.
 
-Still open in Eclipse: selecting a card through a relation and the
-scrolling that follows, filter and folding, events, projections with their
-data definition and base BDEF open, the narrow layout, and that no Node.js
-process is left when Eclipse closes.
+Third round, with the plug-in that reads and navigates through ADT (4.7),
+and only the behavior definition open:
+
+- Handler methods are linked without the class being open, and stay linked
+  with the class open on its Global Class tab only.
+- With the Local Types open, the map follows unsaved text and shows every
+  handler once; the same with the Class-relevant Local Types open as well.
+  So ADT names the file of the local definitions `definitions`, as it
+  names the file of the local implementations `implementations`.
+- With the preference switched off and a Refresh, the map asks for the
+  Local Types again.
+- After a restart of Eclipse with the behavior definition open, RAP Lens
+  opens no logon dialog; after the logon, Refresh links the handlers.
+- A click on a handler method opens the class on its Local Types with the
+  cursor on the method, so `#start=<line>,<column>` counts lines from 1. A
+  second click goes to the same method through the open editor.
+- `persistent table`, `draft table`, `data definition` and the class in the
+  header of the entity open their objects; the title of the entity still
+  brings the behavior definition to the front.
+
+The maintainer then ran the rest of the test plan and reported it as
+complete, without a failure: selecting a card through a relation and the
+scrolling that follows, filter and folding, events, the narrow layout, and
+that no Node.js process is left when Eclipse closes. For reading and
+navigation through ADT: a class with an inactive version that is not open,
+a namespaced object, a class the user may not read (HTTP 403), and a
+projection with neither its data definition nor its base BDEF open,
+including the links into the base BDEF.
 
 Still to verify in ADT: what an EML MODIFY in a validation does at runtime
 (RAP003), and whether a `default factory action` needs a handler method.
-For reading through ADT: that `?version=inactive` returns the inactive
-version of a class that has one, that the file of the local definitions is
-named `definitions` as the file of the local implementations is named
-`implementations`, and the cases that spike C did not run (a namespaced
-object, HTTP 403, a project without a session). For navigation: that
-`#start=<line>,<column>` counts lines from 1 and columns from 0, and that a
-behavior definition that is not open opens at a line.
 
 ### VS Code (A1 to A8)
 
