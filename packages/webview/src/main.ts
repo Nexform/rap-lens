@@ -15,6 +15,13 @@ declare global {
 const HOST_RETRIES = 50;
 const root = document.getElementById("app") ?? document.body;
 const vscode = window.acquireVsCodeApi?.();
+const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+/** The IDE decides the theme. Until it has, the system does. */
+let themeFromHost = false;
+
+function setTheme(dark: boolean): void {
+  document.documentElement.classList.toggle("dark", dark);
+}
 
 function post(message: ViewMessage, retries = HOST_RETRIES): void {
   if (vscode) {
@@ -36,14 +43,20 @@ function receive(message: HostMessage | null | undefined): void {
       renderMessage(root, message.text ?? "Open a behavior definition to see its flow map.");
       break;
     case "theme":
-      document.body.classList.toggle("dark", message.dark);
-      document.body.classList.toggle("light", !message.dark);
+      themeFromHost = true;
+      setTheme(message.dark);
       break;
     default:
       break;
   }
 }
 
+setTheme(systemTheme.matches);
+systemTheme.addEventListener("change", (event) => {
+  if (!themeFromHost) {
+    setTheme(event.matches);
+  }
+});
 window.rapLensReceive = receive;
 window.addEventListener("message", (event) => receive(event.data as HostMessage | null | undefined));
 renderMessage(root, "Open a behavior definition to see its flow map.");
