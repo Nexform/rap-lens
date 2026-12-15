@@ -12,7 +12,7 @@ export interface Collapsing {
 
 export function createCollapsing(state: ViewState): Collapsing {
   const sections = new Map<HTMLElement, { key: string; toggle: HTMLButtonElement }>();
-  const all = button("link collapse-all", "", "", () => {
+  const all = button("link collapse-all", "", "Fold every entity to its header, or open them all", () => {
     const collapse = anyOpen();
     sections.forEach((_, section) => set(section, collapse));
   });

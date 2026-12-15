@@ -47,6 +47,27 @@ The update site is then in `clients/eclipse/site/target/repository`.
 
 If a change needs logic in a client, it is probably in the wrong place.
 
+ARCHITECTURE.md section 4.1 has a table of the modules of core. The usual
+changes touch these places:
+
+- **A BDEF statement that is not read yet**: a field in `bdef/ast.ts`, a
+  parser function in `bdef/elements.ts` with an entry in its list, a test
+  in `parser.test.ts`. The parser never throws; a statement it cannot read
+  stays in the tree as `unknown`.
+- **Something new on a card**: derive it in `graph/nodes.ts` (or
+  `edges.ts` for a relation), add it to `graph/types.ts`, show it in
+  `packages/webview/src/card.ts`. The hover text of the language server in
+  `packages/server/src/hover.ts` reads the same graph.
+- **A handler declaration or an EML statement that is not recognized**:
+  `abap/pool.ts`, with a test in `pool.test.ts`.
+- **A control of the map**: its own module next to `filter.ts` and
+  `collapse.ts`; what it must remember across renders goes into
+  `state.ts`.
+
+Before and after a change that should not alter behavior, render the
+fixtures and compare: the tests in `packages/webview/test` build maps from
+the fixtures of core, so a difference shows there.
+
 ## Rules
 
 Precision comes before recall: a wrong finding costs more trust than a
