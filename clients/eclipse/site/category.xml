@@ -3,7 +3,11 @@
    <feature id="io.github.nexform.raplens.feature" version="0.0.0">
       <category name="raplens"/>
    </feature>
-   <category-def name="raplens" label="RAP Lens"/>
+   <category-def name="raplens" label="RAP Lens">
+      <description>
+         Flow map and RAP-specific lint for ABAP RAP business objects in ABAP Development Tools.
+      </description>
+   </category-def>
    <!-- The Node.js runtime for the language server comes from the Wild Web Developer embedder. -->
    <repository-reference location="https://download.eclipse.org/wildwebdeveloper/updates/release" enabled="true"/>
 </site>

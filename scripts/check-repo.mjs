@@ -1,4 +1,5 @@
-// Repository invariants from ARCHITECTURE.md section 7: ASCII-only sources and one version everywhere.
+// Repository invariants from ARCHITECTURE.md section 7: ASCII-only sources, one version everywhere,
+// and one license text.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -32,6 +33,18 @@ const eclipse = [
 ];
 for (const [file, pattern] of eclipse.filter(([name]) => existsSync(name))) {
   expectVersion(file, pattern.exec(readFileSync(file, "utf8"))?.[1]);
+}
+
+// The install wizard shows the license from feature.xml, so it must be the text of LICENSE.
+const feature = "clients/eclipse/feature/feature.xml";
+if (existsSync(feature)) {
+  const shown = readFileSync(feature, "utf8");
+  const license = readFileSync("LICENSE", "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "");
+  if (!license.every((line) => shown.includes(line))) {
+    problems.push(`${feature}: the license text differs from LICENSE`);
+  }
 }
 
 if (problems.length > 0) {
