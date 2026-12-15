@@ -9,7 +9,7 @@
     "rap-lens": "dist/rap-lens.cjs"
   },
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/rap-lens.cjs --banner:js=\"#!/usr/bin/env node\"",
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=cjs --metafile=dist/rap-lens.meta.json --outfile=dist/rap-lens.cjs --banner:js=\"#!/usr/bin/env node\" && node ../../scripts/third-party-notices.mjs dist/rap-lens.meta.json dist/THIRD-PARTY-NOTICES.txt",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

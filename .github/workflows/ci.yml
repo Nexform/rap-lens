@@ -55,6 +55,13 @@ jobs:
         working-directory: clients/eclipse
         shell: bash
         run: mvn -B -ntp verify 2>&1 | tee build.log
+      - name: Check what the plug-in contains
+        shell: bash
+        run: |
+          jar=$(ls clients/eclipse/site/target/repository/plugins/io.github.nexform.raplens_*.jar)
+          for file in server/server.cjs server/THIRD-PARTY-NOTICES.txt web/flowmap.js web/flowmap.css; do
+            unzip -l "$jar" "$file" > /dev/null || { echo "::error::$file is missing from the plug-in"; exit 1; }
+          done
       - name: Report build errors
         if: failure()
         shell: bash
