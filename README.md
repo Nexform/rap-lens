@@ -19,8 +19,8 @@ Development Tools; see [What RAP Lens reads](#what-rap-lens-reads). RAP Lens
 is an open-source project by Nexform Consulting and is not affiliated with
 SAP.
 
-Status: version 0.1.0 is in development. The Eclipse client comes first; the
-client for ABAP Development Tools for VS Code follows.
+Status: the Eclipse client is released. The client for ABAP Development
+Tools for VS Code follows.
 
 ## What the flow map shows
 
