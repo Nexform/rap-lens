@@ -74,6 +74,57 @@ describe("renderFlowMap", () => {
     expect(card("setStatusOpen").querySelector(".relation")?.textContent).toBe("\u2190 create");
   });
 
+  it("keeps the pinned card across a refresh of the same behavior definition", () => {
+    const result = analyze(bdef, () => [pool]);
+    renderFlowMap(root, result, post);
+    card("Prepare").focus();
+    card("Prepare").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    renderFlowMap(root, result, post);
+    expect(card("Prepare").classList.contains("is-active")).toBe(true);
+    expect(card("validateDates").classList.contains("is-related")).toBe(true);
+    // Another behavior definition, or one that lost the element, starts without a pin.
+    renderFlowMap(root, { ...result, graph: { ...result.graph, uri: "other.bdef.asbdef" } }, post);
+    expect(root.querySelectorAll(".is-active, .is-dim")).toHaveLength(0);
+    renderFlowMap(root, result, post);
+    card("Prepare").click();
+    root.click();
+    expect(root.querySelectorAll(".is-active, .is-dim")).toHaveLength(0);
+  });
+
+  it("offers a jump list for several entities and leaves the draft lane to the root entity", () => {
+    const text = `managed implementation in class zbp_x unique;
+with draft;
+define behavior for Z_X alias Header
+{
+  draft action Edit;
+  draft determine action Prepare { }
+}
+define behavior for Z_X_ITEM alias Item
+{
+  update;
+}`;
+    renderFlowMap(
+      root,
+      analyze({ uri: "x", text }, () => []),
+      post,
+    );
+    expect([...root.querySelectorAll(".jump-to")].map((entry) => entry.textContent)).toEqual([
+      "Header",
+      "Item",
+    ]);
+    const [, item] = [...root.querySelectorAll(".entity")];
+    expect(item?.querySelectorAll(".lane")).toHaveLength(3);
+    expect(item?.querySelectorAll(".lane")[1]?.textContent).toBe(
+      "DraftDraft actions and Prepare are declared on Header.",
+    );
+    renderFlowMap(
+      root,
+      analyze(bdef, () => [pool]),
+      post,
+    );
+    expect(root.querySelector(".jump")).toBeNull();
+  });
+
   it("shows findings, missing handlers and a hint for an unresolved pool", () => {
     const broken = { uri: bdef.uri, text: bdef.text.replace("    validation validateCurrency;\n", "") };
     const partialPool = { uri: pool.uri, text: pool.text.replace(/\n {4}METHODS setstatusopen[^.]*\./, "") };
