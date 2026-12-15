@@ -20,7 +20,7 @@ function run(rule: string, name: string) {
   if (!bdef) {
     throw new Error(`missing BDEF for ${rule}/${name}`);
   }
-  const pool = [...read(".clas.locals_imp.abap"), ...read(".clas.abap")];
+  const pool = [".clas.locals_imp.abap", ".clas.abap", ".clas.testclasses.abap"].flatMap(read);
   return analyze(bdef, () => pool).findings.filter((finding) => finding.ruleId === rule);
 }
 

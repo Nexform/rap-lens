@@ -6,8 +6,9 @@ import type { SourceFile } from "./source";
 /**
  * How much of an implementation class is known:
  * `none` no class is named, `unresolved` its source is not available,
- * `partial` source is available but holds no handler classes (for example
- * only the global class include), `resolved` handler classes were read.
+ * `partial` source is available but holds no handler or saver class (for
+ * example only the global class or the test classes include), `resolved`
+ * handler classes were read.
  */
 export type PoolState = "none" | "unresolved" | "partial" | "resolved";
 
@@ -70,7 +71,7 @@ export function buildBusinessObject(source: SourceFile, lookup: PoolLookup): Bus
       const state =
         parsed.length === 0
           ? "unresolved"
-          : handlers.length + saverMethods.length > 0
+          : parsed.some((part) => part.behaviorClasses.length > 0)
             ? "resolved"
             : "partial";
       pool = { className, state, handlers, saverMethods };

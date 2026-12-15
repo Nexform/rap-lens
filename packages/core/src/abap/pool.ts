@@ -53,6 +53,8 @@ export interface SaverMethod {
 }
 
 export interface BehaviorPool {
+  /** Local classes that inherit from the RAP handler or saver class, in lower case. */
+  behaviorClasses: string[];
   handlers: HandlerMethod[];
   saverMethods: SaverMethod[];
 }
@@ -65,16 +67,32 @@ const CLASS_IMPLEMENTATION = /^CLASS\s+([\w/]+)\s+IMPLEMENTATION\b/i;
 const METHODS = /^(?:CLASS-)?METHODS\s+([\w/]+)\s+(.*)$/is;
 const METHOD = /^METHOD\s+([\w/~]+)\s*\./i;
 const EML_MODIFY = /^MODIFY\s+(?:ENTITIES|ENTITY)\b/i;
+const HANDLER_CLASS = "cl_abap_behavior_handler";
+const SAVER_CLASS = "cl_abap_behavior_saver";
 
 /**
  * Reads the local handler and saver classes of a behavior pool include.
  * abaplint does the lexing and statement splitting; RAP handler syntax is
  * matched on the statement text, so an include with syntax errors still works.
+ * Only classes that inherit from the RAP handler or saver class count: test
+ * methods (`FOR TESTING`) and event handlers (`FOR EVENT`) are not handlers.
  */
 export function parsePool(source: SourceFile): BehaviorPool {
-  const pool: BehaviorPool = { handlers: [], saverMethods: [] };
+  const handlers: HandlerMethod[] = [];
+  const saverMethods: SaverMethod[] = [];
   const byKey = new Map<string, HandlerMethod>();
   const superClasses = new Map<string, string>();
+  /** Follows the superclasses that this include defines itself. */
+  const inherits = (className: string, base: string): boolean => {
+    let current = superClasses.get(className);
+    for (let depth = 0; current !== undefined && depth < 8; depth++) {
+      if (current.startsWith(base)) {
+        return true;
+      }
+      current = superClasses.get(current);
+    }
+    return false;
+  };
   let definitionOf = "";
   let implementationOf = "";
   let current: HandlerMethod | undefined;
@@ -102,13 +120,10 @@ export function parsePool(source: SourceFile): BehaviorPool {
       const declaration = match[2] as string;
       if (/^FOR\b/i.test(declaration)) {
         const handler = toHandler(source.uri, definitionOf, method, declaration);
-        pool.handlers.push(handler);
+        handlers.push(handler);
         byKey.set(`${definitionOf}~${method.text.toLowerCase()}`, handler);
-      } else if (
-        /^REDEFINITION\b/i.test(declaration) &&
-        superClasses.get(definitionOf)?.startsWith("cl_abap_behavior_saver")
-      ) {
-        pool.saverMethods.push({ uri: source.uri, className: definitionOf, method });
+      } else if (/^REDEFINITION\b/i.test(declaration)) {
+        saverMethods.push({ uri: source.uri, className: definitionOf, method });
       }
     } else if ((match = METHOD.exec(text))) {
       current = byKey.get(`${implementationOf}~${(match[1] as string).toLowerCase()}`);
@@ -129,7 +144,13 @@ export function parsePool(source: SourceFile): BehaviorPool {
       });
     }
   }
-  return pool;
+  return {
+    behaviorClasses: [...superClasses.keys()].filter(
+      (name) => inherits(name, HANDLER_CLASS) || inherits(name, SAVER_CLASS),
+    ),
+    handlers: handlers.filter((handler) => inherits(handler.className, HANDLER_CLASS)),
+    saverMethods: saverMethods.filter((saver) => inherits(saver.className, SAVER_CLASS)),
+  };
 }
 
 function statementsOf(text: string) {

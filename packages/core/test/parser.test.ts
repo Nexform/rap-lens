@@ -75,7 +75,8 @@ describe("parseBdef on a complete BDEF", () => {
   it("reads determine actions, draft actions and Prepare", () => {
     expect(pick(entity, "determineAction")[0]).toMatchObject({
       name: { text: "checkDates" },
-      executes: [{ kind: "validation", name: { text: "validateDates" } }],
+      internal: false,
+      executes: [{ kind: "validation", name: { text: "validateDates" }, always: false }],
     });
     expect(pick(entity, "draftAction").map((action) => [action.name.text, action.optimized])).toEqual([
       ["Edit", false],
@@ -137,6 +138,39 @@ define behavior for /DMO/R_Booking_D alias Booking implementation in class /dmo/
     expect(prepare?.executes[0]?.entity).toBeUndefined();
     expect(prepare?.executes[1]).toMatchObject({ entity: "Booking", name: { text: "validateStatus" } });
     expect(prepare?.executes[2]).toMatchObject({ entity: "Booking", name: { text: "validateDate" } });
+  });
+
+  it("reads the always flag and internal determine actions", () => {
+    const entity = only(`managed; with draft;
+define behavior for Z_R_X alias X
+{
+  internal determine action recalculate { determination ( always ) setTotal; validation Item ~ checkItem; }
+  draft determine action Prepare { validation (always) checkHeader; validation ( always ) Item~checkItem; }
+}`);
+    expect(pick(entity, "determineAction")).toMatchObject([
+      {
+        name: { text: "recalculate" },
+        internal: true,
+        executes: [
+          { kind: "determination", name: { text: "setTotal" }, always: true },
+          { kind: "validation", entity: "Item", name: { text: "checkItem" }, always: false },
+        ],
+      },
+    ]);
+    expect(pick(entity, "prepare")[0]?.executes).toMatchObject([
+      { name: { text: "checkHeader" }, always: true },
+      { entity: "Item", name: { text: "checkItem" }, always: true },
+    ]);
+  });
+
+  it("tells extensions from interface behavior definitions", () => {
+    const header = (source: string) => parseBdef(source).implementationType;
+    expect(header("extension using interface z_i_x implementation in class zbp_x_ext unique;")).toBe(
+      "extension",
+    );
+    expect(header("extension for projection;")).toBe("extension");
+    expect(header("interface;")).toBe("interface");
+    expect(header("managed with additional save implementation in class zbp_x unique;")).toBe("managed");
   });
 
   it("flattens implementation groups", () => {

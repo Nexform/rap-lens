@@ -78,7 +78,7 @@ export interface FlowGraph {
   implementationType: ImplementationType;
   draft: boolean;
   strict: boolean;
-  /** False for BDEF types the flow map does not cover (projection and interface BDEFs). */
+  /** False for BDEF types the flow map does not cover (projection, interface and extension BDEFs). */
   supported: boolean;
   entities: FlowEntity[];
   edges: FlowEdge[];
@@ -93,8 +93,7 @@ const LANES: Partial<Record<Element["kind"], FlowLane>> = {
 
 export function buildGraph(bo: BusinessObject): FlowGraph {
   const { document, source } = bo;
-  const supported =
-    document.implementationType !== "projection" && document.implementationType !== "interface";
+  const supported = !["projection", "interface", "extension"].includes(document.implementationType);
   const edges: FlowEdge[] = [];
   const ids = new Map<Element, string>();
   const idOf = (entity: Entity, element: Named): string =>
@@ -192,7 +191,7 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
             from: ids.get(runner) as string,
             to: ids.get(target) as string,
             kind: "executes",
-            label: "executes",
+            label: ref.always ? "always executes" : "executes",
           });
         }
       }
