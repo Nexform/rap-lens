@@ -46,7 +46,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: maven
+      # The Maven cache of the builds on main (see ci.yml); a release only
+      # reads it.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: eclipse-m2-${{ hashFiles('clients/eclipse/**/pom.xml', 'clients/eclipse/rap-lens.target') }}-${{ github.run_id }}
+          restore-keys: |
+            eclipse-m2-${{ hashFiles('clients/eclipse/**/pom.xml', 'clients/eclipse/rap-lens.target') }}-
+            eclipse-m2-
       - name: Check that the tag is the tag of this version
         id: version
         shell: bash

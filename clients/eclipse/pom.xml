@@ -20,6 +20,26 @@
     <module>site</module>
   </modules>
 
+  <!--
+    Tycho looks up the Maven coordinates of the bundles in the target on
+    Maven Central. Some of them are not there, such as SAP's JCo from the
+    ADT site. With "never", such a miss stays recorded in the local
+    repository instead of being asked again every day. Artifacts that were
+    found are never asked again anyway.
+  -->
+  <repositories>
+    <repository>
+      <id>central</id>
+      <url>https://repo.maven.apache.org/maven2</url>
+      <releases>
+        <updatePolicy>never</updatePolicy>
+      </releases>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+    </repository>
+  </repositories>
+
   <build>
     <plugins>
       <plugin>
