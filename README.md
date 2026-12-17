@@ -19,8 +19,9 @@ Development Tools; see [What RAP Lens reads](#what-rap-lens-reads). RAP Lens
 is an open-source project by Nexform Consulting and is not affiliated with
 SAP.
 
-Status: the Eclipse client is released. The client for ABAP Development
-Tools for VS Code follows.
+Status: the Eclipse client is released and listed on the
+[Eclipse Marketplace](https://marketplace.eclipse.org/content/rap-lens). The
+client for ABAP Development Tools for VS Code follows.
 
 ## What the flow map shows
 
@@ -73,10 +74,17 @@ Working with the map:
 Requirements: an Eclipse release that ADT supports (2026-06 or later), ADT
 itself, and Java 21 or later.
 
-1. Help > Install New Software > Add, with the location
-   `https://nexform.github.io/rap-lens/updates/`. On a machine that cannot
-   reach this address, download `rap-lens-eclipse-site-<version>.zip` from
-   the [releases](https://github.com/Nexform/rap-lens/releases) and choose
+1. Install from the Eclipse Marketplace: Help > Eclipse Marketplace, search
+   for "RAP Lens" and press Install, or drag this button into a running
+   Eclipse:
+
+   [![Drag to your running Eclipse workspace. Requires Eclipse Marketplace Client](https://marketplace.eclipse.org/modules/custom/eclipsefdn/eclipsefdn_marketplace/images/btn-install.svg)](https://marketplace.eclipse.org/marketplace-client-intro?mpc_install=7588871 "Drag to your running Eclipse workspace. Requires Eclipse Marketplace Client")
+
+   Without the Marketplace client: Help > Install New Software > Add, with
+   the location `https://nexform.github.io/rap-lens/updates/`. On a machine
+   that cannot reach this address, download
+   `rap-lens-eclipse-site-<version>.zip` from the
+   [releases](https://github.com/Nexform/rap-lens/releases) and choose
    Add > Archive instead.
 2. Install "RAP Lens" and restart. The bundles are not signed, so Eclipse
    asks whether to trust unsigned content. The Node.js runtime for the language
