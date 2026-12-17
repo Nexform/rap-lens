@@ -100,9 +100,13 @@ Creating it (once):
 ```
 gpg --quick-gen-key "Nexform Consulting (RAP Lens release signing) <greltel15@gmail.com>" rsa4096 sign 2y
 gpg --list-secret-keys --with-fingerprint "RAP Lens release signing"
-gpg --armor --export-secret-keys <fingerprint> > rap-lens-signing-secret.asc
-gpg --armor --export <fingerprint> > rap-lens-signing-public.asc
+gpg --armor --output rap-lens-signing-secret.asc --export-secret-keys <fingerprint>
+gpg --armor --output rap-lens-signing-public.asc --export <fingerprint>
 ```
+
+On Windows, gpg comes with Gpg4win (`winget install --id GnuPG.Gpg4win -e`)
+or with Git for Windows (Git Bash). Use `--output` rather than `>`:
+Windows PowerShell 5.1 writes redirected output as UTF-16.
 
 The key expires after two years. Before that, extend it with
 `gpg --quick-set-expire <fingerprint> 2y`, then upload the public key to
