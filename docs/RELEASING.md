@@ -121,10 +121,11 @@ the key was replaced), and release a new version.
 ## 4. Eclipse Marketplace listing
 
 The listing is at https://marketplace.eclipse.org/content/rap-lens (node
-7588871; the README's install button points to this node). It gets a new
-solution version per release: edit the listing and add a version with the
-number, the update site and the feature below. Check that the description
-still matches what the release does.
+7588871; the README's install button points to this node). It has one
+solution version, because the update site holds only the latest release:
+per release, edit that version and set its number to the new version; the
+update site and the other fields stay. Check that the description still
+matches what the release does.
 
 | Field              | Value                                                 |
 | ------------------ | ----------------------------------------------------- |
@@ -154,6 +155,7 @@ Notes for the listing text:
 
 ## 5. After the release
 
-- Add the solution version to the Marketplace listing (section 4), then
-  install once from Help > Eclipse Marketplace into a clean Eclipse.
+- Set the solution version of the Marketplace listing to the new version
+  (section 4), then install once from Help > Eclipse Marketplace into a
+  clean Eclipse.
 - Close the milestone and answer the issues that the release fixes.
