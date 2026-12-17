@@ -71,8 +71,11 @@ the workflow runs it that way too.
 
 ## 4. Eclipse Marketplace listing
 
-The listing is created once at https://marketplace.eclipse.org (Add
-Content > Solutions Listing) and gets a new solution version per release.
+The listing is at https://marketplace.eclipse.org/content/rap-lens (node
+7588871; the README's install button points to this node). It gets a new
+solution version per release: edit the listing and add a version with the
+number, the update site and the feature below. Check that the description
+still matches what the release does.
 
 | Field              | Value                                                 |
 | ------------------ | ----------------------------------------------------- |
@@ -101,5 +104,6 @@ Notes for the listing text:
 
 ## 5. After the release
 
-- Add the solution version to the Marketplace listing.
+- Add the solution version to the Marketplace listing (section 4), then
+  install once from Help > Eclipse Marketplace into a clean Eclipse.
 - Close the milestone and answer the issues that the release fixes.
