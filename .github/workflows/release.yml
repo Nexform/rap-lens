@@ -30,7 +30,7 @@ permissions:
 
 env:
   # The release signing key of Nexform Consulting; also in README.md and SECURITY.md.
-  SIGNING_KEY_FINGERPRINT: TODO_FINGERPRINT
+  SIGNING_KEY_FINGERPRINT: BFC1876C68D128A4538E4A8B25E9E4E4D77046B4
 
 # One release at a time, and none is cancelled halfway.
 concurrency:
