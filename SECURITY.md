@@ -12,6 +12,26 @@ Security tab of the repository
 (https://github.com/Nexform/rap-lens/security/advisories/new). The report
 stays private until a fix is released.
 
+## Signed releases
+
+From version 0.1.1 on, the plug-in and the feature of RAP Lens on the
+update site are signed with this PGP key:
+
+```
+Nexform Consulting (RAP Lens release signing) <greltel15@gmail.com>
+Fingerprint: BFC1 876C 68D1 28A4 538E  4A8B 25E9 E4E4 D770 46B4
+Expires:     2028-12-16 (extended before that date)
+```
+
+Eclipse shows the key on the first installation and asks whether to trust
+it. Accept it only if the fingerprint is the same. The key is also on
+https://keys.openpgp.org. The other bundles of the update site and the
+Node.js embedder of Wild Web Developer keep the signatures of their
+publishers.
+
+If the key is ever replaced, this section says so, and the old key is
+revoked on keys.openpgp.org.
+
 ## What RAP Lens does and does not do
 
 - It reads source text that the IDE has already opened, or files of an

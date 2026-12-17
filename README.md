@@ -86,10 +86,12 @@ itself, and Java 21 or later.
    `rap-lens-eclipse-site-<version>.zip` from the
    [releases](https://github.com/Nexform/rap-lens/releases) and choose
    Add > Archive instead.
-2. Install "RAP Lens" and restart. The bundles are not signed, so Eclipse
-   asks whether to trust unsigned content. The Node.js runtime for the language
-   server comes with the "Node.js embedder" of Wild Web Developer, which the
-   installer adds from the Eclipse update sites.
+2. Install "RAP Lens" and restart. RAP Lens is signed with the PGP key of
+   Nexform Consulting. On the first installation Eclipse shows the key and
+   asks whether to trust it: accept it only if its fingerprint is the one
+   in [SECURITY.md](SECURITY.md#signed-releases). The Node.js runtime for
+   the language server comes with the "Node.js embedder" of Wild Web
+   Developer, which the installer adds from the Eclipse update sites.
 3. Open a behavior definition. Findings appear in the Problems view and in
    the editor ruler, also for text that is not saved yet.
 4. Open the map with "Show RAP Flow Map" in the editor's context menu, or

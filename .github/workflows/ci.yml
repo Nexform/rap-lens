@@ -60,10 +60,24 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run stage:eclipse
+      # Releases are signed with the key of Nexform (release.yml). Here a throwaway
+      # key tests the signing, so that a pull request cannot break it unnoticed.
+      - name: Make a throwaway signing key
+        shell: bash
+        env:
+          MAVEN_GPG_PASSPHRASE: throwaway
+        run: |
+          gpg --batch --pinentry-mode loopback --passphrase "$MAVEN_GPG_PASSPHRASE" \
+            --quick-gen-key "RAP Lens CI throwaway key <ci@invalid>" rsa4096 sign 1d
+          gpg --batch --pinentry-mode loopback --passphrase "$MAVEN_GPG_PASSPHRASE" \
+            --armor --export-secret-keys > "$RUNNER_TEMP/signing-key.asc"
       - name: Build the plug-in and the p2 update site
         working-directory: clients/eclipse
         shell: bash
-        run: mvn -B -ntp verify 2>&1 | tee build.log
+        env:
+          MAVEN_GPG_PASSPHRASE: throwaway
+        run: |
+          mvn -B -ntp verify -Psign -Dtycho.pgp.signer.bc.secretKeys="$RUNNER_TEMP/signing-key.asc" 2>&1 | tee build.log
       - name: Check what the plug-in contains
         shell: bash
         run: |
@@ -71,6 +85,8 @@ jobs:
           for file in server/server.cjs server/THIRD-PARTY-NOTICES.txt web/flowmap.js web/flowmap.css; do
             unzip -l "$jar" "$file" > /dev/null || { echo "::error::$file is missing from the plug-in"; exit 1; }
           done
+      - name: Check the PGP signatures
+        run: node scripts/check-p2-signatures.mjs clients/eclipse/site/target/repository
       # ADT is only compiled against: nothing of SAP may end up in the update site.
       - name: Check that the update site contains nothing of SAP
         shell: bash

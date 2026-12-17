@@ -1,6 +1,9 @@
 # Builds a release from its tag and, on request, publishes it: a draft GitHub release with the update site as
 # a zip file, then, after the maintainer has approved the "github-pages" environment, the update site on
 # GitHub Pages. Only the maintainer starts this workflow; the steps are in docs/RELEASING.md.
+#
+# A run started by the maintainer signs the update site with the PGP key of Nexform Consulting, from the
+# environment "release-signing"; a pull request signs it with a throwaway key and never sees that secret.
 name: release
 
 on:
@@ -19,9 +22,15 @@ on:
     paths:
       - .github/workflows/release.yml
       - clients/eclipse/site/pages/**
+      - clients/eclipse/site/pom.xml
+      - scripts/check-p2-signatures.mjs
 
 permissions:
   contents: read
+
+env:
+  # The release signing key of Nexform Consulting; also in README.md and SECURITY.md.
+  SIGNING_KEY_FINGERPRINT: BFC1876C68D128A4538E4A8B25E9E4E4D77046B4
 
 # One release at a time, and none is cancelled halfway.
 concurrency:
@@ -31,6 +40,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'release-signing' || '' }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -73,10 +83,40 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run stage:eclipse
+      - name: Get the signing key
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          SECRET_KEY: ${{ secrets.RAP_LENS_PGP_SECRET_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.RAP_LENS_PGP_PASSPHRASE || 'throwaway' }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ -z "$SECRET_KEY" ] || [ "$MAVEN_GPG_PASSPHRASE" = "throwaway" ]; then
+              echo "::error::the environment release-signing lacks RAP_LENS_PGP_SECRET_KEY or RAP_LENS_PGP_PASSPHRASE"
+              exit 1
+            fi
+            printf '%s\n' "$SECRET_KEY" > "$RUNNER_TEMP/signing-key.asc"
+          else
+            gpg --batch --pinentry-mode loopback --passphrase "$MAVEN_GPG_PASSPHRASE" \
+              --quick-gen-key "RAP Lens CI throwaway key <ci@invalid>" rsa4096 sign 1d
+            gpg --batch --pinentry-mode loopback --passphrase "$MAVEN_GPG_PASSPHRASE" \
+              --armor --export-secret-keys > "$RUNNER_TEMP/signing-key.asc"
+          fi
       - name: Build the plug-in and the p2 update site
         working-directory: clients/eclipse
         shell: bash
-        run: mvn -B -ntp verify
+        env:
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.RAP_LENS_PGP_PASSPHRASE || 'throwaway' }}
+        run: mvn -B -ntp verify -Psign -Dtycho.pgp.signer.bc.secretKeys="$RUNNER_TEMP/signing-key.asc"
+      - name: Check the PGP signatures
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          rm -f "$RUNNER_TEMP/signing-key.asc"
+          expected=""
+          if [ "$EVENT" = "workflow_dispatch" ]; then expected="$SIGNING_KEY_FINGERPRINT"; fi
+          node scripts/check-p2-signatures.mjs clients/eclipse/site/target/repository $expected
       - name: Check what is released
         shell: bash
         run: |

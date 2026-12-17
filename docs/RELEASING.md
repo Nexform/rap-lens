@@ -25,6 +25,9 @@ What a release publishes:
    deployment branches at the default branch.
 4. In the security settings of the repository, enable "Private
    vulnerability reporting"; SECURITY.md points there.
+5. The signing key, see "The signing key" below: create it, add it to the
+   environment `release-signing`, and put its fingerprint into
+   `release.yml` (`SIGNING_KEY_FINGERPRINT`), README.md and SECURITY.md.
 
 ## 1. Prepare the release pull request
 
@@ -43,11 +46,14 @@ What a release publishes:
 
 1. Tag the commit on `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 2. Actions > release > Run workflow, from the branch `main`, with the tag
-   as "ref" and "Publish" switched on. The run builds from the tag, checks
-   the build and creates a draft GitHub release with the zip file. Then it
-   waits at the job `publish`.
+   as "ref" and "Publish" switched on. The run builds from the tag, signs
+   the update site, checks that the plug-in and the feature carry valid
+   signatures of the key in `SIGNING_KEY_FINGERPRINT`, and creates a draft
+   GitHub release with the zip file. Then it waits at the job `publish`.
 3. Download the zip file from the draft release and install it into a
    clean Eclipse with ADT: Help > Install New Software > Add > Archive.
+   Eclipse asks whether to trust the key of Nexform Consulting: check that
+   the fingerprint is the one in SECURITY.md before accepting.
 4. Run the checks of "End-to-end test of the Eclipse client" in
    [ARCHITECTURE.md](../ARCHITECTURE.md): markers on unsaved edits, the flow
    map with linked handlers and only the behavior definition open,
@@ -66,8 +72,51 @@ again.
    `https://nexform.github.io/rap-lens/updates/`, into a clean Eclipse.
 
 The workflow can be tried without publishing: run it with "Publish"
-switched off, with a tag or a branch as "ref". A pull request that changes
-the workflow runs it that way too.
+switched off, with a tag or a branch as "ref". Such a run signs with the
+real key too, so its artifact can be installed to try the signature before
+a release. A pull request that changes the workflow runs it as well, but
+signs with a throwaway key and never sees the secret.
+
+## The signing key
+
+The plug-in and the feature are signed with a PGP key of Nexform
+Consulting that is used for nothing else. The fingerprint is in
+SECURITY.md.
+
+Where the key is:
+
+- Secret key and passphrase: the GitHub environment `release-signing`,
+  secrets `RAP_LENS_PGP_SECRET_KEY` (the armored secret key) and
+  `RAP_LENS_PGP_PASSPHRASE`. The environment allows only the branch
+  `main`; the workflow uses it only in runs that the maintainer starts.
+  Pull requests never see it.
+- A backup of the secret key and its revocation certificate: offline,
+  with the maintainer.
+- The public key: https://keys.openpgp.org, and in the metadata of every
+  signed update site.
+
+Creating it (once):
+
+```
+gpg --quick-gen-key "Nexform Consulting (RAP Lens release signing) <greltel15@gmail.com>" rsa4096 sign 2y
+gpg --list-secret-keys --with-fingerprint "RAP Lens release signing"
+gpg --armor --output rap-lens-signing-secret.asc --export-secret-keys <fingerprint>
+gpg --armor --output rap-lens-signing-public.asc --export <fingerprint>
+```
+
+On Windows, gpg comes with Gpg4win (`winget install --id GnuPG.Gpg4win -e`)
+or with Git for Windows (Git Bash). Use `--output` rather than `>`:
+Windows PowerShell 5.1 writes redirected output as UTF-16.
+
+The key expires after two years. Before that, extend it with
+`gpg --quick-set-expire <fingerprint> 2y`, then upload the public key to
+keys.openpgp.org again and replace `RAP_LENS_PGP_SECRET_KEY` with a new
+export of the secret key: the export carries the new expiry date.
+
+If the secret key may have leaked: publish the revocation certificate on
+keys.openpgp.org, create a new key, replace both secrets, update the
+fingerprint in `release.yml`, README.md and SECURITY.md (say there that
+the key was replaced), and release a new version.
 
 ## 4. Eclipse Marketplace listing
 
@@ -98,8 +147,9 @@ Notes for the listing text:
 - The Node.js runtime comes from the "Node.js embedder" of Wild Web
   Developer. The update site refers to its repository, so the installer
   finds it by itself when "Contact all update sites" is switched on.
-- The bundles are not signed. Eclipse asks the user to trust unsigned
-  content during the installation.
+- The plug-in and the feature are signed with the PGP key of Nexform
+  Consulting. Eclipse asks once whether to trust the key; its fingerprint
+  is in SECURITY.md.
 - RAP Lens is not affiliated with SAP.
 
 ## 5. After the release
