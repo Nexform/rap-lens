@@ -340,7 +340,10 @@ the path, so it does not depend on the names of the include files.
   environment, the same build goes to GitHub Pages
   (`https://nexform.github.io/rap-lens/updates/`) and the release is
   published. The site holds the latest release; older ones stay as zip
-  files in the GitHub releases. The bundles are not signed.
+  files in the GitHub releases. The plug-in and the feature are signed
+  with the PGP key of Nexform Consulting (`tycho-gpg-plugin`, profile
+  `sign`); pull requests sign with a throwaway key, and
+  `scripts/check-p2-signatures.mjs` checks the signatures in both.
 
 ## 7. Invariants and how they are enforced
 

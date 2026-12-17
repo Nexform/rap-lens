@@ -10,4 +10,37 @@
   </parent>
   <artifactId>io.github.nexform.raplens.site</artifactId>
   <packaging>eclipse-repository</packaging>
+
+  <profiles>
+    <!--
+      Adds a PGP signature to every artifact of the update site that has no
+      anchored jar signature: the plug-in and the feature of RAP Lens. The
+      armored secret key is read from the file in
+      -Dtycho.pgp.signer.bc.secretKeys, its passphrase from the environment
+      variable MAVEN_GPG_PASSPHRASE. See docs/RELEASING.md.
+    -->
+    <profile>
+      <id>sign</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.eclipse.tycho</groupId>
+            <artifactId>tycho-gpg-plugin</artifactId>
+            <version>${tycho.version}</version>
+            <executions>
+              <execution>
+                <id>pgp-sign</id>
+                <goals>
+                  <goal>sign-p2-artifacts</goal>
+                </goals>
+                <configuration>
+                  <signer>bc</signer>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

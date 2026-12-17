@@ -6,6 +6,10 @@ and both IDE clients.
 
 ## Unreleased
 
+- The Eclipse update site is signed with the PGP key of Nexform
+  Consulting. Eclipse shows that key on the first installation, with its
+  fingerprint, instead of a warning about unsigned content.
+
 ## 0.1.0 - 2026-12-15
 
 First release: RAP Lens for ABAP Development Tools for Eclipse, and a
