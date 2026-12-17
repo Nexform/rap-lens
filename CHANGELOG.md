@@ -6,6 +6,8 @@ and both IDE clients.
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-17
+
 - The Eclipse update site is signed with the PGP key of Nexform
   Consulting. Eclipse shows that key on the first installation, with its
   fingerprint, instead of a warning about unsigned content.

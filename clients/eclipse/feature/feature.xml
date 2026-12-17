@@ -2,7 +2,7 @@
 <feature
       id="io.github.nexform.raplens.feature"
       label="RAP Lens"
-      version="0.1.0.qualifier"
+      version="0.1.1.qualifier"
       provider-name="Nexform Consulting">
 
    <description url="https://github.com/Nexform/rap-lens">

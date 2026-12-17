@@ -1,6 +1,6 @@
 {
   "name": "@rap-lens/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "BDEF parser, BO model, rules and flow graph. No IDE imports, no I/O.",
   "license": "MIT",

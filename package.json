@@ -1,6 +1,6 @@
 {
   "name": "rap-lens",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Flow map and RAP-specific lint for ABAP RAP business objects.",
   "license": "MIT",
