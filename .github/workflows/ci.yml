@@ -107,7 +107,7 @@ jobs:
         run: |
           errors=$(grep -E "\[ERROR\]|Missing requirement|Cannot resolve" clients/eclipse/build.log | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::error title=tycho::${errors}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rap-lens-eclipse-site
           path: clients/eclipse/site/target/repository/
