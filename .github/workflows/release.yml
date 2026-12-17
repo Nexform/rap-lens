@@ -157,7 +157,7 @@ jobs:
           # The same page for people who open either address in a browser; p2 ignores it.
           cp clients/eclipse/site/pages/index.html _site/index.html
           cp clients/eclipse/site/pages/index.html _site/updates/index.html
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release
           path: |
@@ -176,7 +176,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release
       - name: Create the draft release
@@ -203,7 +203,7 @@ jobs:
     steps:
       - name: Publish the update site
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Check that the update site answers
         shell: bash
         env:
