@@ -47,7 +47,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: maven
+      # Restored here, saved only by builds on main (see the end of the job):
+      # the cache then keeps what Tycho found, and did not find, on Maven
+      # Central. setup-java's own cache is saved only once per key.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: eclipse-m2-${{ hashFiles('clients/eclipse/**/pom.xml', 'clients/eclipse/rap-lens.target') }}-${{ github.run_id }}
+          restore-keys: |
+            eclipse-m2-${{ hashFiles('clients/eclipse/**/pom.xml', 'clients/eclipse/rap-lens.target') }}-
+            eclipse-m2-
       - run: npm ci
       - run: npm run build
       - run: npm run stage:eclipse
@@ -71,6 +80,11 @@ jobs:
           if ls $repo/plugins $repo/features | grep -i "com.sap"; then
             echo "::error::the update site contains SAP bundles"; exit 1
           fi
+      - uses: actions/cache/save@v6
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: ~/.m2/repository
+          key: eclipse-m2-${{ hashFiles('clients/eclipse/**/pom.xml', 'clients/eclipse/rap-lens.target') }}-${{ github.run_id }}
       - name: Report build errors
         if: failure()
         shell: bash
