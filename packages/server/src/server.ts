@@ -133,7 +133,11 @@ export function startServer(connection: Connection): void {
           missing.push([type, name]);
         }
         // An object can be open in part, such as one include of a class: the client adds the rest.
-        return [...openSources(scope, type, name), ...(cache.get(key) ?? [])];
+        // A source the client sends under the URI of an open document is that document: the open text wins.
+        return [
+          ...openSources(scope, type, name),
+          ...(cache.get(key) ?? []).filter((source) => documents.get(source.uri) === undefined),
+        ];
       });
       if (missing.length === 0 || round === MAX_LOOKUP_ROUNDS) {
         analyses.set(uri, analysis);

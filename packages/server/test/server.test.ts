@@ -247,6 +247,27 @@ describe("language server", () => {
       expect(handlerUri(await map())).toBe(readUri);
     });
 
+    it("ignores what the client sends under the URI of an open document", async () => {
+      // A client that reads the files it opens answers with the open include itself. Taken next to the
+      // open text, it would list every authorization and feature control handler of the entity twice.
+      const text = fixture("z_bp_rl_travel.clas.locals_imp.abap");
+      answer = ({ type }) => (type === "CLAS" ? [{ uri: includeUri, text }] : []);
+      let published = diagnosticsFor(bdefUri);
+      await open(includeUri, "abap", text);
+      await published;
+      expect(asked()).toBe(4);
+      const result = await map();
+      const labels = result?.graph.entities[0]?.entityHandlers.map((entry) => entry.label) ?? [];
+      expect(labels.length).toBeGreaterThan(0);
+      expect(labels).toEqual([...new Set(labels)]);
+      expect(handlerUri(result)).toBe(includeUri);
+
+      answer = ({ type }) => (type === "CLAS" ? [read] : []);
+      published = diagnosticsFor(bdefUri);
+      await client.sendNotification("textDocument/didClose", { textDocument: { uri: includeUri } });
+      await published;
+    });
+
     it("drops an answer that was given before a document opened", async () => {
       let release: (sources: SourceFile[]) => void = () => undefined;
       answer = () =>
