@@ -31,3 +31,23 @@ export interface ReadObjectParams {
 }
 
 export type ReadObjectResult = SourceFile[] | null;
+
+/**
+ * Server to client, a notification: an analysis of the open BDEF `uri` has
+ * ended and its diagnostics are published, so its flow map may have changed.
+ * Only a client that declares it in `initialize` gets it, see
+ * `ExperimentalCapabilities`; others would log it as an unknown method.
+ */
+export const ANALYZED = "rapLens/analyzed";
+
+export interface AnalyzedParams {
+  uri: string;
+}
+
+/** What a client puts into `capabilities.experimental` of `initialize`. */
+export interface ExperimentalCapabilities {
+  rapLens?: {
+    /** The client takes `rapLens/analyzed`. */
+    analyzed?: boolean;
+  };
+}

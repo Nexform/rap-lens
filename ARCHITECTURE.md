@@ -178,9 +178,16 @@ the path, so it does not depend on the names of the include files.
   into one `server.cjs` used by both IDEs.
 - Standard LSP: `initialize`, `textDocument/didOpen`, `didChange`,
   `didClose`, `publishDiagnostics`, `hover`.
-- Custom requests:
+- Custom requests and notifications:
   - `rapLens/flowMap`, client to server. Params `{ uri, refresh? }`.
     Result `{ graph, findings }` or `null`.
+  - `rapLens/analyzed`, server to client, a notification. Params `{ uri }`:
+    an analysis of the open BDEF `uri` has ended and its diagnostics are
+    published, so its flow map may have changed. A client gets it only if
+    it sets `capabilities.experimental.rapLens.analyzed` to `true` in
+    `initialize`; others would log it as an unknown method. The Eclipse
+    client does not set it yet and refreshes its map on the diagnostics of
+    the BDEF.
   - `rapLens/readObject`, server to client. Params
     `{ type, name, near }`, where `type` is `CLAS`, `DDLS` or `BDEF` and
     `near` is the URI of the document that needs it. Result: a list of
@@ -253,7 +260,9 @@ the path, so it does not depend on the names of the include files.
 - `rapLens/readObject` resolves objects through `vscode.workspace.fs` only:
   open (A4). No calls into ADT internals or undocumented ADT commands.
 - Webview panel hosts packages/webview; `reveal` opens the source with
-  `window.showTextDocument` and a selection.
+  `window.showTextDocument` and a selection. The panel refreshes its map on
+  `rapLens/analyzed` (4.3), which the client declares in `initialize`; the
+  diagnostics stay with vscode-languageclient.
 - All host-specific URI and naming logic sits in one module. ADT for VS
   Code is young (first release June 2026) and may change it.
 

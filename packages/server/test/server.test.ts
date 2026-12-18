@@ -9,7 +9,14 @@ import {
   StreamMessageWriter,
   type PublishDiagnosticsParams,
 } from "vscode-languageserver/node";
-import { FLOW_MAP, READ_OBJECT, type FlowMapResult, type ReadObjectParams } from "../src/protocol";
+import {
+  ANALYZED,
+  FLOW_MAP,
+  READ_OBJECT,
+  type AnalyzedParams,
+  type FlowMapResult,
+  type ReadObjectParams,
+} from "../src/protocol";
 import { startServer } from "../src/server";
 
 const fixture = (name: string) =>
@@ -38,6 +45,11 @@ client.onNotification("textDocument/publishDiagnostics", (params: PublishDiagnos
   if (at >= 0) {
     waiting.splice(at, 1)[0]?.resolve(params);
   }
+});
+/** This client does not declare `rapLens/analyzed` in `initialize`, so this must stay empty. */
+const analyzedUris: string[] = [];
+client.onNotification(ANALYZED, ({ uri }: AnalyzedParams) => {
+  analyzedUris.push(uri);
 });
 client.listen();
 
@@ -264,5 +276,52 @@ describe("language server", () => {
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: BDEF_URI } });
     expect((await pool).diagnostics).toEqual([]);
     expect(await flowMap()).toBeNull();
+  });
+
+  it("sends no rapLens/analyzed to a client that does not declare it", () => {
+    // Every analysis above was answered before the last flow map, on the same stream.
+    expect(analyzedUris).toEqual([]);
+  });
+});
+
+describe("with a client that declares rapLens/analyzed", () => {
+  const toOtherServer = new PassThrough();
+  const toOtherClient = new PassThrough();
+  startServer(
+    createConnection(new StreamMessageReader(toOtherServer), new StreamMessageWriter(toOtherClient)),
+  );
+  const other = createMessageConnection(
+    new StreamMessageReader(toOtherClient),
+    new StreamMessageWriter(toOtherServer),
+  );
+  const events: string[] = [];
+  other.onNotification("textDocument/publishDiagnostics", ({ uri }: PublishDiagnosticsParams) => {
+    events.push(`diagnostics ${uri}`);
+  });
+  other.onNotification(ANALYZED, ({ uri }: AnalyzedParams) => {
+    events.push(`analyzed ${uri}`);
+  });
+  other.listen();
+
+  afterAll(() => other.dispose());
+
+  it("tells the client when each analysis of a BDEF has ended, after its diagnostics", async () => {
+    await other.sendRequest("initialize", {
+      processId: null,
+      rootUri: null,
+      capabilities: { experimental: { rapLens: { analyzed: true } } },
+    });
+    const text = fixture("z_r_rl_travel.bdef.asbdef");
+    await other.sendNotification("textDocument/didOpen", {
+      textDocument: { uri: BDEF_URI, languageId: "bdef", version: 1, text },
+    });
+    const analysis = [`diagnostics ${BDEF_URI}`, `analyzed ${BDEF_URI}`];
+    await expect.poll(() => events, { timeout: 5000 }).toEqual(analysis);
+
+    await other.sendNotification("textDocument/didChange", {
+      textDocument: { uri: BDEF_URI, version: 2 },
+      contentChanges: [{ text: text.replace("    validation validateCurrency;\n", "") }],
+    });
+    await expect.poll(() => events, { timeout: 5000 }).toEqual([...analysis, ...analysis]);
   });
 });
