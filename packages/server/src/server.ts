@@ -21,8 +21,11 @@ import { version } from "../package.json";
 import { diagnosticsPublisher } from "./diagnostics";
 import { describeNode } from "./hover";
 import {
+  ANALYZED,
   FLOW_MAP,
   READ_OBJECT,
+  type AnalyzedParams,
+  type ExperimentalCapabilities,
   type FlowMapParams,
   type FlowMapResult,
   type ReadObjectParams,
@@ -58,6 +61,7 @@ export function startServer(connection: Connection): void {
   );
   const pending = new Set<string>();
   let clientReadsObjects = true;
+  let clientTakesAnalyzed = false;
   /** Counts documents that open or close: an answer of the client is only good for the set it was given for. */
   let openings = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -135,6 +139,10 @@ export function startServer(connection: Connection): void {
         analyses.set(uri, analysis);
         dependencies.set(uri, used);
         diagnostics.publish(uri, analysis.findings);
+        if (clientTakesAnalyzed) {
+          const params: AnalyzedParams = { uri };
+          void connection.sendNotification(ANALYZED, params);
+        }
         return;
       }
       // Ask the client for what is not open, then analyze again with the answers.
@@ -192,10 +200,15 @@ export function startServer(connection: Connection): void {
     }, DEBOUNCE_MS);
   };
 
-  connection.onInitialize(() => ({
-    capabilities: { textDocumentSync: TextDocumentSyncKind.Incremental, hoverProvider: true },
-    serverInfo: { name: "rap-lens", version },
-  }));
+  connection.onInitialize(({ capabilities }) => {
+    // These come from another process: only an explicit `true` counts.
+    const experimental = capabilities.experimental as ExperimentalCapabilities | null | undefined;
+    clientTakesAnalyzed = experimental?.rapLens?.analyzed === true;
+    return {
+      capabilities: { textDocumentSync: TextDocumentSyncKind.Incremental, hoverProvider: true },
+      serverInfo: { name: "rap-lens", version },
+    };
+  });
 
   /**
    * The client answers `rapLens/readObject` with the sources that are not
@@ -247,8 +260,8 @@ export function startServer(connection: Connection): void {
     if (!isBdef(uri) || !documents.get(uri)) {
       return null;
     }
-    // Analysis publishes diagnostics, and clients refresh the map on diagnostics:
-    // only an explicit refresh or a first request may analyze again.
+    // Clients refresh the map when an analysis ends, on `rapLens/analyzed` or on the
+    // diagnostics it publishes: only an explicit refresh or a first request may analyze again.
     if (refresh || !analyses.has(uri)) {
       fetched.delete(uri);
       await enqueue(() => analyzeBdef(uri));
