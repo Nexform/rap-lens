@@ -199,9 +199,15 @@ the path, so it does not depend on the names of the include files.
   class include open. So the server asks `readObject` for every object an
   analysis needs, takes the open sources from its documents, with their
   unsaved edits, and adds what the client answers. The client leaves out
-  what is open. Its answer is kept per BDEF until a document that can
-  belong to the object opens or closes; an answer that was on its way
-  while that happened is dropped and asked for again.
+  what is open. A source that comes back under the URI of an open document
+  is ignored, so the open text wins even then; a client whose reads and
+  open documents share URIs, such as one that reads the files it opens,
+  need not filter. A client with URIs of its own for what it reads, such as
+  `adt://` in Eclipse (4.2), still leaves out what is open, because only it
+  knows which of its open documents a read stands for. Its answer is kept
+  per BDEF until a document that can belong to the object opens or closes;
+  an answer that was on its way while that happened is dropped and asked
+  for again.
 - The server records what each analysis asked for, and a change of a source
   re-analyzes only the open BDEFs that asked for it: as a class, as a
   projection view or as a base BDEF.

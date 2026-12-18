@@ -16,8 +16,10 @@ export interface FlowMapParams {
  * needs, also for one that is open in part, such as a class with one include
  * open. The client answers with the sources it has not synchronized as open
  * documents and leaves the open ones out: those the server has already, with
- * their unsaved edits. An empty list or null means "nothing more reachable
- * here"; an object without any source shows as unresolved in the flow map.
+ * their unsaved edits. A source under the URI of an open document is ignored,
+ * so a client that reads the same files it has open need not filter them. An
+ * empty list or null means "nothing more reachable here"; an object without
+ * any source shows as unresolved in the flow map.
  */
 export const READ_OBJECT = "rapLens/readObject";
 
