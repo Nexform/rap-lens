@@ -1,0 +1,73 @@
+{
+  "name": "rap-lens-spike",
+  "displayName": "RAP Lens Spike (throwaway)",
+  "description": "Throwaway host spike for RAP Lens on ADT for VS Code: ARCHITECTURE.md 8.2, questions A1-A8, on the real server and flow map. Not for distribution.",
+  "version": "0.0.2",
+  "publisher": "nexform",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Nexform/rap-lens"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "rapLensSpike.dump",
+        "title": "RAP Lens Spike: Dump host info"
+      },
+      {
+        "command": "rapLensSpike.listFolder",
+        "title": "RAP Lens Spike: List folder of active file"
+      },
+      {
+        "command": "rapLensSpike.readPool",
+        "title": "RAP Lens Spike: Read behavior pool of active BDEF"
+      },
+      {
+        "command": "rapLensSpike.flowMap",
+        "title": "RAP Lens Spike: Open flow map"
+      }
+    ],
+    "configuration": {
+      "title": "RAP Lens Spike",
+      "properties": {
+        "rapLensSpike.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "messages",
+          "description": "LSP traffic in the output channel. 'verbose' also logs source text."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "package": "vsce package --no-dependencies --skip-license --out rap-lens-spike.vsix"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "~1.95.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.0"
+  }
+}
