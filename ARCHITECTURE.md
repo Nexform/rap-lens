@@ -148,6 +148,7 @@ scope inside which documents see each other.
 | Local implementations        | `<name>.clas.implementations.abap` | `<name>.clas.locals_imp.abap`  |
 | Single local include         | `<name>.clas.locals.abap`          | -                              |
 | Test classes                 | `<name>.clas.testclasses.abap`     | `<name>.clas.testclasses.abap` |
+| Data definition              | `<name>.ddls.acds`                 | `<name>.ddls.asddls`           |
 | Namespace `/DMO/X`           | `(dmo)x`                           | `#dmo#x`                       |
 
 ADT for Eclipse keeps each open object as an `IFile` in its semantic file
@@ -157,8 +158,12 @@ name in lower case. Each include of a class is a file of its own below a
 folder that carries the class name; core matches a class by that name in
 the path, so it does not depend on the names of the include files.
 
-- ADT for VS Code lists "File explorer integration (ABAP file format
-  (AFF))", so the AFF column is expected there; A3 confirms it.
+- ADT for VS Code uses the AFF column (A3 in 9). A document there has the
+  URI `abap:/repotree-v1/<dest>/<folders>/<OBJECT>/<file>`: one workspace
+  folder per system, then the folders of its Explorer tree, one folder per
+  object below folders per object type. A `.json` file with the object's
+  metadata sits beside each source, and a database table is
+  `<name>.tabl.ddic`. Core needs no identity for either.
 - @abaplint/core 2.120.145 recognizes `.asbdef` and `.clas.locals_imp.abap`
   and does not parse `.bdef.abdl`. Core parses BDEFs itself and hands every
   class include to abaplint under one abapGit file name, whatever the host
@@ -259,16 +264,33 @@ the path, so it does not depend on the names of the include files.
 
 ### 4.6 clients/vscode
 
-- Built after the Eclipse client ships; A1 to A8 run first.
+The decisions below follow from spike A (A1 to A8 in 9).
+
 - vscode-languageclient starts `server.cjs` on the extension host's own
   Node, so the developer needs no Node install.
-- Document selector and activation events: open (A2).
-- `rapLens/readObject` resolves objects through `vscode.workspace.fs` only:
-  open (A4). No calls into ADT internals or undocumented ADT commands.
-- Webview panel hosts packages/webview; `reveal` opens the source with
-  `window.showTextDocument` and a selection. The panel refreshes its map on
+- Documents are selected by file name, in both naming schemes of 4.2:
+  `*.bdef.abdl` and `*.bdef.asbdef`, `*.clas*.abap`, `*.ddls.acds` and
+  `*.ddls.asddls`. ADT for VS Code has no language ID for a BDEF and opens
+  it as `plaintext` (A2), so a selector by language would miss it.
+- The extension declares that it runs in restricted and in virtual
+  workspaces: it only reads, and the workspace of ADT for VS Code is a
+  virtual file system.
+- `rapLens/readObject` resolves objects through `vscode.workspace.fs` only.
+  ADT for VS Code exports no API (A5), and `workspace.findFiles` does not
+  answer for its file system (A4). The client searches from the folder of
+  `near` upwards, level by level, breadth-first below each level and
+  within a time limit, up to the workspace folder that holds `near`, so
+  the package comes before the System Library and no other system is
+  searched. It reads only the local definitions and implementations of a
+  class, in parallel, leaves out what is open, and keeps folder listings
+  for a short time.
+- Webview panel hosts packages/webview. The panel refreshes its map on
   `rapLens/analyzed` (4.3), which the client declares in `initialize`; the
-  diagnostics stay with vscode-languageclient.
+  diagnostics stay with vscode-languageclient. `reveal` opens the source
+  with `window.showTextDocument`, a selection and `preview: false`: a BDEF
+  opened with one click sits in a preview tab, which the next preview
+  would replace and close (A7). A link to an object finds its file the
+  same way as `rapLens/readObject`.
 - All host-specific URI and naming logic sits in one module. ADT for VS
   Code is young (first release June 2026) and may change it.
 
@@ -414,7 +436,9 @@ and CLI do not depend on its answers.
 
 ### 8.2 Spike A: ADT for VS Code
 
-Extension `SAPSE.adt-vscode`, 1.2.x at the time of writing.
+Extension `SAPSE.adt-vscode`, 1.2.x at the time of writing. Answered in
+9: the spike ran on the branch `spike/vscode-adt-real` with the real
+server and flow map, in place of the stub of 8.1.
 
 - A1. Workspace URIs. URI scheme, authority and path shape of a BDEF and of
   its behavior pool, and how a package added to the workspace maps to that
@@ -528,8 +552,9 @@ Where one of these fails, the reason and the chosen fallback are recorded.
 ### 8.4 After the spike
 
 The Eclipse client ships first; the VS Code client follows with its own
-spike (A1 to A8). `spike/eclipse-adt` can be deleted; `spike/vscode-adt`
-stays until the VS Code phase. Product work follows in
+spike (A1 to A8). `spike/eclipse-adt` and `spike/vscode-adt` can be
+deleted; `spike/vscode-adt-real` stays until the VS Code client ships.
+Product work follows in
 small slices, each planned and approved before code:
 
 1. Repository skeleton and CI, including the Tycho build of
@@ -856,7 +881,59 @@ Still to verify in ADT: what an EML MODIFY in a validation does at runtime
 
 ### VS Code (A1 to A8)
 
-Deferred until the Eclipse client ships.
+Environment: VS Code 1.151.1 on Windows x64, ADT for VS Code 1.2.1,
+extension host Node 24.22.3. Test objects: the synthetic draft BO with its
+behavior pool, data definition and tables in a local package. The spike
+extension ran the real `server.cjs` and flow map of `main` after #48, and
+logged what it saw (`spike/vscode-adt-real`, version 0.0.4).
+
+- **A1 Workspace URIs.** Each system is one workspace folder,
+  `abap:/repotree-v1/<dest>`, with a writable file system. Below it the
+  path follows the Explorer tree: `Local Objects ($TMP)/<package>/`, then
+  folders per object type (`Core Data Services/Behavior Definitions`,
+  `Core Data Services/Data Definitions`, `Source Code Library/Classes`,
+  `Dictionary/Database Tables`), then one folder per object. The
+  `System Library` sits beside `Local Objects`. Path segments are
+  percent-encoded. Core identifies the BDEF, the class includes and the
+  data definition from these URIs, with an empty scope.
+- **A2 Language IDs.** A BDEF opens as `plaintext`. ADT contributes
+  `abap`, `abap-signature`, `acds`, `ddic`, `abap-xslt` and `abap-sql`,
+  none for a BDEF. Class includes open as `abap`, data definitions as
+  `acds`, tables as `ddic`, all in text editors. Its only custom editor is
+  for feed entries.
+- **A3 File names.** The AFF names of 4.2: `.bdef.abdl`, `.clas.abap`,
+  `.clas.definitions.abap`, `.clas.implementations.abap`,
+  `.clas.macros.abap`, `.clas.testclasses.abap`, `.ddls.acds` and
+  `.tabl.ddic`, each with a `.json` file beside it. Not seen: a namespaced
+  object, the single `.clas.locals.abap`.
+- **A4 Reading what is not open.** `workspace.fs.readFile` reads the
+  includes of a class that is not open. A search from the folder of the
+  BDEF upwards found the class under the package folder after 11 folders,
+  in 1.1 to 2.6 s; one `readDirectory` takes 100 to 240 ms and one file
+  0.17 to 0.8 s, less when repeated. A first version that searched
+  breadth-first from the workspace folder, which also holds the System
+  Library, used its whole limit of 5 s. `workspace.findFiles` had not
+  answered after a minute. Not tested: a pool in another package or
+  outside the workspace.
+- **A5 ADT extension API.** `SAPSE.adt-vscode` exports nothing. RAP Lens
+  uses no ADT API in VS Code.
+- **A6 Coexistence.** Diagnostics and hover show beside ADT's own.
+  `didChange` arrives for unsaved edits in the BDEF and in a class include,
+  and every edit is followed by an analysis: RAP001, RAP002 and RAP003
+  appear and go away as the text changes. Hover answers in 1 to 5 ms.
+- **A7 Webview and navigation.** The flow map renders in a webview panel
+  beside the ADT editors, in light and dark themes. Links open the handler
+  method in the implementations include, the data definition and both
+  tables, and lines of the BDEF. With the default `preview`, a link
+  replaced the BDEF's preview tab and so closed the BDEF; with
+  `preview: false` every link opens its own tab.
+- **A8 Extension host.** Both extensions run in the local extension host,
+  without a remote. ADT declares `extensionKind: ["workspace"]`.
+
+Also seen: `rapLens/analyzed` (#47) arrives right after the diagnostics.
+A class include that is open and also read arrives under the URI of the
+open document, and the server leaves the read one out (#48): every handler
+shows once.
 
 ## 10. References
 
