@@ -2,7 +2,7 @@
   "name": "rap-lens",
   "displayName": "RAP Lens",
   "description": "See how an ABAP RAP business object behaves, inside ADT for VS Code: a flow map of determinations, validations, actions and side effects, plus RAP-specific lint. Read-only.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "nexform-consulting",
   "author": "Nexform Consulting",
   "private": true,

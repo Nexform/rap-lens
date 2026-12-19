@@ -1,6 +1,6 @@
 {
   "name": "@rap-lens/server",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "RAP Lens language server: diagnostics, hover and the flow map over core.",
   "license": "MIT",
