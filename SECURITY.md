@@ -42,7 +42,8 @@ release notes before installing it.
 
 - It reads source text that the IDE has open, the objects a behavior
   definition refers to through ABAP Development Tools with its session
-  (switchable in Eclipse under Window > Preferences > RAP Lens), or files
+  (switchable: in Eclipse under Window > Preferences > RAP Lens, in VS Code
+  with the setting `rapLens.readObjects`), or files
   of an abapGit folder given to the command line.
 - It opens no network connection and collects no telemetry.
 - It writes nothing to an SAP system and needs no SAP credentials.

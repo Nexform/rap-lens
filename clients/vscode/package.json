@@ -76,6 +76,11 @@
     "configuration": {
       "title": "RAP Lens",
       "properties": {
+        "rapLens.readObjects": {
+          "type": "boolean",
+          "default": true,
+          "description": "Read objects that are not open. RAP Lens reads the behavior pool, the projection views and the base behavior definition of an open behavior definition through ABAP Development Tools for VS Code, with your authorizations, or from the files of a local folder. It only reads. A change applies with the next Refresh of the RAP Flow Map."
+        },
         "rapLens.trace.server": {
           "type": "string",
           "enum": [

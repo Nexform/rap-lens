@@ -130,6 +130,7 @@ function workspaceTree(output: vscode.OutputChannel): FileTree<vscode.Uri> {
 /**
  * `rapLens/readObject` (4.3): the sources of an object, found in the workspace folder of the document
  * that needs it and read in parallel. Open documents are left out, the server has them with their edits.
+ * Nothing is read while the setting `rapLens.readObjects` is off, as with the preference in Eclipse.
  * Each request leaves one line in the output, with its time and folder listings.
  */
 async function readObject(
@@ -137,6 +138,10 @@ async function readObject(
   output: vscode.OutputChannel,
   { type, name, near }: ReadObjectParams,
 ): Promise<SourceFile[]> {
+  if (!vscode.workspace.getConfiguration("rapLens").get<boolean>("readObjects", true)) {
+    output.appendLine(`readObject ${type} ${name}: not read, the setting rapLens.readObjects is off`);
+    return [];
+  }
   const started = Date.now();
   const from = vscode.Uri.parse(near);
   const root = vscode.workspace.getWorkspaceFolder(from)?.uri;
