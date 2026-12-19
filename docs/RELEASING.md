@@ -108,7 +108,10 @@ again.
 3. Install RAP Lens from the Extensions view into VS Code once more.
 
 If one of the two publications fails, run the failed job again: each job
-publishes one build and does not depend on the other.
+publishes one build and does not depend on the other. In `publish-vscode` a
+registry that already has the version is skipped, so running the job again
+after the Marketplace has succeeded publishes only to Open VSX. GitHub runs
+a job again up to 30 days after the run.
 
 The workflow can be tried without publishing: run it with "Publish"
 switched off, with a tag or a branch as "ref". Such a run signs with the
