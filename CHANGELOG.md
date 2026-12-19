@@ -6,6 +6,10 @@ and both IDE clients.
 
 ## Unreleased
 
+- RAP Lens for ABAP Development Tools for VS Code, in development: findings
+  and hover on a behavior definition, with its behavior pool read from the
+  same system without being open. Also for local abapGit folders.
+
 ## 0.1.1 - 2026-12-17
 
 - The Eclipse update site is signed with the PGP key of Nexform

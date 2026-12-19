@@ -36,6 +36,16 @@ cd clients/eclipse && mvn verify
 
 The update site is then in `clients/eclipse/site/target/repository`.
 
+The VS Code extension is packaged with @vscode/vsce:
+
+```
+npm run build && npm run stage:vscode
+npm run package --workspace clients/vscode
+```
+
+The VSIX is then `clients/vscode/rap-lens-<version>.vsix`; VS Code installs
+it with Extensions > ... > Install from VSIX.
+
 ## Where a change belongs
 
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the design. In short:

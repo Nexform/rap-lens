@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { identifyDocument, isSourceOf } from "../src/index";
+import { identifyDocument, isLocalTypesInclude, isSourceOf } from "../src/index";
 
 describe("identifyDocument", () => {
   it("reads abapGit and ABAP file format names", () => {
@@ -52,5 +52,24 @@ describe("identifyDocument", () => {
       true,
     ]);
     expect(isSourceOf(adt, "BDEF", "zc_travel")).toBe(false);
+  });
+});
+
+describe("isLocalTypesInclude", () => {
+  it("accepts the includes with local types in both naming schemes", () => {
+    const folder = "abap:/repotree-v1/dest/Source%20Code%20Library/Classes/ZBP_TRAVEL";
+    expect(isLocalTypesInclude(`${folder}/zbp_travel.clas.definitions.abap`)).toBe(true);
+    expect(isLocalTypesInclude(`${folder}/zbp_travel.clas.implementations.abap`)).toBe(true);
+    expect(isLocalTypesInclude("src/%28dmo%29bp_travel.clas.locals.abap")).toBe(true);
+    expect(isLocalTypesInclude("src/#dmo#bp_travel.clas.locals_def.abap")).toBe(true);
+    expect(isLocalTypesInclude("C:\\repo\\src\\zbp_travel.clas.locals_imp.abap")).toBe(true);
+  });
+
+  it("rejects the other includes of a class and other files", () => {
+    for (const file of ["clas.abap", "clas.testclasses.abap", "clas.macros.abap", "clas.json"]) {
+      expect(isLocalTypesInclude(`src/zbp_travel.${file}`)).toBe(false);
+    }
+    expect(isLocalTypesInclude("src/zbp_travel.prog.implementations.abap")).toBe(false);
+    expect(isLocalTypesInclude("zr_travel.bdef.abdl")).toBe(false);
   });
 });

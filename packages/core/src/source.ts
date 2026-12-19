@@ -24,6 +24,7 @@ export interface DocumentIdentity {
 const BDEF_FILE = /^(.+)\.bdef\.(?:asbdef|abdl)$/;
 const CLASS_FILE = /^(.+)\.clas(?:\.[a-z_]+)?\.abap$/;
 const DDLS_FILE = /^(.+)\.ddls\.(?:asddls|acds)$/;
+const LOCAL_TYPES_FILE = /\.clas\.(?:definitions|implementations|locals|locals_def|locals_imp)\.abap$/;
 const ECLIPSE_BDEF_EXTENSIONS = new Set(["asbdef", "apbdef"]);
 
 /**
@@ -69,6 +70,15 @@ export function isSourceOf(identity: DocumentIdentity | undefined, type: LookupT
     (identity.type === type || (identity.type === "ABAP" && type !== "BDEF")) &&
     identity.names.includes(name.toLowerCase())
   );
+}
+
+/**
+ * True for a class include with local types, where the handler classes of a
+ * behavior pool live: `definitions` and `implementations` in ABAP file
+ * formats, `locals_def` and `locals_imp` in abapGit, or one `locals`.
+ */
+export function isLocalTypesInclude(uri: string): boolean {
+  return LOCAL_TYPES_FILE.test(decodeSegment(uri.replace(/\?.*$/, "").split(/[\\/]/).at(-1) ?? ""));
 }
 
 function decodeSegment(segment: string): string {

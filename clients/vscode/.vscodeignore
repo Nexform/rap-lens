@@ -1,0 +1,8 @@
+**
+!package.json
+!README.md
+!LICENSE
+!dist/extension.js
+!dist/THIRD-PARTY-NOTICES.txt
+!dist/server/server.cjs
+!dist/server/THIRD-PARTY-NOTICES.txt

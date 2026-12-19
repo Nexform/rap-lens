@@ -23,7 +23,7 @@ const expectVersion = (file, actual) => {
     problems.push(`${file}: version ${actual ?? "(none)"} differs from ${version}`);
   }
 };
-for (const file of files.filter((name) => /^packages\/[^/]+\/package\.json$/.test(name))) {
+for (const file of files.filter((name) => /^(packages\/[^/]+|clients\/vscode)\/package\.json$/.test(name))) {
   expectVersion(file, JSON.parse(readFileSync(file, "utf8")).version);
 }
 const eclipse = [
