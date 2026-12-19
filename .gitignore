@@ -4,3 +4,4 @@ target/
 *.vsix
 clients/eclipse/plugin/server/
 clients/eclipse/plugin/web/
+clients/vscode/LICENSE

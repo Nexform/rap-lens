@@ -12,7 +12,8 @@
     "node": ">=22"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "clients/vscode"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
@@ -22,7 +23,8 @@
     "format": "prettier --write .",
     "check": "node scripts/check-repo.mjs",
     "smoke": "node scripts/smoke-server.mjs",
-    "stage:eclipse": "node scripts/stage-eclipse.mjs"
+    "stage:eclipse": "node scripts/stage.mjs eclipse",
+    "stage:vscode": "node scripts/stage.mjs vscode"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

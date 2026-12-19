@@ -267,8 +267,12 @@ the path, so it does not depend on the names of the include files.
 The decisions below follow from spike A (A1 to A8 in 9).
 
 - vscode-languageclient starts `server.cjs` on the extension host's own
-  Node, so the developer needs no Node install.
-- Documents are selected by file name, in both naming schemes of 4.2:
+  Node, so the developer needs no Node install. The extension activates
+  after startup and starts the server with the first BDEF that opens, as
+  the Eclipse client does. It has no `workspaceContains` activation: that
+  would have VS Code search the file system of ADT for VS Code.
+- Documents are selected by file name, in both naming schemes of 4.2, in
+  the `abap` file system of ADT for VS Code and in local files:
   `*.bdef.abdl` and `*.bdef.asbdef`, `*.clas*.abap`, `*.ddls.acds` and
   `*.ddls.asddls`. ADT for VS Code has no language ID for a BDEF and opens
   it as `plaintext` (A2), so a selector by language would miss it.
@@ -291,8 +295,11 @@ The decisions below follow from spike A (A1 to A8 in 9).
   opened with one click sits in a preview tab, which the next preview
   would replace and close (A7). A link to an object finds its file the
   same way as `rapLens/readObject`.
-- All host-specific URI and naming logic sits in one module. ADT for VS
-  Code is young (first release June 2026) and may change it.
+- All host-specific URI and naming logic sits in one module,
+  `src/objects.ts`, which works on a small file tree interface so that its
+  tests run without VS Code. Which files hold the local types of a class is
+  naming of 4.2 and lives in core (`isLocalTypesInclude`). ADT for VS Code
+  is young (first release June 2026) and may change its folders.
 
 ### 4.7 clients/eclipse
 
@@ -366,7 +373,10 @@ The decisions below follow from spike A (A1 to A8 in 9).
   identical server and UI code.
 - CI on every pull request: check, lint, test and build, then `mvn verify`
   in `clients/eclipse` to build the p2 site, which is kept as a workflow
-  artifact. The VSIX build with @vscode/vsce joins with the VS Code client.
+  artifact. The same job that builds the packages stages the server into
+  `clients/vscode` and packages the VSIX with @vscode/vsce, on Linux and
+  Windows; the Linux run checks what the VSIX contains and keeps it as a
+  workflow artifact. `scripts/stage.mjs` stages for both clients.
 - One SemVer version for all packages and both clients, and one
   CHANGELOG.md. Publishing is done by the maintainer; the steps are in
   `docs/RELEASING.md`.
