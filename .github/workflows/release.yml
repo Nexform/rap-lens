@@ -1,8 +1,8 @@
 # Builds a release from its tag and, on request, publishes it: a draft GitHub release with the update site as
-# a zip file and the VS Code extension as a VSIX, then, after the maintainer has approved the "github-pages"
-# environment, the update site on GitHub Pages. The maintainer publishes the tested VSIX to the Visual
-# Studio Marketplace and Open VSX. Only the maintainer starts this workflow; the steps are in
-# docs/RELEASING.md.
+# a zip file and the VS Code extension as a VSIX; then, after the maintainer has tested both and approved
+# the environments, the update site on GitHub Pages ("github-pages") and the VSIX on the Visual Studio
+# Marketplace and Open VSX ("vscode-marketplaces"). Only the maintainer starts this workflow; the steps are
+# in docs/RELEASING.md.
 #
 # A run started by the maintainer signs the update site with the PGP key of Nexform Consulting, from the
 # environment "release-signing"; a pull request signs it with a throwaway key and never sees that secret.
@@ -235,3 +235,38 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.ref }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+
+  # Publishes the VSIX of the draft, the file the maintainer tested, unchanged. Both registries trust this
+  # workflow in this environment (trusted publishing) and take a short-lived OIDC token of GitHub Actions:
+  # no publishing token is stored anywhere. The maintainer is the required reviewer of the environment.
+  publish-vscode:
+    needs: [build, draft-release]
+    runs-on: ubuntu-latest
+    environment: vscode-marketplaces
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      # vsce and ovsx at the versions of the lockfile. No install scripts run in a job that can get an
+      # OIDC token.
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+      - name: Publish to the Visual Studio Marketplace
+        shell: bash
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: npx vsce publish --oidc --packagePath "rap-lens-vscode-$VERSION.vsix"
+      - name: Publish to Open VSX
+        shell: bash
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: npx ovsx publish "rap-lens-vscode-$VERSION.vsix" --trusted-publishing
