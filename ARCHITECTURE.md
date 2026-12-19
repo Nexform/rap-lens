@@ -412,9 +412,12 @@ The decisions below follow from spike A (A1 to A8 in 9).
   `scripts/check-p2-signatures.mjs` checks the signatures in both.
 - The same run packages the VS Code extension and attaches it to the draft
   release as `rap-lens-vscode-x.y.z.vsix`; the notes give the SHA-256 of
-  both files. After testing it, the maintainer publishes that file
-  unchanged to the Visual Studio Marketplace and Open VSX with vsce and
-  ovsx.
+  both files. After the maintainer has tested it and approved the
+  environment `vscode-marketplaces`, the job `publish-vscode` publishes
+  that file unchanged to the Visual Studio Marketplace (vsce) and to Open
+  VSX (ovsx). Both registries trust this workflow in this environment
+  (trusted publishing): they take a short-lived OIDC token of GitHub
+  Actions, and no publishing token is stored anywhere.
 
 ## 7. Invariants and how they are enforced
 

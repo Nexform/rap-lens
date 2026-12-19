@@ -32,9 +32,12 @@ publishers.
 If the key is ever replaced, this section says so, and the old key is
 revoked on keys.openpgp.org.
 
-The VS Code extension is signed by the Visual Studio Marketplace when it
-is published there, and VS Code checks that signature when it installs
-from the Marketplace. The file `rap-lens-vscode-<version>.vsix` of a GitHub
+The VS Code extension is published by the release workflow, after the
+maintainer's approval, through trusted publishing: the Visual Studio
+Marketplace and Open VSX accept it only from that workflow, and no
+publishing token exists. The Marketplace signs the extension when it is
+published there, and VS Code checks that signature when it installs from
+the Marketplace. The file `rap-lens-vscode-<version>.vsix` of a GitHub
 release is the same package; compare its SHA-256 with the one in the
 release notes before installing it.
 
