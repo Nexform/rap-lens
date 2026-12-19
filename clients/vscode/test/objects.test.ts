@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { holdsSource, ObjectFinder, type Entry, type FileTree } from "../src/objects";
 
+const parentOf = (location: string) => location.slice(0, Math.max(1, location.lastIndexOf("/")));
+
+interface Timing {
+  /** How long a listing takes. */
+  listingMs?: number;
+  /**
+   * As ADT for VS Code after a reload: a folder below `/sys` whose parent has not been listed yet
+   * fails after this time.
+   */
+  unshownMs?: number;
+}
+
 /** A folder tree of paths like `/sys/pkg/x.abap`, with a clock that each listing moves on. */
-function tree(paths: string[], listingMs = 10) {
+function tree(paths: string[], { listingMs = 10, unshownMs }: Timing = {}) {
   const folders = new Map<string, Map<string, boolean>>();
   for (const file of paths) {
     const parts = file.split("/").slice(1);
@@ -14,17 +26,23 @@ function tree(paths: string[], listingMs = 10) {
     });
   }
   const clock = { now: 0, listings: [] as string[] };
+  const listed = new Set<string>();
   const fileTree: FileTree<string> = {
     list: (folder) => {
-      clock.now += listingMs;
       clock.listings.push(folder);
+      if (unshownMs !== undefined && folder !== "/sys" && !listed.has(parentOf(folder))) {
+        clock.now += unshownMs;
+        return Promise.reject(new Error(`EntryNotFound ${folder}`));
+      }
+      clock.now += listingMs;
+      listed.add(folder);
       const entries = folders.get(folder);
       return entries
         ? Promise.resolve([...entries].map(([name, folder]): Entry => ({ name, folder })))
         : Promise.reject(new Error(`no folder ${folder}`));
     },
     child: (folder, name) => (folder === "/" ? `/${name}` : `${folder}/${name}`),
-    parent: (location) => location.slice(0, Math.max(1, location.lastIndexOf("/"))),
+    parent: parentOf,
     key: (location) => location,
   };
   const limits = { timeMs: 5000, depth: 6, listingMs: 30_000, now: () => clock.now };
@@ -65,64 +83,109 @@ describe("holdsSource", () => {
   });
 });
 
+const BDEF_FOLDER = parentOf(BDEF);
+
 describe("ObjectFinder", () => {
   it("finds the behavior pool in the package of the BDEF, before the System Library", async () => {
     const { finder, clock } = tree(ADT);
-    const files = await finder.find(BDEF, "/sys", classOf("CLAS", "zbp_travel"));
-    expect(files).toEqual([
+    const found = await finder.find(BDEF, "/sys", classOf("CLAS", "zbp_travel"));
+    expect(found.files).toEqual([
       `${CLASS}/zbp_travel.clas.definitions.abap`,
       `${CLASS}/zbp_travel.clas.implementations.abap`,
     ]);
     expect(clock.listings.some((folder) => folder.includes("System Library"))).toBe(false);
+    expect(found.listed).toBe(clock.listings.length);
+    expect(found.slowestMs).toBe(10);
+  });
+
+  it("lists the folders from the workspace folder down first, as ADT for VS Code needs", async () => {
+    const { finder, clock } = tree(ADT, { unshownMs: 25_000 });
+    const found = await finder.find(BDEF, "/sys", classOf("CLAS", "zbp_travel"));
+    expect(found.files).toHaveLength(2);
+    expect(clock.listings.slice(0, 6)).toEqual([
+      "/sys",
+      "/sys/Local Objects ($TMP)",
+      PACKAGE,
+      `${PACKAGE}/Core Data Services`,
+      `${PACKAGE}/Core Data Services/Behavior Definitions`,
+      BDEF_FOLDER,
+    ]);
+    expect(found.slowestMs).toBe(10);
   });
 
   it("finds a data definition two levels above the BDEF and lists no folder twice", async () => {
     const { finder, clock } = tree(ADT);
-    const files = await finder.find(BDEF, "/sys", (fileName) => holdsSource(fileName, "DDLS", "zr_travel"));
-    expect(files).toEqual([`${PACKAGE}/Core Data Services/Data Definitions/ZR_TRAVEL/zr_travel.ddls.acds`]);
+    const found = await finder.find(BDEF, "/sys", (fileName) => holdsSource(fileName, "DDLS", "zr_travel"));
+    expect(found.files).toEqual([
+      `${PACKAGE}/Core Data Services/Data Definitions/ZR_TRAVEL/zr_travel.ddls.acds`,
+    ]);
+    expect(new Set(clock.listings).size).toBe(clock.listings.length);
+  });
+
+  it("lists each folder once for searches that run at the same time", async () => {
+    const { finder, clock } = tree(ADT);
+    const [pool, entity] = await Promise.all([
+      finder.find(BDEF, "/sys", classOf("CLAS", "zbp_travel")),
+      finder.find(BDEF, "/sys", (fileName) => holdsSource(fileName, "DDLS", "zr_travel")),
+    ]);
+    expect(pool.files).toHaveLength(2);
+    expect(entity.files).toHaveLength(1);
     expect(new Set(clock.listings).size).toBe(clock.listings.length);
   });
 
   it("finds the includes next to the BDEF in an abapGit folder", async () => {
     const { finder } = tree(["/repo/src/zr_travel.bdef.asbdef", "/repo/src/zbp_travel.clas.locals_imp.abap"]);
-    expect(
-      await finder.find("/repo/src/zr_travel.bdef.asbdef", "/repo", classOf("CLAS", "zbp_travel")),
-    ).toEqual(["/repo/src/zbp_travel.clas.locals_imp.abap"]);
+    const found = await finder.find(
+      "/repo/src/zr_travel.bdef.asbdef",
+      "/repo",
+      classOf("CLAS", "zbp_travel"),
+    );
+    expect(found.files).toEqual(["/repo/src/zbp_travel.clas.locals_imp.abap"]);
   });
 
   it("does not leave the workspace folder of the BDEF", async () => {
     const { finder, clock } = tree([BDEF, "/other/zbp_travel.clas.implementations.abap"]);
-    expect(await finder.find(BDEF, "/sys", classOf("CLAS", "zbp_travel"))).toEqual([]);
+    expect((await finder.find(BDEF, "/sys", classOf("CLAS", "zbp_travel"))).files).toEqual([]);
     expect(clock.listings.some((folder) => folder.startsWith("/other"))).toBe(false);
   });
 
   it("searches only the folder of the BDEF when it is in no workspace folder", async () => {
     const { finder, clock } = tree(ADT);
-    expect(await finder.find(BDEF, undefined, classOf("CLAS", "zbp_travel"))).toEqual([]);
-    expect(clock.listings).toEqual([`${PACKAGE}/Core Data Services/Behavior Definitions/ZR_TRAVEL`]);
+    expect((await finder.find(BDEF, undefined, classOf("CLAS", "zbp_travel"))).files).toEqual([]);
+    expect(clock.listings).toEqual([BDEF_FOLDER]);
   });
 
-  it("gives up at the time limit", async () => {
-    const { finder, clock } = tree(ADT, 1000);
-    expect(await finder.find(BDEF, "/sys", classOf("CLAS", "zcl_not_there"))).toEqual([]);
-    expect(clock.listings.length).toBe(5);
+  it("ends the search at a folder above the BDEF that cannot be listed", async () => {
+    const { finder, clock } = tree(ADT);
+    const found = await finder.find("/sys/Gone/zpkg/x.bdef.abdl", "/sys", classOf("CLAS", "zbp_travel"));
+    expect(found.files).toEqual([]);
+    expect(clock.listings).toEqual(["/sys", "/sys/Gone"]);
+  });
+
+  it("counts the time limit from the end of the walk down", async () => {
+    const slow = tree(ADT, { listingMs: 1000 });
+    expect((await slow.finder.find(BDEF, "/sys", classOf("CLAS", "zbp_travel"))).files).toHaveLength(2);
+    expect(slow.clock.listings.length).toBeGreaterThan(5);
+    const { finder, clock } = tree(ADT, { listingMs: 1000 });
+    expect((await finder.find(BDEF, "/sys", classOf("CLAS", "zcl_not_there"))).files).toEqual([]);
+    expect(clock.listings.length).toBe(6 + 5);
   });
 
   it("reuses folder listings for a while, then lists again", async () => {
     const { finder, clock } = tree(ADT);
     await finder.find(BDEF, "/sys", classOf("CLAS", "zbp_travel"));
     const first = clock.listings.length;
-    await finder.find(BDEF, "/sys", classOf("CLAS", "zbp_travel"));
+    expect((await finder.find(BDEF, "/sys", classOf("CLAS", "zbp_travel"))).listed).toBe(0);
     expect(clock.listings.length).toBe(first);
     clock.now += 60_000;
     await finder.find(BDEF, "/sys", classOf("CLAS", "zbp_travel"));
     expect(clock.listings.length).toBe(2 * first);
   });
 
-  it("treats a folder that cannot be listed as empty and lists it again next time", async () => {
+  it("lists a folder that could not be listed again next time", async () => {
     const { finder, clock } = tree(ADT);
     const missing = `${PACKAGE}/Gone/x.bdef.abdl`;
-    expect(await finder.find(missing, `${PACKAGE}/Gone`, classOf("CLAS", "zbp_travel"))).toEqual([]);
+    expect((await finder.find(missing, `${PACKAGE}/Gone`, classOf("CLAS", "zbp_travel"))).files).toEqual([]);
     await finder.find(missing, `${PACKAGE}/Gone`, classOf("CLAS", "zbp_travel"));
     expect(clock.listings.filter((folder) => folder === `${PACKAGE}/Gone`)).toHaveLength(2);
   });

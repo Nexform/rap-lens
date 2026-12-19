@@ -77,30 +77,38 @@ function workspaceTree(output: vscode.OutputChannel): FileTree<vscode.Uri> {
 /**
  * `rapLens/readObject` (4.3): the sources of an object, found in the workspace folder of the document
  * that needs it and read in parallel. Open documents are left out, the server has them with their edits.
+ * Each request leaves one line in the output, with its time and folder listings.
  */
 async function readObject(
   finder: ObjectFinder<vscode.Uri>,
   output: vscode.OutputChannel,
   { type, name, near }: ReadObjectParams,
 ): Promise<SourceFile[]> {
+  const started = Date.now();
   const from = vscode.Uri.parse(near);
   const root = vscode.workspace.getWorkspaceFolder(from)?.uri;
-  const files = await finder.find(from, root, (fileName) => holdsSource(fileName, type, name));
+  const found = await finder.find(from, root, (fileName) => holdsSource(fileName, type, name));
   const open = new Set(vscode.workspace.textDocuments.map((document) => document.uri.toString()));
   const decoder = new TextDecoder();
   const reads = await Promise.allSettled(
-    files
+    found.files
       .filter((file) => !open.has(file.toString()))
       .map(async (file) => ({
         uri: file.toString(),
         text: decoder.decode(await vscode.workspace.fs.readFile(file)),
       })),
   );
-  return reads.flatMap((read) => {
+  const sources = reads.flatMap((read) => {
     if (read.status === "fulfilled") {
       return [read.value];
     }
     output.appendLine(`Cannot read a source of ${type} ${name}: ${String(read.reason)}`);
     return [];
   });
+  output.appendLine(
+    `readObject ${type} ${name}: ${Date.now() - started} ms, files found ${found.files.length}, ` +
+      `read ${sources.length}, folders listed ${found.listed}, slowest listing ${found.slowestMs} ms` +
+      (root ? "" : ", in no workspace folder"),
+  );
+  return sources;
 }
