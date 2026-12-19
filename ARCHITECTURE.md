@@ -1,11 +1,10 @@
 # RAP Lens architecture
 
 Status: sections 1 to 7 describe the design. Core, server, webview, CLI and
-the Eclipse client are built as described; the VS Code client is not built
-yet. Section 8 is the host spike plan and section 9 records its results.
-The Eclipse spike (B1 to B9) has been run; the VS Code spike (A1 to A8) runs
-after the Eclipse client ships. Everything still marked "open (Ax)" is
-decided by that spike, not before it.
+both clients are built as described; the Eclipse client is released, the
+VS Code client is in preview. Section 8 is the host spike plan and section
+9 records its results: the Eclipse spikes (B1 to B9, C1 to C7), the VS
+Code spike (A1 to A8) and the end-to-end tests of both clients.
 
 ## 1. What RAP Lens is
 
@@ -391,7 +390,9 @@ The decisions below follow from spike A (A1 to A8 in 9).
   artifact. The same job that builds the packages stages the server into
   `clients/vscode` and packages the VSIX with @vscode/vsce, on Linux and
   Windows; the Linux run checks what the VSIX contains and keeps it as a
-  workflow artifact. `scripts/stage.mjs` stages for both clients.
+  workflow artifact. `scripts/stage.mjs` stages for both clients, and
+  `scripts/check-package.mjs` checks what the VSIX and the update site
+  contain, in CI and in the release.
 - One SemVer version for all packages and both clients, and one
   CHANGELOG.md. Publishing is done by the maintainer; the steps are in
   `docs/RELEASING.md`.
@@ -406,6 +407,11 @@ The decisions below follow from spike A (A1 to A8 in 9).
   with the PGP key of Nexform Consulting (`tycho-gpg-plugin`, profile
   `sign`); pull requests sign with a throwaway key, and
   `scripts/check-p2-signatures.mjs` checks the signatures in both.
+- The same run packages the VS Code extension and attaches it to the draft
+  release as `rap-lens-vscode-x.y.z.vsix`; the notes give the SHA-256 of
+  both files. After testing it, the maintainer publishes that file
+  unchanged to the Visual Studio Marketplace and Open VSX with vsce and
+  ovsx.
 
 ## 7. Invariants and how they are enforced
 
@@ -969,6 +975,29 @@ until the BDEF closes. The same BDEF opened from the Explorer found its
 pool. So the client lists the folders from the workspace folder down
 before it searches (4.6). With that (#51), the same reload found the pool
 in 1.7 s: 13 folders listed, the slowest in 259 ms.
+
+### End-to-end test of the VS Code client
+
+Run by the maintainer on the system of spike A, on the synthetic draft BO,
+with the client of #50 to #52 and only the behavior definition open:
+
+- Hover over an element of the BDEF names its phase, trigger, handler and
+  what runs it. The handler is linked without the class being open, also
+  after Developer: Reload Window with only the BDEF open (#51).
+- RAP001, RAP002 and RAP003 appear on unsaved edits of the BDEF and of the
+  local implementations, and go away with undo.
+- Show RAP Flow Map, on the title bar of the editor, opens the map beside
+  the editor. The map refreshes after each edit and with Refresh.
+- Links open in tabs of their own beside the BDEF, which stays open: a
+  handler method, the data definition, both tables, the class in the
+  header of the entity, and lines of the BDEF.
+- The map stays on its BDEF when a class editor becomes active, follows a
+  change between the light and the dark theme, and can be closed and
+  opened again.
+
+Not covered yet in VS Code: a namespaced object, a projection, and a
+behavior pool in another package. A release repeats these checks with the
+VSIX of the draft release.
 
 ## 10. References
 

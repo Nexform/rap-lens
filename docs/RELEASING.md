@@ -12,6 +12,11 @@ What a release publishes:
 - A GitHub release with the changelog section and the same update site as
   `rap-lens-eclipse-site-x.y.z.zip`, for machines that cannot reach the
   address above and for going back to an older version.
+- On the same GitHub release, the VS Code extension as
+  `rap-lens-vscode-x.y.z.vsix`. The maintainer publishes this file, after
+  testing it, to the Visual Studio Marketplace and to Open VSX.
+
+The release notes end with the SHA-256 of both files.
 
 ## Once, before the first release
 
@@ -28,11 +33,22 @@ What a release publishes:
 5. The signing key, see "The signing key" below: create it, add it to the
    environment `release-signing`, and put its fingerprint into
    `release.yml` (`SIGNING_KEY_FINGERPRINT`), README.md and SECURITY.md.
+6. Visual Studio Marketplace: at https://marketplace.visualstudio.com/manage
+   create the publisher with the ID `nexform`, the `publisher` of
+   `clients/vscode/package.json`, and the name "Nexform Consulting", as in
+   Eclipse. Publishing needs a personal access token of Azure DevOps
+   (dev.azure.com > User settings > Personal access tokens, organization
+   "All accessible organizations", scope Marketplace > Manage);
+   `npx @vscode/vsce login nexform` keeps it on the maintainer's machine.
+7. Open VSX: sign in at https://open-vsx.org with GitHub, connect the
+   Eclipse account on the profile page and sign the Open VSX Publisher
+   Agreement there, create an access token, and create the namespace:
+   `npx ovsx create-namespace nexform -p <token>`.
 
 ## 1. Prepare the release pull request
 
 1. Set the new version in `package.json`, in every
-   `packages/*/package.json`, in
+   `packages/*/package.json`, in `clients/vscode/package.json`, in
    `clients/eclipse/plugin/META-INF/MANIFEST.MF` (`x.y.z.qualifier`),
    `clients/eclipse/feature/feature.xml` (`x.y.z.qualifier`) and the four
    `pom.xml` files of `clients/eclipse` (`x.y.z-SNAPSHOT`; the modules name
@@ -48,8 +64,9 @@ What a release publishes:
 2. Actions > release > Run workflow, from the branch `main`, with the tag
    as "ref" and "Publish" switched on. The run builds from the tag, signs
    the update site, checks that the plug-in and the feature carry valid
-   signatures of the key in `SIGNING_KEY_FINGERPRINT`, and creates a draft
-   GitHub release with the zip file. Then it waits at the job `publish`.
+   signatures of the key in `SIGNING_KEY_FINGERPRINT`, packages the VS Code
+   extension, checks what both contain, and creates a draft GitHub release
+   with the zip file and the VSIX. Then it waits at the job `publish`.
 3. Download the zip file from the draft release and install it into a
    clean Eclipse with ADT: Help > Install New Software > Add > Archive.
    Eclipse asks whether to trust the key of Nexform Consulting: check that
@@ -58,6 +75,10 @@ What a release publishes:
    [ARCHITECTURE.md](../ARCHITECTURE.md): markers on unsaved edits, the flow
    map with linked handlers and only the behavior definition open,
    navigation into the BDEF, the class and a table.
+5. Download the VSIX from the draft release and install it into VS Code
+   with ABAP Development Tools for VS Code: Extensions > ... > Install from
+   VSIX, after uninstalling any other RAP Lens. Run the checks of
+   "End-to-end test of the VS Code client" in ARCHITECTURE.md.
 
 Nothing is released that has not passed this test on a real system. If it
 fails, reject the run, delete the draft release and the tag, fix, and start
@@ -70,6 +91,18 @@ again.
    answers, and publishes the draft release.
 2. Install once more, this time from
    `https://nexform.github.io/rap-lens/updates/`, into a clean Eclipse.
+3. Publish the VSIX that was tested, from the folder where it was
+   downloaded:
+
+   ```
+   npx @vscode/vsce publish --packagePath rap-lens-vscode-x.y.z.vsix
+   npx ovsx publish rap-lens-vscode-x.y.z.vsix -p <token>
+   ```
+
+   Both take the file as it is, so what is published is what was tested;
+   its SHA-256 is in the release notes. The Marketplace checks a new
+   version before it appears, which can take a few minutes.
+4. Install RAP Lens from the Extensions view into VS Code once more.
 
 The workflow can be tried without publishing: run it with "Publish"
 switched off, with a tag or a branch as "ref". Such a run signs with the
@@ -153,9 +186,22 @@ Notes for the listing text:
   is in SECURITY.md.
 - RAP Lens is not affiliated with SAP.
 
-## 5. After the release
+## 5. Visual Studio Marketplace and Open VSX listings
+
+The listing page on both is `clients/vscode/README.md`, with the icon
+`clients/vscode/images/icon.png`; its texts follow the Eclipse listing. The
+image of the README is loaded from `main` on GitHub. `package.json` marks
+the extension as a preview (`"preview": true`), turns off the questions
+of the Marketplace (`"qna": false`) in favor of the GitHub issues, and
+names the publisher `nexform`, whose name on the Marketplace is "Nexform
+Consulting". Check per release that the README still matches what the
+release does.
+
+## 6. After the release
 
 - Set the solution version of the Marketplace listing to the new version
   (section 4), then install once from Help > Eclipse Marketplace into a
   clean Eclipse.
+- Check the pages of the extension on the Visual Studio Marketplace and on
+  Open VSX (section 5).
 - Close the milestone and answer the issues that the release fixes.

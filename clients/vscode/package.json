@@ -1,11 +1,24 @@
 {
   "name": "rap-lens",
   "displayName": "RAP Lens",
-  "description": "Flow map and RAP-specific lint for ABAP RAP business objects in ABAP Development Tools for VS Code.",
+  "description": "See how an ABAP RAP business object behaves, inside ADT for VS Code: a flow map of determinations, validations, actions and side effects, plus RAP-specific lint. Read-only.",
   "version": "0.1.1",
   "publisher": "nexform",
+  "author": "Nexform Consulting",
   "private": true,
   "license": "MIT",
+  "icon": "images/icon.png",
+  "preview": true,
+  "pricing": "Free",
+  "galleryBanner": {
+    "color": "#1e1f22",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/Nexform/rap-lens#readme",
+  "bugs": {
+    "url": "https://github.com/Nexform/rap-lens/issues"
+  },
+  "qna": false,
   "repository": {
     "type": "git",
     "url": "https://github.com/Nexform/rap-lens.git",
@@ -20,9 +33,17 @@
   ],
   "keywords": [
     "abap",
+    "abap rap",
     "rap",
+    "restful application programming",
+    "abap cloud",
+    "s/4hana",
+    "sap",
+    "adt",
+    "behavior definition",
     "bdef",
-    "sap"
+    "lint",
+    "static analysis"
   ],
   "activationEvents": [
     "onStartupFinished"

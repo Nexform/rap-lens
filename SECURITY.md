@@ -32,13 +32,24 @@ publishers.
 If the key is ever replaced, this section says so, and the old key is
 revoked on keys.openpgp.org.
 
+The VS Code extension is signed by the Visual Studio Marketplace when it
+is published there, and VS Code checks that signature when it installs
+from the Marketplace. The file `rap-lens-vscode-<version>.vsix` of a GitHub
+release is the same package; compare its SHA-256 with the one in the
+release notes before installing it.
+
 ## What RAP Lens does and does not do
 
-- It reads source text that the IDE has already opened, or files of an
-  abapGit folder given to the command line.
+- It reads source text that the IDE has open, the objects a behavior
+  definition refers to through ABAP Development Tools with its session
+  (switchable in Eclipse under Window > Preferences > RAP Lens), or files
+  of an abapGit folder given to the command line.
 - It opens no network connection and collects no telemetry.
 - It writes nothing to an SAP system and needs no SAP credentials.
-- In Eclipse it starts one local Node.js process, the language server, and
-  talks to it over standard input and output.
+- It starts one local Node.js process, the language server, and talks to
+  it over standard input and output: in Eclipse with the Node.js embedder
+  of Wild Web Developer, in VS Code with the Node.js of VS Code.
+- In VS Code the flow map is a webview whose content security policy lets
+  only its own script and style run and loads nothing.
 
 A report is welcome for anything that breaks one of these statements.
