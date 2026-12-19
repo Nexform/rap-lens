@@ -293,7 +293,10 @@ The decisions below follow from spike A (A1 to A8 in 9).
   reads only the local definitions and implementations of a class, in
   parallel, leaves out what is open, and keeps folder listings for a short
   time. Each request leaves one line in the output RAP Lens, with its time
-  and folder listings.
+  and folder listings. The setting `rapLens.readObjects` switches reading
+  off, as the preference in Eclipse does (4.7); the server then sees
+  nothing that is not open, and links of the flow map still open objects,
+  since they follow a click.
 - The flow map is a webview panel beside the editors, opened by the
   command Show RAP Flow Map, also on the title bar of a BDEF editor. It
   shows the page of packages/webview, inlined with a nonce for its one

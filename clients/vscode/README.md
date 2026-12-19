@@ -52,6 +52,10 @@ class, a data definition, a table.
 - A source that is open in an editor is taken from the editor, with its
   unsaved changes. What is not open is read once per behavior definition
   and again with "Refresh" in the map.
+- To switch reading off: the setting `rapLens.readObjects` (Settings >
+  RAP Lens > Read Objects), applied with the next "Refresh". Handler
+  methods are then linked when the local types of the behavior pool are
+  open. A click on the map still opens the object it names.
 
 ## If something does not work
 
