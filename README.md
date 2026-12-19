@@ -13,15 +13,16 @@ RAP Lens shows how an ABAP RAP business object behaves, inside the IDE.
   [docs/rules](docs/rules).
 
 It is read-only: it writes nothing to SAP, has no telemetry, needs no SAP
-credentials of its own and installs nothing in the backend. In Eclipse
-it reads what a behavior definition refers to through the session of ABAP
-Development Tools; see [What RAP Lens reads](#what-rap-lens-reads). RAP Lens
-is an open-source project by Nexform Consulting and is not affiliated with
-SAP.
+credentials of its own and installs nothing in the backend. It reads what a
+behavior definition refers to through ABAP Development Tools, with its
+session; see [What RAP Lens reads](#what-rap-lens-reads) for Eclipse and
+[for VS Code](#what-rap-lens-reads-in-vs-code). RAP Lens is an open-source
+project by Nexform Consulting and is not affiliated with SAP.
 
 Status: the Eclipse client is released and listed on the
 [Eclipse Marketplace](https://marketplace.eclipse.org/content/rap-lens). The
-client for ABAP Development Tools for VS Code follows.
+client for ABAP Development Tools for VS Code is in preview; its first
+release is 0.2.0.
 
 ## What the flow map shows
 
@@ -44,11 +45,12 @@ client for ABAP Development Tools for VS Code follows.
   names, its characteristics (readonly, mandatory, ...), the determinations
   and validations it triggers, and the handlers that write it.
 - **Entity characteristics**: the data definition, locking, ETags,
-  authorization and tables. In Eclipse the data definition, a table and the
+  authorization and tables. The data definition, a table and the
   implementation class in the header of the entity open in their own
   editors. Every other characteristic leads to its place in the behavior
-  definition, with the name it refers to selected; from there F3 opens the
-  field or the association.
+  definition, with the name it refers to selected; from there the
+  navigation of the IDE leads on, in Eclipse F3 to the field or the
+  association.
 - **Projections**: what a projection behavior definition exposes with `use`,
   where it augments, and what it leaves out of its base. The comparison
   needs the projection view (data definition) and the base behavior
@@ -134,6 +136,50 @@ unresolved until they are open in an editor.
 - Errors are written to the Eclipse error log (Window > Show View > Error
   Log) with the prefix "RAP Lens".
 
+## VS Code with ABAP Development Tools
+
+Requirements: VS Code 1.95 or later and ABAP Development Tools for VS Code,
+which you install from SAP. A local abapGit folder works without it.
+
+![A behavior definition in ABAP Development Tools for VS Code with its flow map beside it.](docs/images/flow-map-vscode.png)
+
+1. In the Extensions view, search for "RAP Lens" by Nexform Consulting and
+   press Install. RAP Lens is on the Visual Studio Marketplace and on Open
+   VSX, for editors that install from there. On a machine that reaches
+   neither, download `rap-lens-vscode-<version>.vsix` from the
+   [releases](https://github.com/Nexform/rap-lens/releases), compare its
+   SHA-256 with the one in the release notes, and choose Extensions > ... >
+   Install from VSIX. The language server runs on the Node.js of VS Code
+   itself.
+2. Open a behavior definition. Findings appear in the Problems view and in
+   the editor, also for text that is not saved yet, and hovering over an
+   element explains it.
+3. Open the map with "Show RAP Flow Map" on the title bar of the editor, or
+   in the Command Palette. The map opens beside the editor and follows the
+   behavior definition in the active editor.
+
+A link opens its target in a tab of its own, beside the behavior definition:
+a handler method in the local types of its class, an element of the base
+behavior definition, a table, a data definition.
+
+### What RAP Lens reads in VS Code
+
+- The same objects as in Eclipse: the local types of the behavior pool and,
+  for a projection, its projection views and the base behavior definition.
+- Through the file system of ABAP Development Tools for VS Code, with its
+  session and your authorizations: RAP Lens lists the folders of the system
+  from the package of the behavior definition, as the Explorer does, and
+  reads the files it needs. It has no credentials and no connection of its
+  own.
+- A source that is open in an editor is taken from the editor, with its
+  unsaved changes. What is not open is read once per behavior definition
+  and again with "Refresh" in the map.
+
+If something does not work, View > Output, channel "RAP Lens", shows one
+line per object read, with its time, and any error. The setting
+`rapLens.trace.server` adds the messages between VS Code and the language
+server.
+
 ## Command line
 
 The same analysis runs on an abapGit folder, for example in a pipeline:
@@ -183,6 +229,13 @@ npm run build && npm run stage:eclipse
 cd clients/eclipse && mvn verify
 ```
 
+The VS Code extension is packaged with vsce:
+
+```
+npm run build && npm run stage:vscode
+npm run package --workspace clients/vscode
+```
+
 ## Security and privacy
 
 RAP Lens opens no network connection, collects no telemetry and writes
@@ -197,4 +250,4 @@ The language server and the command line tool are bundles that include
 third-party packages, all under the MIT license. Their notices are
 generated with every build and ship next to each bundle as
 `THIRD-PARTY-NOTICES.txt`; in the Eclipse plug-in the file is in the
-`server` folder.
+`server` folder, in the VS Code extension in `dist` and `dist/server`.

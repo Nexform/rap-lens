@@ -1,6 +1,8 @@
 # Builds a release from its tag and, on request, publishes it: a draft GitHub release with the update site as
-# a zip file, then, after the maintainer has approved the "github-pages" environment, the update site on
-# GitHub Pages. Only the maintainer starts this workflow; the steps are in docs/RELEASING.md.
+# a zip file and the VS Code extension as a VSIX, then, after the maintainer has approved the "github-pages"
+# environment, the update site on GitHub Pages. The maintainer publishes the tested VSIX to the Visual
+# Studio Marketplace and Open VSX. Only the maintainer starts this workflow; the steps are in
+# docs/RELEASING.md.
 #
 # A run started by the maintainer signs the update site with the PGP key of Nexform Consulting, from the
 # environment "release-signing"; a pull request signs it with a throwaway key and never sees that secret.
@@ -24,6 +26,7 @@ on:
       - clients/eclipse/site/pages/**
       - clients/eclipse/site/pom.xml
       - scripts/check-p2-signatures.mjs
+      - scripts/check-package.mjs
 
 permissions:
   contents: read
@@ -83,6 +86,14 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run stage:eclipse
+      - run: npm run stage:vscode
+      - name: Package and check the VS Code extension
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          npm run package --workspace clients/vscode -- --out "$GITHUB_WORKSPACE/rap-lens-vscode-$VERSION.vsix"
+          node scripts/check-package.mjs vsix "rap-lens-vscode-$VERSION.vsix"
       - name: Get the signing key
         shell: bash
         env:
@@ -117,20 +128,11 @@ jobs:
           expected=""
           if [ "$EVENT" = "workflow_dispatch" ]; then expected="$SIGNING_KEY_FINGERPRINT"; fi
           node scripts/check-p2-signatures.mjs clients/eclipse/site/target/repository $expected
-      - name: Check what is released
+      - name: Check what the update site contains
         shell: bash
         run: |
           repo=clients/eclipse/site/target/repository
-          jar=$(ls $repo/plugins/io.github.nexform.raplens_*.jar)
-          for file in server/server.cjs server/THIRD-PARTY-NOTICES.txt web/flowmap.js web/flowmap.css; do
-            unzip -l "$jar" "$file" > /dev/null || { echo "::error::$file is missing from the plug-in"; exit 1; }
-          done
-          if ls $repo/plugins $repo/features | grep -i "com.sap"; then
-            echo "::error::the update site contains SAP bundles"; exit 1
-          fi
-          for file in p2.index content.jar artifacts.jar; do
-            test -f "$repo/$file" || { echo "::error::$file is missing from the update site"; exit 1; }
-          done
+          node scripts/check-package.mjs eclipse $repo
           echo "::notice title=update site::$(ls $repo $repo/plugins $repo/features | tr '\n' ' ')"
       - name: Take the release notes from the changelog
         shell: bash
@@ -157,18 +159,31 @@ jobs:
           # The same page for people who open either address in a browser; p2 ignores it.
           cp clients/eclipse/site/pages/index.html _site/index.html
           cp clients/eclipse/site/pages/index.html _site/updates/index.html
+      # What the maintainer tests is what gets published: the notes name both files by their checksums.
+      - name: Add the checksums to the release notes
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          {
+            printf '\nSHA-256:\n\n```\n'
+            sha256sum "rap-lens-eclipse-site-$VERSION.zip" "rap-lens-vscode-$VERSION.vsix"
+            printf '```\n'
+          } >> notes.md
+          cat notes.md
       - uses: actions/upload-artifact@v7
         with:
           name: release
           path: |
             rap-lens-eclipse-site-*.zip
+            rap-lens-vscode-*.vsix
             notes.md
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
-  # The zip file of the draft is what the maintainer installs and tests before approving the next job.
+  # The zip file and the VSIX of the draft are what the maintainer installs and tests before approving the next job.
   draft-release:
     needs: build
     if: github.event_name == 'workflow_dispatch' && inputs.publish
@@ -187,7 +202,8 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-            --title "RAP Lens $VERSION" --notes-file notes.md "rap-lens-eclipse-site-$VERSION.zip"
+            --title "RAP Lens $VERSION" --notes-file notes.md \
+            "rap-lens-eclipse-site-$VERSION.zip" "rap-lens-vscode-$VERSION.vsix"
 
   publish:
     needs: [build, draft-release]

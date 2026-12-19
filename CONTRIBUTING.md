@@ -44,7 +44,10 @@ npm run package --workspace clients/vscode
 ```
 
 The VSIX is then `clients/vscode/rap-lens-<version>.vsix`; VS Code installs
-it with Extensions > ... > Install from VSIX.
+it with Extensions > ... > Install from VSIX. CI checks that it holds
+exactly the files it should, with
+`node scripts/check-package.mjs vsix <file>`; a new file in the extension
+goes into `.vscodeignore` and into that script.
 
 ## Where a change belongs
 

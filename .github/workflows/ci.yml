@@ -36,17 +36,10 @@ jobs:
       - run: npm run smoke
       - run: npm run stage:vscode
       - run: npm run package --workspace clients/vscode
-      # The VSIX holds the bundles, their notices and the license; no sources, no node_modules.
+      # The VSIX holds the bundles, their notices, the license and the icon, and nothing else.
       - name: Check what the VSIX contains
         if: runner.os == 'Linux'
-        run: |
-          vsix=$(ls clients/vscode/rap-lens-*.vsix)
-          for file in dist/extension.js dist/THIRD-PARTY-NOTICES.txt dist/server/server.cjs dist/server/THIRD-PARTY-NOTICES.txt dist/web/flowmap.js dist/web/flowmap.css LICENSE.txt; do
-            unzip -l "$vsix" "extension/$file" > /dev/null || { echo "::error::$file is missing from the VSIX"; exit 1; }
-          done
-          if unzip -l "$vsix" | grep -E "extension/(src|test|node_modules)/"; then
-            echo "::error::the VSIX contains sources or node_modules"; exit 1
-          fi
+        run: node scripts/check-package.mjs vsix clients/vscode/rap-lens-*.vsix
       - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux'
         with:
@@ -96,24 +89,15 @@ jobs:
           MAVEN_GPG_PASSPHRASE: throwaway
         run: |
           mvn -B -ntp verify -Psign -Dtycho.pgp.signer.bc.secretKeys="$RUNNER_TEMP/signing-key.asc" 2>&1 | tee build.log
-      - name: Check what the plug-in contains
-        shell: bash
-        run: |
-          jar=$(ls clients/eclipse/site/target/repository/plugins/io.github.nexform.raplens_*.jar)
-          for file in server/server.cjs server/THIRD-PARTY-NOTICES.txt web/flowmap.js web/flowmap.css; do
-            unzip -l "$jar" "$file" > /dev/null || { echo "::error::$file is missing from the plug-in"; exit 1; }
-          done
-      - name: Check the PGP signatures
-        run: node scripts/check-p2-signatures.mjs clients/eclipse/site/target/repository
-      # ADT is only compiled against: nothing of SAP may end up in the update site.
-      - name: Check that the update site contains nothing of SAP
+      # The bundles in the plug-in, the files of a p2 repository, and nothing of SAP: ADT is only compiled against.
+      - name: Check what the update site contains
         shell: bash
         run: |
           repo=clients/eclipse/site/target/repository
           echo "::notice title=update site::$(ls $repo/plugins $repo/features | tr '\n' ' ')"
-          if ls $repo/plugins $repo/features | grep -i "com.sap"; then
-            echo "::error::the update site contains SAP bundles"; exit 1
-          fi
+          node scripts/check-package.mjs eclipse $repo
+      - name: Check the PGP signatures
+        run: node scripts/check-p2-signatures.mjs clients/eclipse/site/target/repository
       - uses: actions/cache/save@v6
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
