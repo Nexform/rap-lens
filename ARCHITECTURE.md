@@ -957,7 +957,8 @@ took 25 s and then failed with `EntryNotFound`; the server had stopped
 waiting after 20 s and analyzed without the behavior pool, which it keeps
 until the BDEF closes. The same BDEF opened from the Explorer found its
 pool. So the client lists the folders from the workspace folder down
-before it searches (4.6).
+before it searches (4.6). With that (#51), the same reload found the pool
+in 1.7 s: 13 folders listed, the slowest in 259 ms.
 
 ## 10. References
 
