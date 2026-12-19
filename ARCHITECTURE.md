@@ -281,13 +281,18 @@ The decisions below follow from spike A (A1 to A8 in 9).
   virtual file system.
 - `rapLens/readObject` resolves objects through `vscode.workspace.fs` only.
   ADT for VS Code exports no API (A5), and `workspace.findFiles` does not
-  answer for its file system (A4). The client searches from the folder of
-  `near` upwards, level by level, breadth-first below each level and
-  within a time limit, up to the workspace folder that holds `near`, so
-  the package comes before the System Library and no other system is
-  searched. It reads only the local definitions and implementations of a
-  class, in parallel, leaves out what is open, and keeps folder listings
-  for a short time.
+  answer for its file system (A4). The client first lists the folders
+  from the workspace folder that holds `near` down to the folder of
+  `near`, as the Explorer does: ADT for VS Code took 25 s to fail on the
+  folder of a BDEF that it had reopened before any folder above it was
+  listed (9). Then it searches from the folder of `near` upwards, level by
+  level, breadth-first below each level and within a time limit that
+  starts after the walk down, up to the workspace folder, so the package
+  comes before the System Library and no other system is searched. It
+  reads only the local definitions and implementations of a class, in
+  parallel, leaves out what is open, and keeps folder listings for a short
+  time. Each request leaves one line in the output RAP Lens, with its time
+  and folder listings.
 - Webview panel hosts packages/webview. The panel refreshes its map on
   `rapLens/analyzed` (4.3), which the client declares in `initialize`; the
   diagnostics stay with vscode-languageclient. `reveal` opens the source
@@ -944,6 +949,16 @@ Also seen: `rapLens/analyzed` (#47) arrives right after the diagnostics.
 A class include that is open and also read arrives under the URI of the
 open document, and the server leaves the read one out (#48): every handler
 shows once.
+
+Seen while testing the client (#50) on the same system: after Developer:
+Reload Window with only the BDEF open, VS Code reopened the BDEF before the
+Explorer had listed any folder. `readDirectory` on the folder of the BDEF
+took 25 s and then failed with `EntryNotFound`; the server had stopped
+waiting after 20 s and analyzed without the behavior pool, which it keeps
+until the BDEF closes. The same BDEF opened from the Explorer found its
+pool. So the client lists the folders from the workspace folder down
+before it searches (4.6). With that (#51), the same reload found the pool
+in 1.7 s: 13 folders listed, the slowest in 259 ms.
 
 ## 10. References
 
