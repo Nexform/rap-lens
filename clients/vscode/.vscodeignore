@@ -6,3 +6,5 @@
 !dist/THIRD-PARTY-NOTICES.txt
 !dist/server/server.cjs
 !dist/server/THIRD-PARTY-NOTICES.txt
+!dist/web/flowmap.js
+!dist/web/flowmap.css

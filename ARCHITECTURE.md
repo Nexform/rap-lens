@@ -149,6 +149,7 @@ scope inside which documents see each other.
 | Single local include         | `<name>.clas.locals.abap`          | -                              |
 | Test classes                 | `<name>.clas.testclasses.abap`     | `<name>.clas.testclasses.abap` |
 | Data definition              | `<name>.ddls.acds`                 | `<name>.ddls.asddls`           |
+| Database table               | `<name>.tabl.ddic`                 | `<name>.tabl.xml`              |
 | Namespace `/DMO/X`           | `(dmo)x`                           | `#dmo#x`                       |
 
 ADT for Eclipse keeps each open object as an `IFile` in its semantic file
@@ -163,7 +164,8 @@ the path, so it does not depend on the names of the include files.
   folder per system, then the folders of its Explorer tree, one folder per
   object below folders per object type. A `.json` file with the object's
   metadata sits beside each source, and a database table is
-  `<name>.tabl.ddic`. Core needs no identity for either.
+  `<name>.tabl.ddic`. Core gives neither an identity; `opensObject` knows
+  the file of a table, for the links of the flow map (4.6).
 - @abaplint/core 2.120.145 recognizes `.asbdef` and `.clas.locals_imp.abap`
   and does not parse `.bdef.abdl`. Core parses BDEFs itself and hands every
   class include to abaplint under one abapGit file name, whatever the host
@@ -293,13 +295,21 @@ The decisions below follow from spike A (A1 to A8 in 9).
   parallel, leaves out what is open, and keeps folder listings for a short
   time. Each request leaves one line in the output RAP Lens, with its time
   and folder listings.
-- Webview panel hosts packages/webview. The panel refreshes its map on
-  `rapLens/analyzed` (4.3), which the client declares in `initialize`; the
-  diagnostics stay with vscode-languageclient. `reveal` opens the source
-  with `window.showTextDocument`, a selection and `preview: false`: a BDEF
-  opened with one click sits in a preview tab, which the next preview
-  would replace and close (A7). A link to an object finds its file the
-  same way as `rapLens/readObject`.
+- The flow map is a webview panel beside the editors, opened by the
+  command Show RAP Flow Map, also on the title bar of a BDEF editor. It
+  shows the page of packages/webview, inlined with a nonce for its one
+  script and one style, and stays alive while hidden, so that it keeps its
+  filter and pins as the view in Eclipse does. It follows the BDEF in the
+  active editor and reloads on `rapLens/analyzed` (4.3), which the client
+  declares in `initialize`; the diagnostics stay with
+  vscode-languageclient. Only the answer to the last request is shown.
+  `reveal` opens with `window.showTextDocument` in the column of the BDEF,
+  with a selection and `preview: false`: a BDEF opened with one click sits
+  in a preview tab, which the next preview would replace and close (A7). A
+  link to an object opens its file, found the same way as
+  `rapLens/readObject` finds sources; core's `opensObject` names that file
+  (4.2). If no file is found, the link shows the place that names the
+  object.
 - All host-specific URI and naming logic sits in one module,
   `src/objects.ts`, which works on a small file tree interface so that its
   tests run without VS Code. Which files hold the local types of a class is

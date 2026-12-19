@@ -41,7 +41,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           vsix=$(ls clients/vscode/rap-lens-*.vsix)
-          for file in dist/extension.js dist/THIRD-PARTY-NOTICES.txt dist/server/server.cjs dist/server/THIRD-PARTY-NOTICES.txt LICENSE.txt; do
+          for file in dist/extension.js dist/THIRD-PARTY-NOTICES.txt dist/server/server.cjs dist/server/THIRD-PARTY-NOTICES.txt dist/web/flowmap.js dist/web/flowmap.css LICENSE.txt; do
             unzip -l "$vsix" "extension/$file" > /dev/null || { echo "::error::$file is missing from the VSIX"; exit 1; }
           done
           if unzip -l "$vsix" | grep -E "extension/(src|test|node_modules)/"; then

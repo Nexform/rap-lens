@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { identifyDocument, isLocalTypesInclude, isSourceOf } from "../src/index";
+import { identifyDocument, isLocalTypesInclude, isSourceOf, opensObject } from "../src/index";
 
 describe("identifyDocument", () => {
   it("reads abapGit and ABAP file format names", () => {
@@ -71,5 +71,27 @@ describe("isLocalTypesInclude", () => {
     }
     expect(isLocalTypesInclude("src/zbp_travel.prog.implementations.abap")).toBe(false);
     expect(isLocalTypesInclude("zr_travel.bdef.abdl")).toBe(false);
+  });
+});
+
+describe("opensObject", () => {
+  it("takes the file that opens each kind of object, in both naming schemes", () => {
+    const folder = "abap:/repotree-v1/dest/Local%20Objects%20%28%24TMP%29/zpkg";
+    expect(opensObject(`${folder}/Classes/ZBP_TRAVEL/zbp_travel.clas.abap`, "CLAS", "ZBP_TRAVEL")).toBe(true);
+    expect(opensObject("src/#dmo#bp_travel.clas.abap", "CLAS", "/dmo/bp_travel")).toBe(true);
+    expect(opensObject(`${folder}/X/zr_travel.ddls.acds`, "DDLS", "zr_travel")).toBe(true);
+    expect(opensObject("src/zr_travel.ddls.asddls", "DDLS", "zr_travel")).toBe(true);
+    expect(opensObject("src/zr_travel.bdef.asbdef", "BDEF", "zr_travel")).toBe(true);
+    expect(opensObject(`${folder}/Tables/ZRL_TRAVEL/zrl_travel.tabl.ddic`, "TABL", "zrl_travel")).toBe(true);
+    expect(opensObject("src/%28dmo%29a_travel_d.tabl.ddic", "TABL", "/DMO/A_TRAVEL_D")).toBe(true);
+    expect(opensObject("src/#dmo#a_travel_d.tabl.xml", "TABL", "/dmo/a_travel_d")).toBe(true);
+  });
+
+  it("rejects includes, metadata and other objects", () => {
+    expect(opensObject("src/zbp_travel.clas.implementations.abap", "CLAS", "zbp_travel")).toBe(false);
+    expect(opensObject("src/zbp_travel.clas.json", "CLAS", "zbp_travel")).toBe(false);
+    expect(opensObject("src/zrl_travel.tabl.json", "TABL", "zrl_travel")).toBe(false);
+    expect(opensObject("src/zrl_travel_d.tabl.ddic", "TABL", "zrl_travel")).toBe(false);
+    expect(opensObject("src/zr_travel.ddls.acds", "BDEF", "zr_travel")).toBe(false);
   });
 });
