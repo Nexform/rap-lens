@@ -1,6 +1,6 @@
 {
   "name": "@rap-lens/cli",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "RAP Lens for abapGit folders and CI: text, JSON and SARIF output.",
   "license": "MIT",

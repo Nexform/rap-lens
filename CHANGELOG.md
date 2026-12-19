@@ -6,10 +6,14 @@ and both IDE clients.
 
 ## Unreleased
 
-- RAP Lens for ABAP Development Tools for VS Code, in development: findings,
-  hover and the flow map of a behavior definition, with its behavior pool
-  read from the same system without being open. Also for local abapGit
-  folders.
+## 0.2.0 - 2026-12-19
+
+- RAP Lens for ABAP Development Tools for VS Code, as a preview on the
+  Visual Studio Marketplace and Open VSX: findings, hover and the flow map
+  of a behavior definition, with its behavior pool read from the same
+  system without being open. The setting `rapLens.readObjects` switches
+  that reading off. Also for local abapGit folders.
+- The Eclipse client works as in 0.1.1.
 
 ## 0.1.1 - 2026-12-17
 

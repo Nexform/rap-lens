@@ -21,8 +21,10 @@ project by Nexform Consulting and is not affiliated with SAP.
 
 Status: the Eclipse client is released and listed on the
 [Eclipse Marketplace](https://marketplace.eclipse.org/content/rap-lens). The
-client for ABAP Development Tools for VS Code is in preview; its first
-release is 0.2.0.
+client for ABAP Development Tools for VS Code is a preview from version
+0.2.0 on, on the
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=nexform-consulting.rap-lens)
+and [Open VSX](https://open-vsx.org/extension/nexform-consulting/rap-lens).
 
 ## What the flow map shows
 
