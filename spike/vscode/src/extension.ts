@@ -128,22 +128,20 @@ function holdsSource(fileName: string, type: string, name: string): boolean {
   return stemsOf(name).some((stem) => lower.startsWith(`${stem}.${type.toLowerCase()}.`));
 }
 
-async function filesIn(directory: vscode.Uri, matches: (fileName: string) => boolean): Promise<vscode.Uri[]> {
-  const entries = await vscode.workspace.fs.readDirectory(directory);
-  return entries
-    .filter(([fileName, type]) => type === vscode.FileType.File && matches(fileName))
-    .map(([fileName]) => vscode.Uri.joinPath(directory, fileName));
-}
-
-/** A4: bounded breadth-first search through the workspace folders; the matches of the first folder that has any. */
-async function searchWorkspace(
+/** Bounded breadth-first search under `start`, skipping what was searched; the matches of the first folder with any. */
+async function searchTree(
+  start: vscode.Uri,
+  searched: Set<string>,
   matches: (fileName: string) => boolean,
+  deadline: number,
 ): Promise<{ uris: vscode.Uri[]; visited: number }> {
-  const started = Date.now();
-  const queue = (vscode.workspace.workspaceFolders ?? []).map((folder) => ({ uri: folder.uri, depth: 0 }));
+  const queue = [{ uri: start, depth: 0 }];
   let visited = 0;
-  for (let next = queue.shift(); next && Date.now() - started < SEARCH_TIME_LIMIT_MS; next = queue.shift()) {
+  for (let next = queue.shift(); next && Date.now() < deadline; next = queue.shift()) {
     const { uri, depth } = next;
+    if (searched.has(uri.toString())) {
+      continue;
+    }
     visited += 1;
     try {
       const entries = await vscode.workspace.fs.readDirectory(uri);
@@ -162,35 +160,54 @@ async function searchWorkspace(
       log(`  readDirectory failed for ${uri.toString()}: ${errorText(error)}`);
     }
   }
+  searched.add(start.toString());
   return { uris: [], visited };
 }
 
-/** The files of an object: in the folder of `near`, in its parent folder, else anywhere in the workspace. */
+/**
+ * A4: the files of an object, nearest first. ADT for VS Code sorts a package into folders per object
+ * type, so this searches under the folder of `near`, then under each folder above it up to the
+ * workspace folder (the package comes before the System Library), then the other workspace folders.
+ */
 async function locate(
   type: string,
   name: string,
   near: vscode.Uri | undefined,
 ): Promise<{ uris: vscode.Uri[]; how: string; ms: number }> {
   const started = Date.now();
+  const deadline = started + SEARCH_TIME_LIMIT_MS;
   const matches = (fileName: string) => holdsSource(fileName, type, name);
+  const searched = new Set<string>();
+  let visited = 0;
   if (near) {
-    const folders: [string, vscode.Uri][] = [
-      ["same folder", vscode.Uri.joinPath(near, "..")],
-      ["parent folder", vscode.Uri.joinPath(near, "..", "..")],
-    ];
-    for (const [how, folder] of folders) {
-      try {
-        const uris = await filesIn(folder, matches);
-        if (uris.length > 0) {
-          return { uris, how, ms: Date.now() - started };
-        }
-      } catch (error) {
-        log(`  readDirectory failed for ${folder.toString()}: ${errorText(error)}`);
+    const root = vscode.workspace.getWorkspaceFolder(near)?.uri.toString();
+    let folder = vscode.Uri.joinPath(near, "..");
+    for (let level = 0; level <= SEARCH_MAX_DEPTH && Date.now() < deadline; level += 1) {
+      const found = await searchTree(folder, searched, matches, deadline);
+      visited += found.visited;
+      if (found.uris.length > 0) {
+        return {
+          uris: found.uris,
+          how: `search under the folder ${level} level(s) above, ${visited} folders`,
+          ms: Date.now() - started,
+        };
       }
+      const parent = vscode.Uri.joinPath(folder, "..");
+      if (folder.toString() === root || parent.toString() === folder.toString()) {
+        break;
+      }
+      folder = parent;
     }
   }
-  const search = await searchWorkspace(matches);
-  return { uris: search.uris, how: `workspace search, ${search.visited} folders`, ms: Date.now() - started };
+  for (const workspaceFolder of vscode.workspace.workspaceFolders ?? []) {
+    const found = await searchTree(workspaceFolder.uri, searched, matches, deadline);
+    visited += found.visited;
+    if (found.uris.length > 0) {
+      return { uris: found.uris, how: `workspace search, ${visited} folders`, ms: Date.now() - started };
+    }
+  }
+  const outcome = Date.now() >= deadline ? `time limit of ${SEARCH_TIME_LIMIT_MS} ms` : "searched all";
+  return { uris: [], how: `${outcome}, ${visited} folders`, ms: Date.now() - started };
 }
 
 /**
@@ -202,7 +219,7 @@ async function readObject(params: ReadObjectParams): Promise<{ uri: string; text
   try {
     const { uris, how, ms } = await locate(params.type, params.name, vscode.Uri.parse(params.near));
     if (uris.length === 0) {
-      log(`  not found (${ms} ms)`);
+      log(`  not found: ${how} in ${ms} ms`);
       return [];
     }
     log(`  found by ${how} in ${ms} ms`);
@@ -552,6 +569,7 @@ async function startClient(context: vscode.ExtensionContext): Promise<LanguageCl
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   output = vscode.window.createOutputChannel("RAP Lens Spike");
+  output.show(true);
   log(`RAP Lens spike activated: VS Code ${vscode.version}, extension host Node ${process.versions.node}`);
   context.subscriptions.push(
     output,
