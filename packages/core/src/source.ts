@@ -25,6 +25,8 @@ const BDEF_FILE = /^(.+)\.bdef\.(?:asbdef|abdl)$/;
 const CLASS_FILE = /^(.+)\.clas(?:\.[a-z_]+)?\.abap$/;
 const DDLS_FILE = /^(.+)\.ddls\.(?:asddls|acds)$/;
 const LOCAL_TYPES_FILE = /\.clas\.(?:definitions|implementations|locals|locals_def|locals_imp)\.abap$/;
+const MAIN_CLASS_FILE = /^(.+)\.clas\.abap$/;
+const TABLE_FILE = /^(.+)\.tabl\.(?:ddic|xml)$/;
 const ECLIPSE_BDEF_EXTENSIONS = new Set(["asbdef", "apbdef"]);
 
 /**
@@ -79,6 +81,19 @@ export function isSourceOf(identity: DocumentIdentity | undefined, type: LookupT
  */
 export function isLocalTypesInclude(uri: string): boolean {
   return LOCAL_TYPES_FILE.test(decodeSegment(uri.replace(/\?.*$/, "").split(/[\\/]/).at(-1) ?? ""));
+}
+
+/**
+ * True for the file that a link to an object opens, in both naming schemes of
+ * ABAP file formats and abapGit: the main source of a class, the source of a
+ * data definition or a BDEF, the definition of a database table. ADT for
+ * Eclipse opens objects through ADT instead.
+ */
+export function opensObject(uri: string, type: LookupType | "TABL", name: string): boolean {
+  const file = decodeSegment(uri.replace(/\?.*$/, "").split(/[\\/]/).at(-1) ?? "");
+  const naming = { CLAS: MAIN_CLASS_FILE, DDLS: DDLS_FILE, BDEF: BDEF_FILE, TABL: TABLE_FILE }[type];
+  const stem = naming.exec(file)?.[1];
+  return stem !== undefined && decodeNamespace(stem) === name.toLowerCase();
 }
 
 function decodeSegment(segment: string): string {

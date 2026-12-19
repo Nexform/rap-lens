@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { opensObject } from "@rap-lens/core/source";
 import { holdsSource, ObjectFinder, type Entry, type FileTree } from "../src/objects";
 
 const parentOf = (location: string) => location.slice(0, Math.max(1, location.lastIndexOf("/")));
@@ -131,6 +132,19 @@ describe("ObjectFinder", () => {
     expect(pool.files).toHaveLength(2);
     expect(entity.files).toHaveLength(1);
     expect(new Set(clock.listings).size).toBe(clock.listings.length);
+  });
+
+  it("finds the file that a link of the flow map opens", async () => {
+    const table = `${PACKAGE}/Dictionary/Database Tables/ZRL_TRAVEL`;
+    const { finder } = tree([...ADT, `${table}/zrl_travel.tabl.json`, `${table}/zrl_travel.tabl.ddic`]);
+    const opens = (type: "CLAS" | "TABL", name: string) => (fileName: string) =>
+      opensObject(fileName, type, name);
+    expect((await finder.find(BDEF, "/sys", opens("TABL", "ZRL_TRAVEL"))).files).toEqual([
+      `${table}/zrl_travel.tabl.ddic`,
+    ]);
+    expect((await finder.find(BDEF, "/sys", opens("CLAS", "ZBP_TRAVEL"))).files).toEqual([
+      `${CLASS}/zbp_travel.clas.abap`,
+    ]);
   });
 
   it("finds the includes next to the BDEF in an abapGit folder", async () => {

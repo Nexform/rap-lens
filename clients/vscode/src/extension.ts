@@ -1,14 +1,27 @@
 // RAP Lens for ABAP Development Tools for VS Code and local abapGit folders (ARCHITECTURE.md 4.6): starts
-// the language server on the extension host's Node and reads for it the objects that are not open.
-import { identifyDocument, type SourceFile } from "@rap-lens/core/source";
-import { READ_OBJECT, type ReadObjectParams } from "@rap-lens/server/protocol";
+// the language server on the extension host's Node, reads for it the objects that are not open and shows
+// the flow map.
+import type { FlowObject } from "@rap-lens/core";
+import { identifyDocument, opensObject, type SourceFile } from "@rap-lens/core/source";
+import {
+  ANALYZED,
+  FLOW_MAP,
+  READ_OBJECT,
+  type AnalyzedParams,
+  type ExperimentalCapabilities,
+  type FlowMapParams,
+  type FlowMapResult,
+  type ReadObjectParams,
+} from "@rap-lens/server/protocol";
 import * as vscode from "vscode";
 import {
   LanguageClient,
   TransportKind,
   type LanguageClientOptions,
   type ServerOptions,
+  type StaticFeature,
 } from "vscode-languageclient/node";
+import { FlowMapPanel } from "./flowMap";
 import { holdsSource, ObjectFinder, type FileTree } from "./objects";
 
 /** ADT for VS Code serves a system as the `abap` file system; abapGit folders are plain files. */
@@ -17,14 +30,40 @@ const SCHEMES = ["abap", "file"];
 const PATTERNS = ["**/*.bdef.{abdl,asbdef}", "**/*.clas*.abap", "**/*.ddls.{acds,asddls}"];
 const SELECTOR = SCHEMES.flatMap((scheme) => PATTERNS.map((pattern) => ({ scheme, pattern })));
 
+/** Declares in `initialize` that the client takes `rapLens/analyzed` (4.3), on which the flow map reloads. */
+const TAKES_ANALYZED: StaticFeature = {
+  fillClientCapabilities(capabilities) {
+    const experimental: ExperimentalCapabilities = { rapLens: { analyzed: true } };
+    capabilities.experimental = { ...(capabilities.experimental as object | undefined), ...experimental };
+  },
+  initialize() {
+    // Nothing to set up: the notification has its handler.
+  },
+  getState: () => ({ kind: "static" }),
+  clear() {
+    // Nothing to clear.
+  },
+};
+
 let client: LanguageClient | undefined;
 
 /** Activated after startup; the server starts with the first BDEF that opens, as in Eclipse. */
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel("RAP Lens");
+  // One finder for sources and links, so that both use the same folder listings.
+  const finder = new ObjectFinder(workspaceTree(output));
+  const flowMap = new FlowMapPanel(context.extensionUri, {
+    hasFlowMap: isBehaviorDefinition,
+    flowMap: async (uri, refresh) => {
+      const params: FlowMapParams = { uri, refresh };
+      return client ? client.sendRequest<FlowMapResult | null>(FLOW_MAP, params) : null;
+    },
+    findObject: (object, near) => findObject(finder, object, near),
+    log: (line) => output.appendLine(line),
+  });
   const startFor = (document: vscode.TextDocument) => {
-    if (!client && vscode.languages.match(SELECTOR, document) > 0 && isBdef(document)) {
-      client = createClient(context, output);
+    if (!client && isBehaviorDefinition(document)) {
+      client = createClient(context, output, finder, flowMap);
       client
         .start()
         .catch((error: unknown) =>
@@ -32,7 +71,12 @@ export function activate(context: vscode.ExtensionContext): void {
         );
     }
   };
-  context.subscriptions.push(output, vscode.workspace.onDidOpenTextDocument(startFor));
+  context.subscriptions.push(
+    output,
+    flowMap,
+    vscode.commands.registerCommand("rapLens.showFlowMap", () => flowMap.show()),
+    vscode.workspace.onDidOpenTextDocument(startFor),
+  );
   vscode.workspace.textDocuments.forEach(startFor);
 }
 
@@ -40,19 +84,28 @@ export async function deactivate(): Promise<void> {
   await client?.stop();
 }
 
-function isBdef(document: vscode.TextDocument): boolean {
-  return identifyDocument(document.uri.toString())?.type === "BDEF";
+function isBehaviorDefinition(document: vscode.TextDocument): boolean {
+  return (
+    vscode.languages.match(SELECTOR, document) > 0 &&
+    identifyDocument(document.uri.toString())?.type === "BDEF"
+  );
 }
 
-function createClient(context: vscode.ExtensionContext, output: vscode.OutputChannel): LanguageClient {
+function createClient(
+  context: vscode.ExtensionContext,
+  output: vscode.OutputChannel,
+  finder: ObjectFinder<vscode.Uri>,
+  flowMap: FlowMapPanel,
+): LanguageClient {
   const serverOptions: ServerOptions = {
     module: context.asAbsolutePath("dist/server/server.cjs"),
     transport: TransportKind.stdio,
   };
   const clientOptions: LanguageClientOptions = { documentSelector: SELECTOR, outputChannel: output };
   const languageClient = new LanguageClient("rapLens", "RAP Lens", serverOptions, clientOptions);
-  const finder = new ObjectFinder(workspaceTree(output));
+  languageClient.registerFeature(TAKES_ANALYZED);
   languageClient.onRequest(READ_OBJECT, (params: ReadObjectParams) => readObject(finder, output, params));
+  languageClient.onNotification(ANALYZED, ({ uri }: AnalyzedParams) => flowMap.analyzed(uri));
   return languageClient;
 }
 
@@ -111,4 +164,15 @@ async function readObject(
       (root ? "" : ", in no workspace folder"),
   );
   return sources;
+}
+
+/** The file that opens an object named on the flow map, found as `rapLens/readObject` finds sources. */
+async function findObject(
+  finder: ObjectFinder<vscode.Uri>,
+  { type, name }: FlowObject,
+  near: string,
+): Promise<vscode.Uri | undefined> {
+  const from = vscode.Uri.parse(near);
+  const root = vscode.workspace.getWorkspaceFolder(from)?.uri;
+  return (await finder.find(from, root, (fileName) => opensObject(fileName, type, name))).files[0];
 }

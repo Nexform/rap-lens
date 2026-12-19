@@ -35,6 +35,23 @@
     "virtualWorkspaces": true
   },
   "contributes": {
+    "commands": [
+      {
+        "command": "rapLens.showFlowMap",
+        "title": "Show RAP Flow Map",
+        "category": "RAP Lens",
+        "icon": "$(type-hierarchy)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "rapLens.showFlowMap",
+          "when": "resourceFilename =~ /\\.bdef\\.(abdl|asbdef)$/",
+          "group": "navigation"
+        }
+      ]
+    },
     "configuration": {
       "title": "RAP Lens",
       "properties": {
@@ -62,6 +79,7 @@
   "devDependencies": {
     "@rap-lens/core": "*",
     "@rap-lens/server": "*",
+    "@rap-lens/webview": "*",
     "@types/vscode": "~1.95.0",
     "@vscode/vsce": "^4.1.1"
   }

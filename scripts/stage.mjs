@@ -14,6 +14,7 @@ const TARGETS = {
   // vsce packages the extension folder; Marketplace and Open VSX show its LICENSE.
   vscode: [
     [SERVER, "clients/vscode/dist/server"],
+    [WEB, "clients/vscode/dist/web"],
     [["LICENSE"], "clients/vscode"],
   ],
 };
