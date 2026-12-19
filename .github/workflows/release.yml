@@ -239,6 +239,7 @@ jobs:
   # Publishes the VSIX of the draft, the file the maintainer tested, unchanged. Both registries trust this
   # workflow in this environment (trusted publishing) and take a short-lived OIDC token of GitHub Actions:
   # no publishing token is stored anywhere. The maintainer is the required reviewer of the environment.
+  # A registry that already has the version is skipped, so a failed run can be run again for the other.
   publish-vscode:
     needs: [build, draft-release]
     runs-on: ubuntu-latest
@@ -264,9 +265,9 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ needs.build.outputs.version }}
-        run: npx vsce publish --oidc --packagePath "rap-lens-vscode-$VERSION.vsix"
+        run: npx vsce publish --oidc --skip-duplicate --packagePath "rap-lens-vscode-$VERSION.vsix"
       - name: Publish to Open VSX
         shell: bash
         env:
           VERSION: ${{ needs.build.outputs.version }}
-        run: npx ovsx publish "rap-lens-vscode-$VERSION.vsix" --trusted-publishing
+        run: npx ovsx publish "rap-lens-vscode-$VERSION.vsix" --trusted-publishing --skip-duplicate
