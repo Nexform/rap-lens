@@ -451,7 +451,7 @@ async function reveal(location: FlowLocation): Promise<void> {
     );
     if (file) {
       try {
-        await vscode.window.showTextDocument(file, { viewColumn: column });
+        await vscode.window.showTextDocument(file, { viewColumn: column, preview: false });
         return;
       } catch (error) {
         log(`  open failed: ${errorText(error)}`);
@@ -462,6 +462,7 @@ async function reveal(location: FlowLocation): Promise<void> {
   try {
     await vscode.window.showTextDocument(vscode.Uri.parse(location.uri), {
       viewColumn: column,
+      preview: false,
       selection: new vscode.Range(start.line, start.character, end.line, end.character),
     });
     log(`reveal ${location.uri} line ${start.line + 1}: ok`);

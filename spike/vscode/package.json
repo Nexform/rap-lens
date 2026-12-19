@@ -2,7 +2,7 @@
   "name": "rap-lens-spike",
   "displayName": "RAP Lens Spike (throwaway)",
   "description": "Throwaway host spike for RAP Lens on ADT for VS Code: ARCHITECTURE.md 8.2, questions A1-A8, on the real server and flow map. Not for distribution.",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "nexform",
   "private": true,
   "license": "MIT",
