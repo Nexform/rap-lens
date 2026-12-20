@@ -6,6 +6,9 @@ and both IDE clients.
 
 ## Unreleased
 
+- Flow map: field names in the Fields table no longer break in the middle
+  when the view is narrow.
+
 ## 0.2.0 - 2026-12-19
 
 - RAP Lens for ABAP Development Tools for VS Code, as a preview on the

@@ -445,6 +445,12 @@ summary {
   font-weight: 600;
 }
 
+/* A field name stays on one line; the other columns of the table give way. */
+.fields .field-name {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
 .field-ref {
   color: var(--link);
 }
