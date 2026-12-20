@@ -49,9 +49,15 @@ The release notes end with the SHA-256 of both files.
 8. Open VSX: sign in at https://open-vsx.org with GitHub, connect the
    Eclipse account on the profile page and sign the Open VSX Publisher
    Agreement there. Create the namespace `nexform-consulting` (Settings >
-   Namespaces), and register this workflow under Settings > Trusted
-   publishers, with the same repository, workflow and environment as on the
-   Marketplace. No access token is needed.
+   Namespaces) and claim its ownership with an issue in
+   EclipseFdn/open-vsx.org (done in #17565). Trusted publishing on Open VSX
+   is registered per extension and only for one that exists, so the first
+   version goes up once by hand: on open-vsx.org > Publish, upload the VSIX
+   of the GitHub release (done for 0.2.0), and wait until Open VSX has
+   reviewed and activated it. Then, under Settings > Trusted Publishers,
+   register for the extension `rap-lens` with GitHub Actions the same
+   repository, workflow and environment as on the Marketplace. No access
+   token is needed.
 
 ## 1. Prepare the release pull request
 
