@@ -3,7 +3,7 @@ import type { BodyStatement } from "./statement";
 
 /** One `ENTITY ...` part of an EML READ or MODIFY statement inside a method. */
 export interface EmlPart {
-  /** Range of the whole statement. */
+  /** Range of the whole statement: the same object for all of its parts. */
   range: Range;
   /** Root entity of `... ENTITIES OF <root>`; undefined for the short form `... ENTITY`. */
   root?: string;
@@ -14,8 +14,6 @@ export interface EmlPart {
    * business object; `PRIVILEGED` skips the authorization checks it allows to skip.
    */
   access?: "local" | "privileged";
-  /** The statement stands inside a LOOP AT or a SELECT loop. */
-  inLoop: boolean;
 }
 
 export interface EmlRead extends EmlPart {
@@ -46,15 +44,20 @@ const OPERATIONS = [
   ["delete", /(?:^|\s)DELETE\s+FROM\b/i],
 ] as const;
 
+export type EmlVerb = "READ" | "MODIFY";
+
+/** What an EML READ or MODIFY statement does; undefined for any other statement. */
+export function emlVerb({ code }: BodyStatement): EmlVerb | undefined {
+  return EML.exec(code)?.[1]?.toUpperCase() as EmlVerb | undefined;
+}
+
 /** Splits an EML READ or MODIFY statement into its `ENTITY ...` parts; any other statement has none. */
-export function readEml({ code, range, inLoop }: BodyStatement): {
-  reads: EmlRead[];
-  modifies: EmlModify[];
-} {
-  const verb = EML.exec(code)?.[1]?.toUpperCase();
+export function readEml(statement: BodyStatement): { reads: EmlRead[]; modifies: EmlModify[] } {
+  const verb = emlVerb(statement);
   if (verb === undefined) {
     return { reads: [], modifies: [] };
   }
+  const { code, range } = statement;
   const root = ROOT.exec(code)?.[1];
   const access = accessOf(code);
   const describe = (entity?: string): EmlPart => ({
@@ -62,7 +65,6 @@ export function readEml({ code, range, inLoop }: BodyStatement): {
     ...(root ? { root } : {}),
     ...(entity ? { entity } : {}),
     ...(access ? { access } : {}),
-    inLoop,
   });
   const entities = [...code.matchAll(ENTITY_PART)];
   const parts =

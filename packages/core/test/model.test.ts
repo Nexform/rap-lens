@@ -68,7 +68,7 @@ describe("BusinessObject", () => {
 
   it("finds the entity that an EML statement addresses", () => {
     const nowhere = { line: 0, character: 0 };
-    const eml = { range: { start: nowhere, end: nowhere }, inLoop: false };
+    const eml = { range: { start: nowhere, end: nowhere } };
     expect(bo.entityOf({ ...eml, root: "z_x", entity: "item" })?.name.text).toBe("Z_ITEM");
     expect(bo.entityOf({ ...eml, entity: "z_item" })?.name.text).toBe("Z_ITEM");
     expect(bo.entityOf({ ...eml, root: "z_other", entity: "item" })).toBeUndefined();
