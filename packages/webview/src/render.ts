@@ -19,10 +19,6 @@ export function renderMessage(root: HTMLElement, text: string): void {
  */
 export function renderFlowMap(root: HTMLElement, result: FlowMapResult, post: Post): void {
   const { graph, findings } = result;
-  if (!graph.supported) {
-    renderMessage(root, `There is no flow map for behavior definitions of type ${graph.implementationType}.`);
-    return;
-  }
   const [rootEntity] = graph.entities;
   if (!rootEntity) {
     renderMessage(

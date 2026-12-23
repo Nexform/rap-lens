@@ -21,11 +21,10 @@ describe("analyze on the travel BO", () => {
     expect([...implementationClasses(bo.document).keys()]).toEqual(["z_bp_rl_travel"]);
     expect(entity).toMatchObject({ name: "Z_R_RL_TRAVEL", alias: "Travel", poolState: "resolved" });
     expect(graph).toMatchObject({
-      schemaVersion: 1,
+      schemaVersion: 2,
       implementationType: "managed",
       draft: true,
       strict: true,
-      supported: true,
     });
   });
 
@@ -158,7 +157,6 @@ describe("analyze on a projection BDEF", () => {
     const { graph, findings } = project();
     expect(findings).toEqual([]);
     expect(graph).toMatchObject({
-      supported: true,
       implementationType: "projection",
       draft: true,
       projection: { viewFound: false, baseFound: false },
@@ -281,7 +279,6 @@ describe("analyze on an interface BDEF", () => {
     const { graph, findings } = analyze(released, (type) => (type === "DDLS" ? [view] : [bdef]));
     expect(findings).toEqual([]);
     expect(graph).toMatchObject({
-      supported: true,
       implementationType: "interface",
       draft: true,
       projection: { viewFound: true, base: "Z_R_RL_TRAVEL", baseFound: true },
@@ -371,7 +368,6 @@ describe("analyze on an extension BDEF", () => {
     const { graph, findings } = extend(...all);
     expect(findings).toEqual([]);
     expect(graph).toMatchObject({
-      supported: true,
       implementationType: "extension",
       draft: true,
       extension: { interface: "Z_I_RL_TRAVEL" },
@@ -784,17 +780,60 @@ ENDCLASS.`;
       // "copy" changes another business object.
     ]);
   });
+});
 
-  it("does not map abstract BDEFs", () => {
-    const { graph } = analyze(
-      { uri: "z_d_x.bdef.asbdef", text: "abstract;\ndefine behavior for Z_D_X { }" },
-      () => [],
-    );
-    expect(graph).toMatchObject({
-      supported: false,
-      implementationType: "abstract",
-      entities: [],
-      edges: [],
+describe("analyze on an abstract BDEF", () => {
+  const structure = {
+    uri: "z_d_rl_order.bdef.asbdef",
+    text: `abstract;
+strict ( 2 );
+with hierarchy;
+
+define behavior for Z_D_RL_ORDER alias Order with control
+{
+  field ( mandatory : execute ) CustomerID;
+  field ( suppress ) Plant;
+  association ( mandatory : execute ) _Item with hierarchy;
+  association _Note;
+}
+define behavior for Z_D_RL_ORDERITEM with control { }
+scalar entity Z_D_RL_ORDERNOTE field Text;`,
+  };
+
+  it("lists the nodes of the structure, their fields and associations, and no flow", () => {
+    const { graph, findings } = analyze(structure, () => []);
+    expect(findings).toEqual([]);
+    expect(graph).toMatchObject({ implementationType: "abstract", strict: true, hierarchy: true, edges: [] });
+    const [order, item, note] = graph.entities;
+    expect(order).toMatchObject({
+      alias: "Order",
+      nodes: [],
+      fields: [
+        { name: "CustomerID", characteristics: ["mandatory: execute"] },
+        { name: "Plant", characteristics: ["suppress"] },
+      ],
+      associations: [
+        { name: "_Item", attributes: ["mandatory: execute"], location: { range: { start: { line: 8 } } } },
+        { name: "_Note", attributes: [] },
+      ],
     });
+    expect(item).toMatchObject({ name: "Z_D_RL_ORDERITEM", associations: [] });
+    expect([order, item, note].map((entity) => entity?.characteristics.map(({ text }) => text))).toEqual([
+      ["data definition Z_D_RL_ORDER", "with control"],
+      ["data definition Z_D_RL_ORDERITEM", "with control"],
+      ["data definition Z_D_RL_ORDERNOTE", "scalar field Text"],
+    ]);
+  });
+
+  it("maps an extension of an abstract BDEF as a structure too", () => {
+    const text = "extension for abstract;\nextend behavior for Order { association ZZ_Text; }";
+    const { graph } = analyze({ uri: "z_x_d_rl_order.bdef.asbdef", text }, () => []);
+    expect(graph.entities).toMatchObject([{ extended: true, associations: [{ name: "ZZ_Text" }] }]);
+  });
+
+  it("does not list associations of other BDEFs as a structure", () => {
+    const { graph } = analyze(bdef, () => [pool]);
+    expect(graph.entities[0]).not.toHaveProperty("associations");
+    expect(graph).not.toHaveProperty("hierarchy");
   });
 });

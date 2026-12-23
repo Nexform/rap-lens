@@ -640,13 +640,36 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
     );
   });
 
-  it("explains unsupported and empty behavior definitions", () => {
+  it("shows an abstract behavior definition as the structure it describes", () => {
+    const text = `abstract;
+with hierarchy;
+define behavior for Z_D_ORDER alias Order with control
+{
+  field ( mandatory : execute ) CustomerID;
+  association ( mandatory : execute ) _Item;
+}
+define behavior for Z_D_ITEM alias Item with control { }`;
     renderFlowMap(
       root,
-      analyze({ uri: "x", text: "abstract;\ndefine behavior for Z_D { }" }, () => []),
+      analyze({ uri: "z_d_order.bdef.asbdef", text }, () => []),
       post,
     );
-    expect(root.textContent).toContain("of type abstract");
+    expect([...root.querySelectorAll(".top > .chip")].map((chip) => chip.textContent)).toEqual([
+      "abstract",
+      "with hierarchy",
+    ]);
+    const [order, item] = [...root.querySelectorAll<HTMLElement>(".entity")];
+    expect(root.querySelectorAll(".lane")).toHaveLength(0);
+    expect(order?.querySelector(".lane-note")?.textContent).toContain("Nothing runs here.");
+    expect(order?.querySelector(".base")?.textContent).toBe("Consists of_Item (mandatory: execute)");
+    expect(order?.querySelector(".fields table")?.textContent).toBe(
+      "FieldCharacteristicsCustomerIDmandatory: execute",
+    );
+    expect(item?.querySelector(".lane-note")).toBeNull();
+    expect(item?.querySelector(".base")).toBeNull();
+  });
+
+  it("explains an empty behavior definition", () => {
     renderFlowMap(
       root,
       analyze({ uri: "x", text: "managed;" }, () => []),

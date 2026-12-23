@@ -63,8 +63,9 @@ and [Open VSX](https://open-vsx.org/extension/nexform-consulting/rap-lens).
   RAP Lens finds that through the interface behind `using interface`. The
   source of an extension without it, such as an extension of a projection,
   does not name what it extends.
-- Managed and unmanaged business objects, their projections, interfaces and
-  extensions. Abstract behavior definitions are not mapped.
+- **Abstract behavior definitions**, for deep parameters and results of
+  actions: the structure they describe, with its associations and mandatory
+  fields. They have no flow.
 
 Working with the map:
 

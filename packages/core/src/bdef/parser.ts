@@ -35,16 +35,17 @@ export function parseBdef(source: string): BdefDocument {
     strict: false,
     draft: false,
     collaborativeDraft: false,
+    hierarchy: false,
     entities: [],
     comments,
     issues,
   };
   for (const statement of readStatements(tokens, issues)) {
-    if (startsEntity(statement.head, 0)) {
-      const entity = parseEntity(statement, issues);
-      if (entity) {
-        document.entities.push(entity);
-      }
+    const entity = startsEntity(statement.head, 0)
+      ? parseEntity(statement, issues)
+      : parseScalarEntity(statement);
+    if (entity) {
+      document.entities.push(entity);
     } else if (document.entities.length === 0) {
       applyHeader(statement, document);
     }
@@ -82,6 +83,9 @@ function applyHeader(statement: Statement, document: BdefDocument): void {
   if ((words[0] === "with" || words[0] === "use") && words.at(-1) === "draft") {
     document.draft = true;
     document.collaborativeDraft = words.includes("collaborative");
+  }
+  if (words[0] === "with" && words[1] === "hierarchy") {
+    document.hierarchy = true;
   }
 }
 
@@ -166,6 +170,8 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
       note("total etag", cursor.word());
     } else if (cursor.accept("etag", "master")) {
       note("etag master", cursor.word());
+    } else if (cursor.accept("with", "control")) {
+      note("with control");
     } else if (cursor.accept("with", "additional", "save")) {
       entity.saveOption = "additional";
     } else if (cursor.accept("with", "unmanaged", "save")) {
@@ -180,6 +186,23 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
   }
   entity.elements = (statement.block ?? []).flatMap((inner) => parseElement(inner, undefined));
   return entity;
+}
+
+/** `scalar entity <name> field <field>;`: a node of a deep structure in an abstract BDEF that is a single value. */
+function parseScalarEntity({ head, range }: Statement): Entity | undefined {
+  const cursor = new Cursor(head);
+  const name = cursor.accept("scalar", "entity") ? cursor.word() : undefined;
+  const field = cursor.accept("field") ? cursor.word() : undefined;
+  return (
+    name && {
+      name,
+      extends: false,
+      authorizationMaster: [],
+      characteristics: field ? [{ text: `scalar field ${field.text}`, range: field.range }] : [],
+      elements: [],
+      range,
+    }
+  );
 }
 
 function assign(
