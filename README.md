@@ -186,19 +186,78 @@ line per object read, with its time, and any error. The setting
 `rapLens.trace.server` adds the messages between VS Code and the language
 server.
 
+## GitHub Action
+
+The rules also run on an abapGit repository, without an SAP system. One line
+in a workflow, after the checkout:
+
+```yaml
+name: RAP Lens
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  rap-lens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Nexform/rap-lens@v0
+```
+
+It checks every behavior definition with its behavior pool, marks each
+finding at its line of the pull request, and lists all of them in the
+summary of the run.
+
+| Input     | Default   | Meaning                                                              |
+| --------- | --------- | -------------------------------------------------------------------- |
+| `path`    | `.`       | Folder with the ABAP sources                                         |
+| `fail-on` | `warning` | Lowest severity that fails the job: `error`, `warning`, `info`, `never` |
+
+The output `sarif` is the path of a SARIF 2.1.0 file with the findings. To
+keep them under Security > Code scanning, where GitHub also tells new
+findings from known ones, upload it:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  rap-lens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Nexform/rap-lens@v0
+        id: rap-lens
+        with:
+          fail-on: never
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ steps.rap-lens.outputs.sarif }}
+          category: rap-lens
+```
+
+`v0` is the latest 0.x release; a full version, such as `v0.3.0`, or a commit
+stays on one release. The action builds the command line below from this
+repository, with packages from npm at the versions of the lockfile.
+
 ## Command line
 
-The same analysis runs on an abapGit folder, for example in a pipeline:
+The same for other pipelines and on your own machine, with Node.js 22 or
+later:
 
 ```
-npm ci
-npm run build
-node packages/cli/dist/rap-lens.cjs [--format text|json|sarif] [--fail-on error|warning|info|never] <abapGit folder>
+npm ci --workspace packages/cli
+npm run build --workspace packages/cli
+node packages/cli/dist/rap-lens.cjs [options] <abapGit folder>
 ```
 
-The exit code is 1 if a finding reaches the `--fail-on` severity (default:
-warning), so the command fits into a CI pipeline; `--format sarif` writes
-SARIF 2.1.0 for code scanning.
+- `--format text|json|sarif|github`: what is written to the output. `github`
+  writes the annotations that the action uses.
+- `--sarif <file>` and `--summary <file>`: write the findings also to a file,
+  as SARIF 2.1.0 or appended as a Markdown table.
+- `--fail-on error|warning|info|never`: the exit code is 1 if a finding
+  reaches this severity (default: `warning`), and 2 if the command could not
+  run.
 
 ## Rules
 

@@ -235,6 +235,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.ref }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+      # `uses: Nexform/rap-lens@v0` runs the action of the latest 0.x release.
+      - name: Move the tag of the GitHub Action to this release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.ref }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          major="v${VERSION%%.*}"
+          refs="repos/$GITHUB_REPOSITORY/git/refs"
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          gh api --method PATCH "$refs/tags/$major" -f sha="$commit" -F force=true ||
+            gh api --method POST "$refs" -f ref="refs/tags/$major" -f sha="$commit"
 
   # Publishes the VSIX of the draft, the file the maintainer tested, unchanged. Both registries trust this
   # workflow in this environment (trusted publishing) and take a short-lived OIDC token of GitHub Actions:

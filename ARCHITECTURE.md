@@ -264,8 +264,13 @@ the path, so it does not depend on the names of the include files.
 ### 4.5 packages/cli
 
 - The only component that reads files itself: it walks an abapGit folder,
-  runs core, and writes SARIF 2.1.0 or JSON.
+  runs core, and writes text, JSON, SARIF 2.1.0 or annotations of GitHub
+  Actions (`formats.ts`).
 - Exit code depends on a severity threshold, for use in CI.
+- `action.yml` in the root of the repository makes it a GitHub Action, a
+  composite one: it installs only what the CLI needs, builds the bundle and
+  runs it. So no bundle is committed, and the action is always the code of
+  its tag. CI runs the action on fixtures, on Linux and Windows.
 
 ### 4.6 clients/vscode
 

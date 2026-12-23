@@ -16,6 +16,9 @@ What a release publishes:
   `rap-lens-vscode-x.y.z.vsix`. After the maintainer has tested it and
   approved the environment `vscode-marketplaces`, the workflow publishes
   this file to the Visual Studio Marketplace and to Open VSX.
+- The GitHub Action: `uses: Nexform/rap-lens@v0` runs `action.yml` at the
+  tag `v0`, which the workflow moves to the release. `@vx.y.z` stays on one
+  release.
 
 The release notes end with the SHA-256 of both files.
 
@@ -103,8 +106,8 @@ again.
 
 1. Approve the run ("Review deployments"), both environments:
    - `github-pages`, the job `publish`: it puts the build that was tested
-     on GitHub Pages, checks that the update site answers, and publishes
-     the draft release.
+     on GitHub Pages, checks that the update site answers, publishes the
+     draft release and moves the tag `v0` of the GitHub Action to it.
    - `vscode-marketplaces`, the job `publish-vscode`: it publishes the VSIX
      of the draft, the file that was tested, to the Visual Studio
      Marketplace and to Open VSX. The Marketplace checks a new version
@@ -219,4 +222,6 @@ release that the README still matches what the release does.
   clean Eclipse.
 - Check the pages of the extension on the Visual Studio Marketplace and on
   Open VSX (section 5).
+- Run a workflow with `uses: Nexform/rap-lens@v0` once: its log names the
+  commit that `v0` points to.
 - Close the milestone and answer the issues that the release fixes.

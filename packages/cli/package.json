@@ -14,5 +14,8 @@
   },
   "dependencies": {
     "@rap-lens/core": "*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }
