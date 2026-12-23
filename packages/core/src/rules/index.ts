@@ -6,9 +6,22 @@ import { rap003 } from "./rap003";
 import { rap004 } from "./rap004";
 import { rap005 } from "./rap005";
 import { rap006 } from "./rap006";
+import { rap007 } from "./rap007";
+import { rap008 } from "./rap008";
+import { rap009 } from "./rap009";
 import type { Finding, Rule } from "./rule";
 
-export const rules: readonly Rule[] = [rap001, rap002, rap003, rap004, rap005, rap006];
+export const rules: readonly Rule[] = [
+  rap001,
+  rap002,
+  rap003,
+  rap004,
+  rap005,
+  rap006,
+  rap007,
+  rap008,
+  rap009,
+];
 
 /** Where the documentation of a rule is published; each rule has a page `docs/rules/<ID>.md`. */
 export const ruleDocumentation = (ruleId: string): string =>

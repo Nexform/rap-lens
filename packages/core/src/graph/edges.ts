@@ -1,17 +1,16 @@
-import type { Element, Entity } from "../bdef/ast";
+import type { BdefDocument, Element, Entity } from "../bdef/ast";
 import { effectsOf, reactive, type Write } from "../effects";
-import { pick, refersTo, sameName, type BusinessObject } from "../model";
+import { executed, pick, type BusinessObject } from "../model";
 import type { FlowEdge } from "./types";
 
 /** Gives the node id of an element that is on the map. */
 export type IdOf = (element: Element) => string;
 
-export function edgesOf(bo: BusinessObject, writes: Write[], idOf: IdOf): FlowEdge[] {
-  const { entities } = bo.document;
+export function edgesOf({ document }: BusinessObject, writes: Write[], idOf: IdOf): FlowEdge[] {
   return dedupe(
-    entities.flatMap((entity) => [
+    document.entities.flatMap((entity) => [
       ...triggerEdges(entity, idOf),
-      ...executionEdges(entities, entity, idOf),
+      ...executionEdges(document, entity, idOf),
       ...writes.filter((write) => write.entity === entity).flatMap((write) => writeEdges(write, idOf)),
     ]),
   );
@@ -32,13 +31,10 @@ function triggerEdges(entity: Entity, idOf: IdOf): FlowEdge[] {
 }
 
 /** Determine actions and Prepare execute what they list, also in child entities. */
-function executionEdges(entities: Entity[], entity: Entity, idOf: IdOf): FlowEdge[] {
+function executionEdges(document: BdefDocument, entity: Entity, idOf: IdOf): FlowEdge[] {
   return [...pick(entity, "determineAction"), ...pick(entity, "prepare")].flatMap((runner) =>
     runner.executes.flatMap((ref) => {
-      const name = ref.entity;
-      const owner = name ? entities.find((candidate) => refersTo(candidate, name)) : entity;
-      const target =
-        owner && pick(owner, ref.kind).find((element) => sameName(element.name.text, ref.name.text));
+      const target = executed(document, entity, ref);
       return target
         ? [
             {
