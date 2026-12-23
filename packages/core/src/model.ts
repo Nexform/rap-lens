@@ -1,13 +1,16 @@
+import type { EmlPart } from "./abap/eml";
 import {
   parsePool,
   type EventRaise,
+  type HandlerKind,
   type HandlerMethod,
   type HandlerTarget,
-  type SaverMethod,
+  type PoolMethod,
 } from "./abap/pool";
-import type { BdefDocument, BusinessEvent, Element, Entity } from "./bdef/ast";
+import type { BdefDocument, BusinessEvent, Element, Entity, Name } from "./bdef/ast";
 import { parseBdef } from "./bdef/parser";
 import type { SourceFile, SourceLookup } from "./source";
+import type { Range } from "./text";
 
 /**
  * How much of an implementation class is known:
@@ -22,8 +25,21 @@ export interface EntityPool {
   className?: string;
   state: PoolState;
   handlers: HandlerMethod[];
-  saverMethods: SaverMethod[];
+  saverMethods: PoolMethod[];
+  helperMethods: PoolMethod[];
   eventRaises: EventRaise[];
+}
+
+/** A method of a handler or saver class, with the part of the BDEF that it belongs to. */
+export interface BehaviorMethod {
+  method: PoolMethod;
+  /** `saver`: a redefined method of the saver class. `helper`: any other method, called by the rest. */
+  kind: HandlerKind | "saver" | "helper";
+  entity?: Entity;
+  /** The element that the method implements. Not set for a method that serves its entity, such as feature control. */
+  element?: Element;
+  /** The name of the element, else of the entity, else of the class in the BDEF. */
+  anchor: Range;
 }
 
 /** Projection BDEFs: the business object behind the projection, as far as its sources are available. */
@@ -46,6 +62,10 @@ export interface BusinessObject {
   handlerFor(entity: Entity, element: Element): HandlerMethod | undefined;
   /** Handlers of the entity as a whole: feature control, authorization, precheck, numbering, lock and read. */
   entityHandlersFor(entity: Entity): HandlerMethod[];
+  /** Every method of the handler and saver classes, each of them once. */
+  methods(): BehaviorMethod[];
+  /** The entity that a part of an EML statement addresses; undefined for another BO and for dynamic EML. */
+  entityOf(eml: EmlPart): Entity | undefined;
   /** The `RAISE ENTITY EVENT` statements for an event, in any implementation class of the BDEF. */
   raisesOf(entity: Entity, event: BusinessEvent): EventRaise[];
   /** Set for projection BDEFs only. */
@@ -68,20 +88,30 @@ export const sameName = (left: string, right: string): boolean => left.toLowerCa
 export const refersTo = (entity: Entity, text: string): boolean =>
   sameName(entity.name.text, text) || (entity.alias !== undefined && sameName(entity.alias.text, text));
 
+/** Elements with a name. Field statements, side effects and unknown statements have none. */
+export type Named = Extract<Element, { name: Name }>;
+
+export const isNamed = (element: Element): element is Named => "name" in element;
+
 export function pick<K extends Element["kind"]>(entity: Entity, kind: K): Extract<Element, { kind: K }>[] {
   return entity.elements.filter((element): element is Extract<Element, { kind: K }> => element.kind === kind);
 }
 
-/** Names of the implementation classes a BDEF refers to, in lower case. */
-export function implementationClasses(document: BdefDocument): string[] {
-  const names = [
+/** The implementation classes a BDEF refers to: by name in lower case, with the first place that names each. */
+export function implementationClasses(document: BdefDocument): Map<string, Name> {
+  const classes = new Map<string, Name>();
+  for (const name of [
     document.implementationClass,
     ...document.entities.flatMap((entity) => [
       entity.implementationClass,
       ...entity.elements.map((element) => element.group?.implementationClass),
     ]),
-  ];
-  return [...new Set(names.flatMap((name) => (name ? [name.text.toLowerCase()] : [])))];
+  ]) {
+    if (name && !classes.has(name.text.toLowerCase())) {
+      classes.set(name.text.toLowerCase(), name);
+    }
+  }
+  return classes;
 }
 
 /** How a handler method declaration addresses an element: `FOR ACTION Entity~name`, `FOR CREATE Entity\_Assoc`. */
@@ -141,7 +171,7 @@ export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): B
 
   const poolOf = (className: string | undefined): EntityPool => {
     if (!className) {
-      return { state: "none", handlers: [], saverMethods: [], eventRaises: [] };
+      return { state: "none", handlers: [], saverMethods: [], helperMethods: [], eventRaises: [] };
     }
     const key = className.toLowerCase();
     let pool = pools.get(key);
@@ -149,6 +179,7 @@ export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): B
       const parsed = lookup("CLAS", key).map(parsePool);
       const handlers = parsed.flatMap((part) => part.handlers);
       const saverMethods = parsed.flatMap((part) => part.saverMethods);
+      const helperMethods = parsed.flatMap((part) => part.helperMethods);
       const eventRaises = parsed.flatMap((part) => part.eventRaises);
       const state =
         parsed.length === 0
@@ -156,7 +187,7 @@ export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): B
           : parsed.some((part) => part.behaviorClasses.length > 0)
             ? "resolved"
             : "partial";
-      pool = { className, state, handlers, saverMethods, eventRaises };
+      pool = { className, state, handlers, saverMethods, helperMethods, eventRaises };
       pools.set(key, pool);
     }
     return pool;
@@ -168,45 +199,79 @@ export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): B
         ?.text,
     );
 
+  const handlerFor = (entity: Entity, element: Element): HandlerMethod | undefined => {
+    const wanted = targetOf(element);
+    return (
+      wanted &&
+      poolFor(entity, element).handlers.find((handler) =>
+        handler.targets.some(
+          (target) =>
+            target.kind === wanted.kind &&
+            sameName(target.name, wanted.name) &&
+            refersTo(entity, target.entity),
+        ),
+      )
+    );
+  };
+
+  const entityHandlersFor = (entity: Entity): HandlerMethod[] =>
+    poolFor(entity)
+      .handlers.filter(
+        (handler) =>
+          ENTITY_HANDLERS.includes(handler.kind) &&
+          handler.entity !== undefined &&
+          refersTo(entity, handler.entity),
+      )
+      .sort((left, right) => ENTITY_HANDLERS.indexOf(left.kind) - ENTITY_HANDLERS.indexOf(right.kind));
+
+  const readMethods = (): BehaviorMethod[] => {
+    // A method that implements several elements belongs to the first of them.
+    const owners = new Map<PoolMethod, { entity: Entity; element?: Element; anchor: Range }>();
+    const own = (handler: HandlerMethod | undefined, entity: Entity, element?: Named): void => {
+      if (handler && !owners.has(handler)) {
+        const anchor = (element ?? entity).name.range;
+        owners.set(handler, { entity, ...(element ? { element } : {}), anchor });
+      }
+    };
+    for (const entity of document.entities) {
+      entity.elements.filter(isNamed).forEach((element) => own(handlerFor(entity, element), entity, element));
+      entityHandlersFor(entity).forEach((handler) => own(handler, entity));
+    }
+    return [...implementationClasses(document).values()].flatMap(({ text, range: anchor }) => {
+      const { handlers, saverMethods, helperMethods } = poolOf(text);
+      return [
+        ...handlers.map((method) => ({ method, kind: method.kind, anchor, ...owners.get(method) })),
+        ...saverMethods.map((method) => ({ method, kind: "saver" as const, anchor })),
+        ...helperMethods.map((method) => ({ method, kind: "helper" as const, anchor })),
+      ];
+    });
+  };
+  let methods: BehaviorMethod[] | undefined;
+
   return {
     source,
     document,
     ...(document.implementationType === "projection" ? { base: resolveBase(document, lookup) } : {}),
     poolFor,
-    handlerFor(entity, element) {
-      const wanted = targetOf(element);
-      return (
-        wanted &&
-        poolFor(entity, element).handlers.find((handler) =>
-          handler.targets.some(
-            (target) =>
-              target.kind === wanted.kind &&
-              sameName(target.name, wanted.name) &&
-              refersTo(entity, target.entity),
-          ),
-        )
-      );
+    handlerFor,
+    entityHandlersFor,
+    methods: () => (methods ??= readMethods()),
+    entityOf({ root, entity: name }) {
+      const own = document.entities[0];
+      return name !== undefined && own && (root === undefined || sameName(root, own.name.text))
+        ? document.entities.find((entity) => refersTo(entity, name))
+        : undefined;
     },
     raisesOf(entity, event) {
       // The statement names the entity of the event; the root is accepted as well.
       const root = document.entities[0];
-      return implementationClasses(document)
+      return [...implementationClasses(document).keys()]
         .flatMap((className) => poolOf(className).eventRaises)
         .filter(
           (raise) =>
             sameName(raise.event, event.name.text) &&
             (refersTo(entity, raise.entity) || (root !== undefined && refersTo(root, raise.entity))),
         );
-    },
-    entityHandlersFor(entity) {
-      return poolFor(entity)
-        .handlers.filter(
-          (handler) =>
-            ENTITY_HANDLERS.includes(handler.kind) &&
-            handler.entity !== undefined &&
-            refersTo(entity, handler.entity),
-        )
-        .sort((left, right) => ENTITY_HANDLERS.indexOf(left.kind) - ENTITY_HANDLERS.indexOf(right.kind));
     },
   };
 }

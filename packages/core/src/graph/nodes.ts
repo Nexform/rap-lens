@@ -1,11 +1,8 @@
 import type { HandlerMethod } from "../abap/pool";
-import type { Element, Entity, Name, Triggers, Use } from "../bdef/ast";
-import type { BusinessObject } from "../model";
+import type { Element, Entity, Triggers, Use } from "../bdef/ast";
+import { isNamed, type BusinessObject, type Named } from "../model";
 import { baseElementOf, type Exposable } from "./projection";
 import type { FlowHandler, FlowLane, FlowNode, FlowNodeKind } from "./types";
-
-/** Elements with a name. Field statements, side effects and unknown statements have none. */
-export type Named = Extract<Element, { name: Name }>;
 
 /** Boolean properties of elements that are shown as a badge of the same name. */
 const FLAGS = ["internal", "static", "factory", "repeatable", "precheck", "optimized"];
@@ -16,7 +13,7 @@ const DRAFT_ACTIONS = ["edit", "activate", "discard", "resume"];
 export function isNode(element: Element): element is Named {
   const isAssociation =
     element.kind === "association" || (element.kind === "use" && element.target === "association");
-  return "name" in element && !(isAssociation && !element.create);
+  return isNamed(element) && !(isAssociation && !element.create);
 }
 
 /** Stable as long as the element keeps its entity, its kind and its name. */

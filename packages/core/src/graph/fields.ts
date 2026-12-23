@@ -1,6 +1,7 @@
 import type { Entity } from "../bdef/ast";
+import type { Write } from "../effects";
 import { pick, sameName, type BusinessObject } from "../model";
-import type { IdOf, Write } from "./edges";
+import type { IdOf } from "./edges";
 import type { FlowField } from "./types";
 
 /**
