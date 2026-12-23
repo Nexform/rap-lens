@@ -268,7 +268,8 @@ function toHandler(method: PoolMethod, declaration: string): HandlerMethod {
     entity: target[2] as string,
     name: target[3] ?? "",
   }));
-  const guard = /^(INSTANCE|GLOBAL)\s+(FEATURES|AUTHORIZATION)$/i.exec(kind);
+  // `FOR FEATURES` and `FOR AUTHORIZATION` are the older form of the handlers per instance.
+  const guard = /^(?:(INSTANCE|GLOBAL)\s+)?(FEATURES|AUTHORIZATION)$/i.exec(kind);
   if (/^DETERMINE\s+ON\s+(?:MODIFY|SAVE)$/i.test(kind)) {
     handler.kind = "determination";
     handler.targets = elements("determination", ELEMENT_TARGET);

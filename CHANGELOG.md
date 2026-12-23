@@ -17,6 +17,18 @@ and both IDE clients.
   [RAP008](docs/rules/RAP008.md) for messages on a draft without a state
   area, and [RAP009](docs/rules/RAP009.md) for a handler that depends on a
   field that does not trigger it.
+- Four new rules on the flow and on the phases of the transaction:
+  [RAP010](docs/rules/RAP010.md) for a determination that triggers itself,
+  also through other determinations and actions,
+  [RAP011](docs/rules/RAP011.md) for instance feature control that is
+  declared and never set, [RAP012](docs/rules/RAP012.md) for `COMMIT` and
+  `ROLLBACK` in a behavior pool, and [RAP013](docs/rules/RAP013.md) for a
+  database change or an event before the save.
+- [RAP003](docs/rules/RAP003.md) also reports EML `MODIFY` in the handlers of
+  feature control, authorization, `READ` and functions, and in the saver
+  methods after `finalize`.
+- Handlers in the older form `FOR FEATURES` and `FOR AUTHORIZATION` are
+  recognized as those for instance features and instance authorization.
 - Flow map: a finding that belongs to no card, such as one in a feature
   control or saver method, is shown at the head of its entity, and the count
   in the bar goes there as well.

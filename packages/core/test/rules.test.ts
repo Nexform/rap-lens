@@ -9,6 +9,13 @@ const expected: Record<string, string[]> = {
   "RAP001/positive": ["validateStatus", "validateProduct"],
   "RAP002/positive": ["Action cancel", "Determination setNumber"],
   "RAP003/positive": ["validateStatus"],
+  "RAP003/positive_reading_and_late_save": [
+    "features handler get_instance_features",
+    "authorization handler get_instance_authorizations",
+    "function handler gettotal",
+    "saver method check_before_save",
+    "saver method save_modified",
+  ],
   "RAP004/positive": [
     "EML READ inside a loop of calculatetotal",
     "EML READ inside a loop of save_modified",
@@ -30,6 +37,38 @@ const expected: Record<string, string[]> = {
   "RAP009/positive": [
     "calculateTotal also depends on Price, Discount",
     "checkDates also depends on DeliveryDate",
+  ],
+  "RAP010/positive": [
+    "setStatus triggers itself: its handler updates Order and triggers setStatus.",
+    "roundAmount triggers itself: its handler writes Amount and triggers roundAmount.",
+    "calculateNet triggers itself: its handler writes Net and triggers calculateGross, which writes Gross and triggers calculateNet.",
+    "setPriority triggers itself: its handler executes recalculate, which writes Priority and triggers setPriority.",
+  ],
+  "RAP011/positive": [
+    "Operation delete",
+    "Create by association _Item",
+    "Field Discount",
+    "Action cancel",
+    "Action Edit",
+  ],
+  "RAP012/positive": [
+    "COMMIT ENTITIES in release",
+    "ROLLBACK ENTITIES in setnumber",
+    "COMMIT WORK in save_modified",
+    "BAPI_TRANSACTION_COMMIT in post_document",
+  ],
+  "RAP013/positive": [
+    "UPDATE on the database in release",
+    "INSERT on the database in release",
+    "INSERT on the database in release",
+    "MODIFY on the database in release",
+    "DELETE on the database in release",
+    "DELETE on the database in release",
+    "MODIFY on the database in release",
+    "CALL FUNCTION IN UPDATE TASK in release",
+    "RAISE ENTITY EVENT in release",
+    "UPDATE on the database in setnumber",
+    "INSERT on the database in check_before_save",
   ],
 };
 

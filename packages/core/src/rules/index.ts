@@ -9,6 +9,10 @@ import { rap006 } from "./rap006";
 import { rap007 } from "./rap007";
 import { rap008 } from "./rap008";
 import { rap009 } from "./rap009";
+import { rap010 } from "./rap010";
+import { rap011 } from "./rap011";
+import { rap012 } from "./rap012";
+import { rap013 } from "./rap013";
 import type { Finding, Rule } from "./rule";
 
 export const rules: readonly Rule[] = [
@@ -21,6 +25,10 @@ export const rules: readonly Rule[] = [
   rap007,
   rap008,
   rap009,
+  rap010,
+  rap011,
+  rap012,
+  rap013,
 ];
 
 /** Where the documentation of a rule is published; each rule has a page `docs/rules/<ID>.md`. */

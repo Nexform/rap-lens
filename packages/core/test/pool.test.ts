@@ -66,6 +66,18 @@ ENDCLASS.`;
     expect(result.saverMethods).toMatchObject([{ className: "lsc_x", method: { text: "save_modified" } }]);
   });
 
+  it("reads the older declarations of feature control and authorization per instance", () => {
+    const text = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+  PRIVATE SECTION.
+    METHODS get_features FOR FEATURES IMPORTING keys REQUEST requested_features FOR X RESULT result.
+    METHODS get_auth FOR AUTHORIZATION IMPORTING keys REQUEST requested_authorizations FOR X RESULT result.
+ENDCLASS.`;
+    expect(parsePool({ uri: "x", text }).handlers).toMatchObject([
+      { kind: "features", scope: "instance", entity: "X" },
+      { kind: "authorization", scope: "instance", entity: "X" },
+    ]);
+  });
+
   it("splits an EML MODIFY statement into its entities, with root, operations and fields", () => {
     const text = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
   PRIVATE SECTION.

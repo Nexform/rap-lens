@@ -917,8 +917,15 @@ a namespaced object, a class the user may not read (HTTP 403), and a
 projection with neither its data definition nor its base BDEF open,
 including the links into the base BDEF.
 
-Still to verify in ADT: what an EML MODIFY in a validation does at runtime
-(RAP003), and whether a `default factory action` needs a handler method.
+Still to verify in ADT:
+
+- what an EML MODIFY in a validation does at runtime (RAP003);
+- how the UI shows messages without a state area on a draft (RAP008);
+- whether writing the value that a field already has triggers a
+  determination on that field again (RAP010);
+- which statements before the save a release rejects, by language version
+  and strict mode (RAP013);
+- whether a `default factory action` needs a handler method.
 
 ### VS Code (A1 to A8)
 

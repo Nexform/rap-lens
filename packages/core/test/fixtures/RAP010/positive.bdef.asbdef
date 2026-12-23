@@ -1,0 +1,18 @@
+managed implementation in class zbp_rl_order unique;
+strict ( 2 );
+
+define behavior for Z_R_RL_ORDER alias Order
+persistent table z_rl_order
+lock master
+authorization master ( instance )
+{
+  create;
+  update;
+
+  action recalculate;
+  determination setStatus on modify { create; update; }
+  determination roundAmount on save { field Amount; }
+  determination calculateNet on modify { field Gross, Discount; }
+  determination calculateGross on modify { field Net; }
+  determination setPriority on modify { field Priority; }
+}

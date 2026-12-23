@@ -1,0 +1,21 @@
+managed implementation in class zbp_rl_order unique;
+strict ( 2 );
+with draft;
+
+define behavior for Z_R_RL_ORDER alias Order
+persistent table z_rl_order
+draft table z_rl_order_d
+lock master total etag LastChangedAt
+authorization master ( instance )
+{
+  create;
+  update ( features : instance );
+  delete ( features : instance );
+  association _Item { create ( features : instance ); with draft; }
+
+  field ( features : instance ) Discount, CustomerID;
+
+  action ( features : instance ) release;
+  action ( features : instance ) cancel;
+  draft action ( features : instance ) Edit;
+}

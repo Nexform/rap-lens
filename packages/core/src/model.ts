@@ -46,7 +46,7 @@ export interface BehaviorMethod {
   kind: HandlerKind | "saver" | "helper";
   entity?: Entity;
   /** The element that the method implements. Not set for a method that serves its entity, such as feature control. */
-  element?: Element;
+  element?: Named;
   /** The name of the element, else of the entity, else of the class in the BDEF. */
   anchor: Range;
 }
@@ -245,7 +245,7 @@ export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): B
 
   const readMethods = (): BehaviorMethod[] => {
     // A method that implements several elements belongs to the first of them.
-    const owners = new Map<PoolMethod, { entity: Entity; element?: Element; anchor: Range }>();
+    const owners = new Map<PoolMethod, { entity: Entity; element?: Named; anchor: Range }>();
     const own = (handler: HandlerMethod | undefined, entity: Entity, element?: Named): void => {
       if (handler && !owners.has(handler)) {
         const anchor = (element ?? entity).name.range;
