@@ -6,6 +6,14 @@ and both IDE clients.
 
 ## Unreleased
 
+- Three new rules on what handler and saver methods do:
+  [RAP004](docs/rules/RAP004.md) for EML inside a loop,
+  [RAP005](docs/rules/RAP005.md) for `SELECT` on the tables and views of the
+  own business object, and [RAP006](docs/rules/RAP006.md) for EML on the own
+  business object without `IN LOCAL MODE`.
+- Flow map: a finding that belongs to no card, such as one in a feature
+  control or saver method, is shown at the head of its entity, and the count
+  in the bar goes there as well.
 - Flow map: field names in the Fields table no longer break in the middle
   when the view is narrow.
 

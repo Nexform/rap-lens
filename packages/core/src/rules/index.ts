@@ -3,9 +3,12 @@ import type { BusinessObject } from "../model";
 import { rap001 } from "./rap001";
 import { rap002 } from "./rap002";
 import { rap003 } from "./rap003";
+import { rap004 } from "./rap004";
+import { rap005 } from "./rap005";
+import { rap006 } from "./rap006";
 import type { Finding, Rule } from "./rule";
 
-export const rules: readonly Rule[] = [rap001, rap002, rap003];
+export const rules: readonly Rule[] = [rap001, rap002, rap003, rap004, rap005, rap006];
 
 /** Where the documentation of a rule is published; each rule has a page `docs/rules/<ID>.md`. */
 export const ruleDocumentation = (ruleId: string): string =>

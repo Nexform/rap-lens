@@ -1,4 +1,5 @@
 import type { FlowEntity } from "@rap-lens/core";
+import { findingLinks } from "./card";
 import { button, h, type Child } from "./dom";
 import { lanes } from "./lanes";
 import type { View } from "./view";
@@ -13,6 +14,7 @@ export function entitySection(view: View, model: FlowEntity, index: number): HTM
     unresolved: `Open ${pool} to link handler methods.`,
     partial: `Open the Local Types of ${pool} to link handler methods.`,
   };
+  const findings = findingLinks(view, view.findingsBeside(model));
   const section = h("section", "entity");
   section.append(
     h(
@@ -44,6 +46,7 @@ export function entitySection(view: View, model: FlowEntity, index: number): HTM
         ]),
       ),
       hints[model.poolState] !== "" && h("p", "hint", hints[model.poolState]),
+      findings.length > 0 && h("div", "entity-findings", ...findings),
       view.graph.projection !== undefined && baseOf(view, model),
       lanes(view, model),
       view.graph.projection !== undefined &&

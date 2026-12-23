@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { rules } from "@rap-lens/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { run } from "../src/cli";
 
@@ -76,7 +77,7 @@ describe("rap-lens cli", () => {
       runs: [{ tool: { driver: { rules: { id: string }[] } }; results: unknown[] }];
     };
     expect(sarif.version).toBe("2.1.0");
-    expect(sarif.runs[0].tool.driver.rules.map((rule) => rule.id)).toEqual(["RAP001", "RAP002", "RAP003"]);
+    expect(sarif.runs[0].tool.driver.rules.map((rule) => rule.id)).toEqual(rules.map((rule) => rule.id));
     expect(sarif.runs[0].results[0]).toMatchObject({
       ruleId: "RAP002",
       level: "note",

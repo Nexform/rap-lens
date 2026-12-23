@@ -1,4 +1,4 @@
-import type { FlowEdge, FlowEntity, FlowNode } from "@rap-lens/core";
+import type { Finding, FlowEdge, FlowEntity, FlowNode } from "@rap-lens/core";
 import { button, h } from "./dom";
 import type { View } from "./view";
 
@@ -72,18 +72,17 @@ export function card(view: View, node: FlowNode, owner: FlowEntity): HTMLElement
     node.raisedIn?.length === 0 &&
       owner.poolState === "resolved" &&
       h("div", "not-raised", "No RAISE ENTITY EVENT found in the sources read"),
-    ...view
-      .findingsOf(node)
-      .map((finding) =>
-        link(
-          `${finding.ruleId}: ${finding.message}`,
-          { uri: finding.uri, range: finding.range },
-          `link finding severity-${finding.severity}`,
-        ),
-      ),
+    ...findingLinks(view, view.findingsOf(node)),
   );
   view.selection.attach(node.id, element);
   return element;
+}
+
+/** Findings as links to what they report. */
+export function findingLinks(view: View, findings: Finding[]): HTMLElement[] {
+  return findings.map(({ ruleId, message, uri, range, severity }) =>
+    view.link(`${ruleId}: ${message}`, { uri, range }, `link finding severity-${severity}`),
+  );
 }
 
 /** A trigger condition. Operations are marked, so the card can show which one made it light up. */

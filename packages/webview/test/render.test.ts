@@ -225,6 +225,69 @@ define behavior for Z_X_ITEM alias Item
     expect(root.querySelector(".hint")?.textContent).toBe("Open Z_BP_RL_TRAVEL to link handler methods.");
   });
 
+  it("shows findings on an entity or its implementation class at the head of the entity", () => {
+    const text = `managed implementation in class zbp_x unique;
+define behavior for Z_X alias X
+{
+  action run;
+}
+define behavior for Z_X_ITEM alias Item
+{
+  update ( features : instance );
+}`;
+    const read = (method: string) => `METHOD ${method}.
+    LOOP AT keys INTO DATA(key).
+      READ ENTITIES OF z_x IN LOCAL MODE ENTITY Item ALL FIELDS WITH VALUE #( ( %tky = key-%tky ) ) RESULT DATA(r).
+    ENDLOOP.
+  ENDMETHOD.`;
+    const handlers = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+  PRIVATE SECTION.
+    METHODS run FOR MODIFY IMPORTING keys FOR ACTION X~run.
+    METHODS get_instance_features FOR INSTANCE FEATURES IMPORTING keys REQUEST requested_features FOR Item RESULT result.
+    METHODS helper IMPORTING keys TYPE ty_keys.
+ENDCLASS.
+CLASS lhc_x IMPLEMENTATION.
+  ${read("run")}
+  ${read("get_instance_features")}
+  ${read("helper")}
+ENDCLASS.`;
+    const locals = { uri: "zbp_x.clas.locals_imp.abap", text: handlers };
+    renderFlowMap(
+      root,
+      analyze({ uri: "z_x.bdef.asbdef", text }, () => [locals]),
+      post,
+    );
+    const [header, item] = [...root.querySelectorAll<HTMLElement>(".entity")];
+    const beside = (entity: HTMLElement | undefined) =>
+      [...(entity?.querySelectorAll(".entity-findings .finding") ?? [])].map(
+        (finding) => finding.textContent,
+      );
+    expect(beside(header)).toEqual([expect.stringContaining("RAP004: EML READ inside a loop of helper")]);
+    expect(beside(item)).toEqual([
+      expect.stringContaining("RAP004: EML READ inside a loop of get_instance_features"),
+    ]);
+    expect(card("run").querySelectorAll(".finding")).toHaveLength(1);
+    header?.querySelector<HTMLElement>(".entity-findings .finding")?.click();
+    expect(posted.at(-1)).toMatchObject({ type: "reveal", location: { uri: locals.uri } });
+
+    // The count goes through all of them from top to bottom, and opens an entity that is folded.
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    item?.querySelector<HTMLElement>(".toggle")?.click();
+    const next = root.querySelector<HTMLElement>(".has-findings");
+    [1, 2, 3, 4].forEach(() => next?.click());
+    expect(scrolled.map((element) => element.className.split(" ")[0])).toEqual([
+      "entity-findings",
+      "card",
+      "entity-findings",
+      "entity-findings",
+    ]);
+    expect(scrolled[2]?.closest(".entity")).toBe(item);
+    expect(item?.classList.contains("is-collapsed")).toBe(false);
+  });
+
   it("shows operation handlers, entity handlers and the save steps of an unmanaged BO", () => {
     const invoice = fixture("unmanaged/z_r_rl_invoice.bdef.asbdef");
     const invoicePool = fixture("unmanaged/z_bp_rl_invoice.clas.locals_imp.abap");

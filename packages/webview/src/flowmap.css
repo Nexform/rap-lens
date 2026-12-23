@@ -613,6 +613,10 @@ summary {
   font-size: 12px;
 }
 
+.entity-findings {
+  margin-bottom: 8px;
+}
+
 .severity-info {
   color: var(--info);
 }
