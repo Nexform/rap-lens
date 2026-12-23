@@ -78,10 +78,40 @@ export function card(view: View, node: FlowNode, owner: FlowEntity): HTMLElement
   return element;
 }
 
-/** Findings as links to what they report. */
+/**
+ * Findings as links to what they report. What a rule finds at several places of one source, as the
+ * statements of a loop, is said once, with a link to each of the other places.
+ */
 export function findingLinks(view: View, findings: Finding[]): HTMLElement[] {
-  return findings.map(({ ruleId, message, uri, range, severity }) =>
-    view.link(`${ruleId}: ${message}`, { uri, range }, `link finding severity-${severity}`),
+  const groups = new Map<string, [Finding, ...Finding[]]>();
+  for (const finding of findings) {
+    const key = [finding.ruleId, finding.message, finding.uri].join("\n");
+    const group = groups.get(key);
+    if (group) {
+      group.push(finding);
+    } else {
+      groups.set(key, [finding]);
+    }
+  }
+  return [...groups.values()].map(([first, ...others]) => findingBlock(view, first, others));
+}
+
+function findingBlock(view: View, first: Finding, others: Finding[]): HTMLElement {
+  const place = (text: string, { uri, range }: Finding) => view.link(text, { uri, range });
+  return h(
+    "div",
+    `finding severity-${first.severity}`,
+    place(`${first.ruleId}: ${first.message}`, first),
+    others.length > 0 &&
+      h(
+        "div",
+        "finding-places",
+        others.length === 1 ? "Also in line " : "Also in lines ",
+        ...others.flatMap((other, index) => [
+          index > 0 && ", ",
+          place(String(other.range.start.line + 1), other),
+        ]),
+      ),
   );
 }
 
