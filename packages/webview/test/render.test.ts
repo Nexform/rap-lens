@@ -267,7 +267,7 @@ ENDCLASS.`;
       expect.stringContaining("RAP004: EML READ inside a loop of get_instance_features"),
     ]);
     expect(card("run").querySelectorAll(".finding")).toHaveLength(1);
-    header?.querySelector<HTMLElement>(".entity-findings .finding")?.click();
+    header?.querySelector<HTMLElement>(".entity-findings .finding .link")?.click();
     expect(posted.at(-1)).toMatchObject({ type: "reveal", location: { uri: locals.uri } });
 
     // The count goes through all of them from top to bottom, and opens an entity that is folded.
@@ -286,6 +286,42 @@ ENDCLASS.`;
     ]);
     expect(scrolled[2]?.closest(".entity")).toBe(item);
     expect(item?.classList.contains("is-collapsed")).toBe(false);
+  });
+
+  it("says a finding once and links every place that a rule reports with it", () => {
+    const statement = "READ ENTITIES OF z_x IN LOCAL MODE ENTITY X ALL FIELDS WITH rows RESULT DATA(r).";
+    const handlers = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+  PRIVATE SECTION.
+    METHODS run FOR MODIFY IMPORTING keys FOR ACTION X~run.
+ENDCLASS.
+CLASS lhc_x IMPLEMENTATION.
+  METHOD run.
+    LOOP AT keys INTO DATA(key).
+      ${statement}
+      ${statement}
+      MODIFY ENTITIES OF z_x IN LOCAL MODE ENTITY X EXECUTE run FROM rows.
+      ${statement}
+    ENDLOOP.
+  ENDMETHOD.
+ENDCLASS.`;
+    const text = `managed implementation in class zbp_x unique;
+define behavior for Z_X alias X { action run; }`;
+    const locals = { uri: "zbp_x.clas.locals_imp.abap", text: handlers };
+    renderFlowMap(
+      root,
+      analyze({ uri: "z_x.bdef.asbdef", text }, () => [locals]),
+      post,
+    );
+    expect(root.querySelector(".summary")?.textContent).toBe("4 findings");
+    const [reads, modify] = [...card("run").querySelectorAll<HTMLElement>(".finding")];
+    expect(reads?.querySelector(".finding-places")?.textContent).toBe("Also in lines 9, 11");
+    expect(modify?.querySelector(".finding-places")).toBeNull();
+    const places = [...(reads?.querySelectorAll<HTMLElement>(".link") ?? [])].map((link) => {
+      link.click();
+      const message = posted.at(-1);
+      return message?.type === "reveal" ? message.location.range.start.line + 1 : undefined;
+    });
+    expect(places).toEqual([8, 9, 11]);
   });
 
   it("shows operation handlers, entity handlers and the save steps of an unmanaged BO", () => {

@@ -470,6 +470,11 @@ summary {
   transition: opacity 0.12s;
 }
 
+/* A card after the saver methods of its step. */
+.chips + .card {
+  margin-top: 6px;
+}
+
 .kind-determination {
   --accent: var(--determination);
 }
@@ -608,9 +613,16 @@ summary {
 }
 
 .finding {
-  display: block;
   margin-top: 4px;
   font-size: 12px;
+}
+
+.finding-places {
+  color: var(--muted);
+}
+
+.finding-places .link {
+  color: var(--link);
 }
 
 .entity-findings {
