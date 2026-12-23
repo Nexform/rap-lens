@@ -42,7 +42,8 @@ and both IDE clients.
   recognized as those for instance features and instance authorization.
 - Flow map: a finding that belongs to no card, such as one in a feature
   control or saver method, is shown at the head of its entity, and the count
-  in the bar goes there as well.
+  in the bar goes there as well. What a rule finds at several places of a
+  method is said once, with a link to each place.
 - Flow map: field names in the Fields table no longer break in the middle
   when the view is narrow.
 
