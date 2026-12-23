@@ -352,6 +352,99 @@ define behavior for Z_I_X alias X
   });
 });
 
+describe("analyze on an extension BDEF", () => {
+  const extension = fixture("extension/z_x_rl_travel.bdef.asbdef");
+  const sources: Record<string, typeof extension> = {
+    "CLAS:z_bp_x_rl_travel": fixture("extension/z_bp_x_rl_travel.clas.locals_imp.abap"),
+    "BDEF:z_i_rl_travel": fixture("interface/z_i_rl_travel.bdef.asbdef"),
+    "DDLS:z_i_rl_travel": fixture("interface/z_i_rl_travel.ddls.asddls"),
+    "BDEF:z_r_rl_travel": bdef,
+  };
+  const all = Object.keys(sources);
+  const extend = (...available: string[]) =>
+    analyze(extension, (type, name) => {
+      const source = sources[`${type}:${name}`];
+      return source && available.includes(`${type}:${name}`) ? [source] : [];
+    });
+
+  it("maps what is added, linked to its handlers and to what is extended", () => {
+    const { graph, findings } = extend(...all);
+    expect(findings).toEqual([]);
+    expect(graph).toMatchObject({
+      supported: true,
+      implementationType: "extension",
+      draft: true,
+      extension: { interface: "Z_I_RL_TRAVEL" },
+    });
+    expect(graph.extension).not.toHaveProperty("missing");
+    expect(graph).not.toHaveProperty("projection");
+    const [travel, note] = graph.entities;
+    expect(travel).toMatchObject({
+      name: "Travel",
+      extended: true,
+      characteristics: [],
+      base: { name: "Z_R_RL_TRAVEL", location: { uri: bdef.uri }, notExposed: [] },
+    });
+    expect(travel?.nodes.map((node) => [node.kind, node.name, node.handlerState])).toEqual([
+      ["action", "zzRate", "found"],
+      ["determination", "zzSetRegion", "found"],
+      ["validation", "zzCheckRegion", "found"],
+      ["event", "zzRated", "none"],
+      ["event", "zzRatedNotification", "none"],
+      ["association", "ZZ_Note", "none"],
+      ["prepare", "Prepare", "none"],
+    ]);
+    // It adds to an element of the base, and says where that is.
+    expect(travel?.nodes.at(-1)).toMatchObject({ badges: ["extend"], base: { uri: bdef.uri } });
+    expect(note).toMatchObject({ name: "Z_R_RL_TRAVELNOTE", alias: "Note", extended: false });
+    expect(note?.base).toBeUndefined();
+    expect(note?.characteristics.map(({ text }) => text).slice(0, 2)).toEqual([
+      "data definition Z_R_RL_TRAVELNOTE",
+      "interface view Z_I_RL_TRAVELNOTE",
+    ]);
+  });
+
+  it("follows EML and events that name the business object by its interface", () => {
+    const { graph } = extend(...all);
+    expect(graph.edges.map((edge) => [edge.from, edge.to, edge.label])).toEqual([
+      ["0:prepare:prepare", "0:validation:zzcheckregion", "executes"],
+      ["0:prepare:prepare", "1:validation:zzchecktext", "executes"],
+      ["0:determination:zzsetregion", "0:validation:zzcheckregion", "writes ZZRegion"],
+      ["0:action:zzrate", "0:determination:zzsetregion", "writes CurrencyCode"],
+    ]);
+    const [rated, notification] = graph.entities[0]?.nodes.filter((node) => node.kind === "event") ?? [];
+    expect(rated?.raisedIn).toMatchObject([{ className: "lsc_travel", method: "save_modified" }]);
+    // The framework raises it with zzRated, so no statement is expected.
+    expect(notification?.badges).toEqual(["managed", "on zzRated", "parameter Z_A_RL_RATED"]);
+    expect(notification).not.toHaveProperty("raisedIn");
+  });
+
+  it("names the first object that is missing on the way to what is extended", () => {
+    const missing = (...available: string[]) => extend(...available).graph.extension?.missing;
+    expect(missing()).toEqual({ type: "BDEF", name: "Z_I_RL_TRAVEL" });
+    expect(missing("BDEF:z_i_rl_travel")).toEqual({ type: "DDLS", name: "Z_I_RL_TRAVEL" });
+    expect(missing("BDEF:z_i_rl_travel", "DDLS:z_i_rl_travel")).toEqual({
+      type: "BDEF",
+      name: "Z_R_RL_TRAVEL",
+    });
+    // Prepare is extended, so there is a draft, whatever is known about the base.
+    expect(extend().graph.draft).toBe(true);
+  });
+
+  it("maps an extension of a projection without a base, because its source does not name one", () => {
+    const text = `extension for projection;
+extend behavior for Travel { use action zzRate; use association ZZ_Note { create; with draft; } }
+define behavior for Z_C_RL_TRAVELNOTE alias Note { use update; }`;
+    const { graph, findings } = analyze({ uri: "z_x_c_rl_travel.bdef.asbdef", text }, () => []);
+    expect(findings).toEqual([]);
+    expect(graph.extension).toEqual({ of: "projection" });
+    expect(graph.entities.map(({ nodes }) => nodes.map(({ kind, name }) => `${kind} ${name}`))).toEqual([
+      ["action zzRate", "association ZZ_Note"],
+      ["operation update"],
+    ]);
+  });
+});
+
 describe("analyze on entity characteristics and fields", () => {
   const { graph } = analyze(bdef, () => [pool]);
   const travel = graph.entities[0];
@@ -692,17 +785,16 @@ ENDCLASS.`;
     ]);
   });
 
-  it("does not map extension and abstract BDEFs", () => {
+  it("does not map abstract BDEFs", () => {
     const { graph } = analyze(
-      { uri: "z_x_ext.bdef.asbdef", text: "extension using interface z_i_x;\nextend behavior for X { }" },
+      { uri: "z_d_x.bdef.asbdef", text: "abstract;\ndefine behavior for Z_D_X { }" },
       () => [],
     );
     expect(graph).toMatchObject({
       supported: false,
-      implementationType: "extension",
+      implementationType: "abstract",
       entities: [],
       edges: [],
     });
-    expect(parseBdef("abstract;").implementationType).toBe("abstract");
   });
 });

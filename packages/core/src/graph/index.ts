@@ -11,7 +11,7 @@ import type { FlowEntity, FlowGraph } from "./types";
 export type * from "./types";
 
 /** BDEF types without a flow of their own. */
-const UNSUPPORTED: readonly ImplementationType[] = ["extension", "abstract"];
+const UNSUPPORTED: readonly ImplementationType[] = ["abstract"];
 const SAVE_SEQUENCE = [
   "finalize",
   "check_before_save",
@@ -37,23 +37,36 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
     schemaVersion: 1,
     uri: source.uri,
     implementationType: document.implementationType,
-    draft: document.draft,
+    draft: bo.draft,
     collaborativeDraft: document.collaborativeDraft,
     strict: document.strict,
     ...(document.strictMode === undefined ? {} : { strictMode: document.strictMode }),
     supported,
-    ...(bo.base
-      ? {
-          projection: {
-            viewFound: bo.base.viewFound,
-            ...(bo.base.name ? { base: bo.base.name } : {}),
-            baseFound: bo.base.document !== undefined,
-          },
-        }
-      : {}),
+    ...describeBase(bo),
     entities: supported ? document.entities.map((entity) => toEntity(bo, entity, writes, idOf)) : [],
     edges: supported ? edgesOf(bo, writes, idOf) : [],
   };
+}
+
+function describeBase({ document: { extension }, base }: BusinessObject): Partial<FlowGraph> {
+  if (extension) {
+    return {
+      extension: {
+        ...(extension.of ? { of: extension.of } : {}),
+        ...(extension.interface ? { interface: extension.interface.text } : {}),
+        ...(base?.missing ? { missing: base.missing } : {}),
+      },
+    };
+  }
+  return base
+    ? {
+        projection: {
+          viewFound: base.name !== undefined,
+          ...(base.name ? { base: base.name } : {}),
+          baseFound: base.document !== undefined,
+        },
+      }
+    : {};
 }
 
 function toEntity(bo: BusinessObject, entity: Entity, writes: Write[], idOf: IdOf): FlowEntity {
@@ -63,6 +76,7 @@ function toEntity(bo: BusinessObject, entity: Entity, writes: Write[], idOf: IdO
   const base: BaseContext = { uri: bo.base?.source?.uri ?? "", entity: bo.base?.entityOf(entity) };
   return {
     name: entity.name.text,
+    extended: entity.extends,
     ...(entity.alias ? { alias: entity.alias.text } : {}),
     location: { uri: source.uri, range: entity.name.range },
     ...(pool.className ? { implementationClass: pool.className } : {}),
@@ -77,21 +91,22 @@ function toEntity(bo: BusinessObject, entity: Entity, writes: Write[], idOf: IdO
       : {}),
     poolState: pool.state,
     characteristics: [
-      {
-        text: `data definition ${entity.name.text}`,
-        location: {
-          uri: source.uri,
-          range: entity.name.range,
-          object: { type: "DDLS", name: entity.name.text },
-        },
-      },
-      ...entity.characteristics.map(({ text, range, table }) => ({
+      // An extended entity is named by its alias in the BDEF that declares it.
+      ...(entity.extends
+        ? []
+        : [
+            {
+              text: `data definition ${entity.name.text}`,
+              location: {
+                uri: source.uri,
+                range: entity.name.range,
+                object: { type: "DDLS" as const, name: entity.name.text },
+              },
+            },
+          ]),
+      ...entity.characteristics.map(({ text, range, object }) => ({
         text,
-        location: {
-          uri: source.uri,
-          range,
-          ...(table ? { object: { type: "TABL" as const, name: table } } : {}),
-        },
+        location: { uri: source.uri, range, ...(object ? { object } : {}) },
       })),
     ],
     nodes: entity.elements.filter(isNode).map((element) => nodeOf(bo, entity, element, idOf(element), base)),

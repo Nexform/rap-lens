@@ -9,6 +9,12 @@ and both IDE clients.
 - Flow map for interface behavior definitions: what they expose, and what
   they leave out of the business object behind them. A projection on an
   interface is compared with that interface.
+- Flow map and rules for extensions of behavior definitions: what an
+  extension adds to the entities of a business object, with links to its
+  handlers and to what it extends, and its new entities in full. Extensions
+  of projections are mapped too.
+- Flow map: a managed event names the event it is raised with, and is no
+  longer said to lack a `RAISE ENTITY EVENT`.
 - GitHub Action: `uses: Nexform/rap-lens@v0` checks the behavior definitions
   of an abapGit repository, marks the findings in the pull request, lists
   them in the summary of the run and hands them on as a SARIF file.

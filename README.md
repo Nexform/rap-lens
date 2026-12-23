@@ -58,8 +58,13 @@ and [Open VSX](https://open-vsx.org/extension/nexform-consulting/rap-lens).
   left out of the base. The comparison needs the projection view (data
   definition) and the base behavior definition; if RAP Lens cannot read
   them, the map says which one to open.
-- Managed and unmanaged business objects, their projections and interfaces.
-  Extension and abstract behavior definitions are not mapped.
+- **Extensions**: what an extension adds to the entities of a business
+  object and which entities it adds to it, with a link to what it extends.
+  RAP Lens finds that through the interface behind `using interface`. The
+  source of an extension without it, such as an extension of a projection,
+  does not name what it extends.
+- Managed and unmanaged business objects, their projections, interfaces and
+  extensions. Abstract behavior definitions are not mapped.
 
 Working with the map:
 
@@ -111,7 +116,8 @@ behavior definition, a table, a data definition.
 ### What RAP Lens reads
 
 - The local types of the behavior pool and, for a projection or an
-  interface, its projection views and the base behavior definition. Nothing
+  interface, its projection views and the base behavior definition; for an
+  extension, the interface that it uses and what is behind that. Nothing
   else.
 - Through the session of ABAP Development Tools, with your authorizations
   and with read requests only: no lock and no change. RAP Lens has no
@@ -169,7 +175,8 @@ behavior definition, a table, a data definition.
 
 - The same objects as in Eclipse: the local types of the behavior pool and,
   for a projection or an interface, its projection views and the base
-  behavior definition.
+  behavior definition; for an extension, the interface that it uses and
+  what is behind that.
 - Through the file system of ABAP Development Tools for VS Code, with its
   session and your authorizations: RAP Lens lists the folders of the system
   from the package of the behavior definition, as the Explorer does, and
@@ -279,8 +286,9 @@ node packages/cli/dist/rap-lens.cjs [options] <abapGit folder>
 | [RAP012](docs/rules/RAP012.md) | error   | COMMIT or ROLLBACK in a behavior pool                        |
 | [RAP013](docs/rules/RAP013.md) | warning | Database change or event before the save                     |
 
-A rule ships only with positive and negative fixtures and without a known
-false positive on the public SAP samples it is tested against.
+The rules check managed and unmanaged business objects and extensions of
+them. A rule ships only with positive and negative fixtures and without a
+known false positive on the public SAP samples it is tested against.
 
 ### Switching a rule off
 

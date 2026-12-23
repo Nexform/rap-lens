@@ -7,7 +7,7 @@ export const rap008: Rule = {
   severity: "info",
   check(bo) {
     const { document } = bo;
-    if (!document.draft) {
+    if (!bo.draft) {
       return [];
     }
     const onDraft = new Set(

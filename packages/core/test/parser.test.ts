@@ -173,6 +173,60 @@ define behavior for Z_R_X alias X
     expect(header("managed with additional save implementation in class zbp_x unique;")).toBe("managed");
   });
 
+  it("reads what an extension extends, and what it adds", () => {
+    const { implementationType, implementationClass, extension, entities, issues } = parseBdef(
+      `extension using interface /DMO/I_X implementation in class zbp_x_ext unique;
+extend behavior for /DMO/X
+{
+  extend draft determine action Prepare { validation Text~check; }
+  extend mapping for /dmo/x corresponding { ZZField = zz_field; }
+  extend draft action Activate with additional implementation;
+  validation check on save { create; }
+}
+define behavior for /DMO/R_X_TEXT alias Text using /DMO/I_X_TEXT
+persistent table /dmo/x_text
+{
+  update;
+}`,
+    );
+    expect(issues).toEqual([]);
+    expect(implementationType).toBe("extension");
+    expect(implementationClass?.text).toBe("zbp_x_ext");
+    expect(extension).toMatchObject({ interface: { text: "/DMO/I_X" } });
+    expect(entities.map((entity) => [entity.name.text, entity.extends])).toEqual([
+      ["/DMO/X", true],
+      ["/DMO/R_X_TEXT", false],
+    ]);
+    expect(entities[0]?.elements.map((element) => [element.kind, element.extend ?? false])).toEqual([
+      ["prepare", true],
+      ["unknown", true],
+      ["draftAction", true],
+      ["validation", false],
+    ]);
+    expect(entities[1]?.characteristics).toMatchObject([
+      { text: "interface view /DMO/I_X_TEXT", object: { type: "DDLS", name: "/DMO/I_X_TEXT" } },
+      { text: "persistent table /dmo/x_text", object: { type: "TABL", name: "/dmo/x_text" } },
+    ]);
+  });
+
+  it("reads extensions of projections, of abstract BDEFs, and without an interface", () => {
+    const extensionOf = (header: string) => parseBdef(`${header} extend behavior for X { }`).extension;
+    expect(extensionOf("extension for projection;")).toEqual({ of: "projection" });
+    expect(extensionOf("extension for abstract;")).toEqual({ of: "abstract" });
+    expect(extensionOf("extension implementation in class zbp_x unique;")).toEqual({});
+    expect(parseBdef("managed;").extension).toBeUndefined();
+  });
+
+  it("recovers at the next entity of an extension", () => {
+    const { entities } = parseBdef(
+      "extension; extend behavior for A { validation v on save { create; extend behavior for B { update; }",
+    );
+    expect(entities.map((entity) => [entity.name.text, entity.elements.length])).toEqual([
+      ["A", 1],
+      ["B", 1],
+    ]);
+  });
+
   it("reads business events", () => {
     const entity = only(`managed; define behavior for Z_X {
   event Created parameter Z_A_CREATED;

@@ -1,4 +1,4 @@
-import type { FlowEntity, FlowNode } from "@rap-lens/core";
+import type { FlowEntity, FlowGraph, FlowNode } from "@rap-lens/core";
 import { card } from "./card";
 import { h, type Child } from "./dom";
 import type { View } from "./view";
@@ -79,23 +79,31 @@ const SAVER_METHODS: Record<string, SaveStep> = {
 const isDraft = (node: FlowNode): boolean => node.kind === "draftAction" || node.kind === "prepare";
 const isEvent = (node: FlowNode): boolean => node.kind === "event";
 
+/** True for what only names behavior of a base: projections, interfaces, and extensions of projections. */
+export const exposes = ({ projection, extension }: FlowGraph): boolean =>
+  projection !== undefined || extension?.of === "projection";
+
 /** The lanes of one entity: interaction, draft and the save sequence, each with its cards. */
 export function lanes(view: View, entity: FlowEntity): HTMLElement {
   const parts = LANES.map((definition) => lane(view, definition, entity)).filter((part) => part !== false);
+  if (parts.length === 0) {
+    return h("p", "lane-note", "The extension adds nothing here that runs.");
+  }
   // The style sheet lays out as many columns as there are lanes, and one column where they do not fit.
   return h("div", `lanes lanes-${parts.length}`, ...parts);
 }
 
 function lane(view: View, definition: Lane, entity: FlowEntity): HTMLElement | false {
   const { graph, rootEntity } = view;
-  if (definition.draftOnly && !graph.draft) {
+  const { title, note, draftOnly, saveSequence } = definition;
+  if (draftOnly && !graph.draft) {
     return false;
   }
-  if (definition.draftOnly && entity !== rootEntity && !entity.nodes.some((node) => isDraft(node))) {
+  if (draftOnly && entity !== rootEntity && !entity.extended && !entity.nodes.some((node) => isDraft(node))) {
     return h(
       "div",
       "lane",
-      h("h3", "", definition.title),
+      h("h3", "", title),
       h(
         "p",
         "lane-note",
@@ -109,42 +117,37 @@ function lane(view: View, definition: Lane, entity: FlowEntity): HTMLElement | f
     title: group.title,
     children: cardsOf(group.accepts),
   }));
-  if (graph.projection) {
-    // A projection or an interface shows only what it exposes. It has no save sequence of its own: of
-    // that lane only the events are left, if it exposes any.
-    const exposed = (
-      definition.saveSequence ? [{ title: "Events", children: cardsOf(isEvent) }] : groups
-    ).filter(({ children }) => children.length > 0);
-    if (definition.saveSequence && exposed.length === 0) {
-      return false;
-    }
-    return h(
-      "div",
-      "lane",
-      h("h3", "", definition.title),
-      h("p", "lane-note", definition.saveSequence ? "Runs in the base business object." : definition.note),
-      ...exposed.map(({ title, children }) => h("section", "group", h("h4", "", title), ...children)),
-    );
+  // The save sequence runs in the base: a projection only has the events that it exposes there.
+  const inBase = saveSequence === true && exposes(graph);
+  const all = !saveSequence
+    ? groups
+    : inBase
+      ? [{ title: "Events", children: cardsOf(isEvent) }]
+      : saveSteps(view, groups, entity);
+  // Elsewhere an empty group is part of the picture. Here it only says that the base may have more.
+  const isPartial = exposes(graph) || entity.extended;
+  const sections = isPartial ? all.filter(({ children }) => children.length > 0) : all;
+  if (sections.length === 0 && (inBase || entity.extended)) {
+    return false;
   }
-  const sections = definition.saveSequence ? saveSequence(view, groups, entity) : groups;
   return h(
     "div",
     "lane",
-    h("h3", "", definition.title),
-    h("p", "lane-note", definition.note),
-    ...sections.map(({ title, children }) =>
+    h("h3", "", title),
+    h("p", "lane-note", inBase ? "Runs in the base business object." : note),
+    ...sections.map((section) =>
       h(
         "section",
         "group",
-        h("h4", "", title),
-        ...(children.length > 0 ? children : [h("p", "none", "None")]),
+        h("h4", "", section.title),
+        ...(section.children.length > 0 ? section.children : [h("p", "none", "None")]),
       ),
     ),
   );
 }
 
 /** Completes the save lane: numbered steps, each with the saver methods that run in it. */
-function saveSequence(view: View, groups: Section[], entity: FlowEntity): Section[] {
+function saveSteps(view: View, groups: Section[], entity: FlowEntity): Section[] {
   const savers = (step: SaveStep): Child[] => {
     const methods = entity.saverMethods.filter(
       (saver) => (SAVER_METHODS[saver.method.toLowerCase()] ?? "save") === step,
@@ -168,6 +171,8 @@ function saveSequence(view: View, groups: Section[], entity: FlowEntity): Sectio
   ];
   const save =
     view.graph.implementationType === "unmanaged" ? "Save by the saver class" : SAVE_OPTIONS[entity.save];
+  // How an extended entity is saved is up to the BDEF that declares it, unless the extension adds to that.
+  const isSaveKnown = !entity.extended || entity.save !== "managed";
   const cleanup = savers("cleanup");
   const steps: Section[] = [
     { title: finalize.title, children: [...finalize.children, ...savers("finalize")] },
@@ -176,12 +181,14 @@ function saveSequence(view: View, groups: Section[], entity: FlowEntity): Sectio
     {
       title: "Save",
       children: [
-        h("p", "none", save),
+        ...(isSaveKnown ? [h("p", "none", save)] : []),
         ...savers("save"),
         ...entity.nodes.filter((node) => node.lane === "save").map((node) => card(view, node, entity)),
       ],
     },
     ...(cleanup.length > 0 ? [{ title: "Cleanup", children: cleanup }] : []),
   ];
-  return steps.map((step, index) => ({ ...step, title: `${index + 1}. ${step.title}` }));
+  return entity.extended
+    ? steps
+    : steps.map((step, index) => ({ ...step, title: `${index + 1}. ${step.title}` }));
 }

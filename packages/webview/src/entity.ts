@@ -1,7 +1,7 @@
-import type { FlowEntity } from "@rap-lens/core";
+import type { FlowEntity, FlowObject } from "@rap-lens/core";
 import { findingLinks } from "./card";
 import { button, h, type Child } from "./dom";
-import { lanes } from "./lanes";
+import { exposes, lanes } from "./lanes";
 import type { View } from "./view";
 
 /** One entity of the business object: its header, its lanes, its fields and its side effects. */
@@ -36,21 +36,22 @@ export function entitySection(view: View, model: FlowEntity, index: number): HTM
       ),
     ),
     ...[
-      h(
-        "p",
-        "characteristics",
-        // Each one leads to the object it names, or to its place in the behavior definition.
-        ...model.characteristics.flatMap(({ text, location }, index) => [
-          index > 0 && " \u00b7 ",
-          link(text, location, "link characteristic"),
-        ]),
-      ),
+      model.characteristics.length > 0 &&
+        h(
+          "p",
+          "characteristics",
+          // Each one leads to the object it names, or to its place in the behavior definition.
+          ...model.characteristics.flatMap(({ text, location }, index) => [
+            index > 0 && " \u00b7 ",
+            link(text, location, "link characteristic"),
+          ]),
+        ),
       hints[model.poolState] !== "" && h("p", "hint", hints[model.poolState]),
       findings.length > 0 && h("div", "entity-findings", ...findings),
       view.graph.projection !== undefined && baseOf(view, model),
+      model.extended && extendedBase(view, model),
       lanes(view, model),
-      view.graph.projection !== undefined &&
-        h("p", "lane-note", "The save sequence runs in the base business object."),
+      exposes(view.graph) && h("p", "lane-note", "The save sequence runs in the base business object."),
       model.fields.length > 0 && fieldTable(view, model, index),
       model.sideEffects.length > 0 &&
         foldable(
@@ -112,6 +113,32 @@ function baseOf(view: View, model: FlowEntity): HTMLElement | false {
         `Open the behavior definition ${projection.base} to see what this ${implementationType} does not expose.`
       : !isRoot && `Open the data definition ${model.name} to compare this entity with its base.`;
   return hint ? h("p", "hint", hint) : false;
+}
+
+const SOURCES: Record<FlowObject["type"], string> = {
+  BDEF: "behavior definition",
+  DDLS: "data definition",
+  CLAS: "class",
+  TABL: "table",
+};
+
+/** Extensions: the entity that is extended, or why it is not known. That is said once, at the first entity. */
+function extendedBase(view: View, model: FlowEntity): HTMLElement | false {
+  if (model.base) {
+    return h(
+      "div",
+      "base",
+      h("span", "base-label", "Extends"),
+      view.link(model.base.name, model.base.location, "link base-entity"),
+    );
+  }
+  if (model !== view.rootEntity) {
+    return false;
+  }
+  const missing = view.graph.extension?.missing;
+  return missing
+    ? h("p", "hint", `Open the ${SOURCES[missing.type]} ${missing.name} to find what is extended.`)
+    : h("p", "lane-note", "The source does not name the behavior definition that it extends.");
 }
 
 /** The fields the BDEF and the handlers name: what each one triggers and which handlers write it. */

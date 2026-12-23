@@ -20,17 +20,14 @@ export function renderMessage(root: HTMLElement, text: string): void {
 export function renderFlowMap(root: HTMLElement, result: FlowMapResult, post: Post): void {
   const { graph, findings } = result;
   if (!graph.supported) {
-    renderMessage(
-      root,
-      `Flow maps cover managed, unmanaged, projection and interface behavior definitions. This one is of type ${graph.implementationType}.`,
-    );
+    renderMessage(root, `There is no flow map for behavior definitions of type ${graph.implementationType}.`);
     return;
   }
   const [rootEntity] = graph.entities;
   if (!rootEntity) {
     renderMessage(
       root,
-      "No entity found yet. The map appears once the behavior definition has a 'define behavior for' block.",
+      "No entity found yet. The map appears once the behavior definition has a 'define behavior for' or 'extend behavior for' block.",
     );
     return;
   }

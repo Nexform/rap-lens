@@ -52,7 +52,11 @@ export function topBar(
     "header",
     "top",
     h("h1", "", rootEntity.alias ?? rootEntity.name),
-    h("span", "chip", graph.implementationType),
+    h(
+      "span",
+      "chip",
+      `${graph.implementationType}${graph.extension?.of ? ` for ${graph.extension.of}` : ""}`,
+    ),
     graph.draft && h("span", "chip", graph.collaborativeDraft ? "collaborative draft" : "draft"),
     graph.strict && h("span", "chip", graph.strictMode ? `strict(${graph.strictMode})` : "strict"),
     graph.entities.length > 1 &&

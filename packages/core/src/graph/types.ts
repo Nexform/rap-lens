@@ -59,7 +59,7 @@ export interface FlowNode {
   handler?: FlowHandler;
   /** Events only: the methods that raise the event, each located at its RAISE ENTITY EVENT statement. */
   raisedIn?: FlowHandler[];
-  /** Projections and interfaces only: the declaration in the base BDEF of what the node exposes. */
+  /** The declaration in the base BDEF of what the node exposes, or adds to in an extension. */
   base?: FlowLocation;
 }
 
@@ -93,11 +93,11 @@ export interface FlowField {
   writtenBy: string[];
 }
 
-/** Projections and interfaces: the base entity of an entity and what is left out of it. */
+/** The base entity of an entity in a projection, an interface or an extension. */
 export interface FlowBase {
   name: string;
   location: FlowLocation;
-  /** Operations and actions that the base offers and that are not exposed. */
+  /** Operations and actions that the base offers and that are not exposed. Always empty in an extension. */
   notExposed: { label: string; location: FlowLocation }[];
 }
 
@@ -119,6 +119,8 @@ export interface FlowSideEffect {
 
 export interface FlowEntity {
   name: string;
+  /** `extend behavior for`: the entity belongs to what is extended, and only what is added to it is known. */
+  extended: boolean;
   alias?: string;
   location: FlowLocation;
   implementationClass?: string;
@@ -128,14 +130,14 @@ export interface FlowEntity {
   /** `managed` unless the entity or the header asks for an additional or unmanaged save. */
   save: "managed" | SaveOption;
   numbering?: Numbering;
-  /** The data definition of the entity, then locking, ETags, authorization and tables from its header. */
+  /** The data definition of a new entity, then locking, ETags, authorization and tables from its header. */
   characteristics: FlowCharacteristic[];
   nodes: FlowNode[];
   fields: FlowField[];
   entityHandlers: FlowEntityHandler[];
   /** Redefined methods of the saver class, in the order of the save sequence. */
   saverMethods: FlowHandler[];
-  /** Projections and interfaces only, if the projection view of the entity and the base BDEF are available. */
+  /** Set if the entity has a base, and all sources on the way to it are available. */
   base?: FlowBase;
   sideEffects: FlowSideEffect[];
 }
@@ -149,10 +151,19 @@ export interface FlowGraph {
   strict: boolean;
   /** The number of `strict ( 2 )`, if the BDEF names one. */
   strictMode?: number;
-  /** False for BDEF types without a flow of their own: extension and abstract BDEFs. */
+  /** False for abstract BDEFs: they have no flow of their own. */
   supported: boolean;
   /** Projections and interfaces only: whether the root projection view and the base BDEF were available. */
   projection?: { viewFound: boolean; base?: string; baseFound: boolean };
+  /** Extensions only. */
+  extension?: {
+    /** What is extended, if the header names it: a projection or an abstract BDEF. */
+    of?: "projection" | "abstract";
+    /** The interface BDEF through which the extension uses its business object. */
+    interface?: string;
+    /** The first object on the way to what is extended that was not available. */
+    missing?: FlowObject;
+  };
   entities: FlowEntity[];
   edges: FlowEdge[];
 }

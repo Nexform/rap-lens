@@ -9,7 +9,7 @@ import type {
   Prepare,
   Use,
 } from "../bdef/ast";
-import { pick, sameName } from "../model";
+import { isNamed, pick, sameName, type Named } from "../model";
 import type { FlowBase } from "./types";
 
 /**
@@ -79,6 +79,13 @@ export function baseElementOf(base: Entity, use: Use): Exposable | undefined {
   return exposable(base).find((candidate) => exposes(use, candidate));
 }
 
+/** The element of the base entity that an `extend` statement adds to. */
+export function extendedElementOf(base: Entity, element: Named): Named | undefined {
+  return base.elements
+    .filter(isNamed)
+    .find((candidate) => candidate.kind === element.kind && sameName(candidate.name.text, element.name.text));
+}
+
 const isEvent = (element: Exposable): boolean =>
   element.kind === "event" || (element.kind === "use" && element.target === "event");
 
@@ -107,13 +114,13 @@ function describe(element: Exclude<Exposable, BusinessEvent>): string {
   }
 }
 
-/** The base entity of a projection entity, with the operations and actions the projection leaves out. */
+/** The base entity of an entity. A projection or an interface leaves parts of it out; an extension only adds. */
 export function baseOf(entity: Entity, base: Entity, baseUri: string): FlowBase {
   const uses = pick(entity, "use");
   return {
     name: base.name.text,
     location: { uri: baseUri, range: base.name.range },
-    notExposed: exposable(base)
+    notExposed: (entity.extends ? [] : exposable(base))
       // Events are raised by the base whether or not a projection names them: they are not listed.
       .filter((candidate): candidate is Exclude<Exposable, BusinessEvent> => !isEvent(candidate))
       .filter((candidate) => !uses.some((use) => exposes(use, candidate)))

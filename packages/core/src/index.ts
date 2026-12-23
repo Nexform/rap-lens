@@ -8,10 +8,10 @@ export type * from "./abap/statement";
 export { parsePool } from "./abap/pool";
 export {
   implementationClasses,
+  type BaseObject,
   type BusinessObject,
   type EntityPool,
   type PoolState,
-  type ProjectionBase,
 } from "./model";
 export type * from "./graph";
 export type { Finding, Rule, Severity } from "./rules/rule";

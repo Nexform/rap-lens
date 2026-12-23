@@ -27,7 +27,8 @@ export const rap005: Rule = {
   title: "Handler reads data of its own business object with SELECT",
   severity: "warning",
   check(bo) {
-    if (bo.document.implementationType !== "managed") {
+    const { implementationType } = (bo.document.extension ? bo.base?.document : bo.document) ?? {};
+    if (implementationType !== "managed") {
       return [];
     }
     return bo
@@ -67,11 +68,14 @@ function needsCurrentState({ kind, element }: BehaviorMethod): boolean {
 const selectsItsRows = ({ code }: BodyStatement): boolean =>
   /^SELECT\b/i.test(code) && BY_ROW.test(code) && !BEYOND_EML.test(code);
 
-/** The entity whose view, persistent table or draft table has this name. */
+/** The entity whose view, persistent table or draft table has this name; an extended entity has those of its base. */
 const entityBehind = (bo: BusinessObject, source: string): Entity | undefined =>
-  bo.document.entities.find(({ name, persistentTable, draftTable }) =>
-    [name, persistentTable, draftTable].some((own) => own !== undefined && sameName(own.text, source)),
-  );
+  bo.document.entities.find((entity) => {
+    const declared = entity.extends ? bo.base?.entityOf(entity) : entity;
+    return [declared?.name, declared?.persistentTable, declared?.draftTable].some(
+      (own) => own !== undefined && sameName(own.text, source),
+    );
+  });
 
 /** The BDEF does not name the target of an association, so it may be any of the other entities. */
 function mayRead(bo: BusinessObject, read: EmlRead, entity: Entity): boolean {

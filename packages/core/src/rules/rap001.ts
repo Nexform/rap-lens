@@ -5,8 +5,8 @@ export const rap001: Rule = {
   id: "RAP001",
   title: "Validation is not part of the draft determine action Prepare",
   severity: "info",
-  check({ source, document }) {
-    if (!document.draft) {
+  check({ source, document, draft }) {
+    if (!draft) {
       return [];
     }
     const owner = document.entities.find((entity) => pick(entity, "prepare").length > 0);

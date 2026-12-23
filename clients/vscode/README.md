@@ -16,7 +16,7 @@ RAP-specific lint.
   class is not open.
 - **Fields and projections**: what each field triggers and which handlers
   write it; what a projection or an interface exposes and what it leaves out
-  of its base.
+  of its base; what an extension adds.
 - **RAP-specific lint** with stable rule IDs, in the Problems view.
 
 **Read-only.** RAP Lens reads through ABAP Development Tools for VS Code,
@@ -45,7 +45,8 @@ class, a data definition, a table.
 ## What RAP Lens reads
 
 - The local types of the behavior pool and, for a projection or an
-  interface, its projection views and the base behavior definition. Nothing
+  interface, its projection views and the base behavior definition; for an
+  extension, the interface that it uses and what is behind that. Nothing
   else.
 - Through the file system of ABAP Development Tools for VS Code, with its
   session: RAP Lens lists the folders of the system from the package of

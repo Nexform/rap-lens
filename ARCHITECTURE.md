@@ -32,9 +32,10 @@ Constraints behind every decision below:
 - No client code or system data in this repository. Fixtures are synthetic
   or public SAP samples with their license noted.
 
-Not in scope: writing to SAP, auto-fixes. Not mapped yet: extension and
-abstract BDEFs. Projection and interface BDEFs are mapped: what they
-expose, and what they leave out of their base.
+Not in scope: writing to SAP, auto-fixes. Not mapped yet: abstract BDEFs.
+Projection and interface BDEFs are mapped: what they expose, and what they
+leave out of their base. Of an extension the map shows what it adds; it
+does not merge that with what it extends.
 
 ## 2. Overview
 
@@ -129,7 +130,7 @@ Where things are in `packages/core/src`, in the order the data flows:
 | `bdef/parser.ts`, `bdef/ast.ts` | Header and entities; the syntax tree. |
 | `abap/pool.ts`, `abap/statement.ts` | Handler, saver and helper methods of a behavior pool include with their statements, and its RAISE ENTITY EVENT. |
 | `abap/eml.ts` | EML READ and MODIFY statements: entity, operations, fields, actions, IN LOCAL MODE. |
-| `model.ts` | The business object: the BDEF linked to its pools, and for a projection or an interface to its base. |
+| `model.ts` | The business object: the BDEF linked to its pools, and for a projection, an interface or an extension to its base. |
 | `effects.ts` | What the EML MODIFY statements of handlers set off: determinations, validations, actions. |
 | `rules/` | One file per rule; `index.ts` runs them and applies suppression comments. |
 | `graph/nodes.ts`, `edges.ts`, `fields.ts`, `projection.ts` | What the flow map shows: cards, relations, the field list, what a projection or an interface leaves out. |
@@ -209,9 +210,11 @@ the path, so it does not depend on the names of the include files.
     graph and no error is raised.
   - A projection needs two more objects than its class: its projection
     views (`DDLS`), whose `as projection on` names the base, and the base
-    BDEF. An interface is built the same way, without a class. The second
-    is only known after the first, so an analysis runs in
-    up to three rounds: analyze, ask for what was missing, analyze again.
+    BDEF. An interface is built the same way, without a class. An
+    extension names the interface that it uses, and what it extends is
+    behind that interface: interface, view, base BDEF. Each is only known
+    after the one before, so an analysis runs in up to four rounds:
+    analyze, ask for what was missing, analyze again.
 - Clients synchronize every ABAP source that is open, not only BDEFs. An
   object can be open in part, for example a class with only its global
   class include open. So the server asks `readObject` for every object an

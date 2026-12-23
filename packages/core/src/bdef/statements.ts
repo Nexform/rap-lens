@@ -14,8 +14,11 @@ export const lower = (token: Token | undefined): string =>
 export const isPunct = (token: Token | undefined, char: string): boolean =>
   token?.kind === "punct" && token.text === char;
 export const toName = (token: Token): Name => ({ text: token.text, range: token.range });
+/** `define behavior for`, and `extend behavior for` in an extension. */
 export const startsEntity = (tokens: Token[], at: number): boolean =>
-  lower(tokens[at]) === "define" && lower(tokens[at + 1]) === "behavior" && lower(tokens[at + 2]) === "for";
+  ["define", "extend"].includes(lower(tokens[at])) &&
+  lower(tokens[at + 1]) === "behavior" &&
+  lower(tokens[at + 2]) === "for";
 
 /**
  * Splits the tokens into statements. It never fails: it recovers at `;`, `}`
