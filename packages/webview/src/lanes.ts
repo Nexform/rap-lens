@@ -110,8 +110,8 @@ function lane(view: View, definition: Lane, entity: FlowEntity): HTMLElement | f
     children: cardsOf(group.accepts),
   }));
   if (graph.projection) {
-    // A projection shows only what it exposes. It has no save sequence of its own: of that lane only
-    // the events are left, if it exposes any.
+    // A projection or an interface shows only what it exposes. It has no save sequence of its own: of
+    // that lane only the events are left, if it exposes any.
     const exposed = (
       definition.saveSequence ? [{ title: "Events", children: cardsOf(isEvent) }] : groups
     ).filter(({ children }) => children.length > 0);

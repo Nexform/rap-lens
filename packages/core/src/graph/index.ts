@@ -11,7 +11,7 @@ import type { FlowEntity, FlowGraph } from "./types";
 export type * from "./types";
 
 /** BDEF types without a flow of their own. */
-const UNSUPPORTED: readonly ImplementationType[] = ["interface", "extension", "abstract"];
+const UNSUPPORTED: readonly ImplementationType[] = ["extension", "abstract"];
 const SAVE_SEQUENCE = [
   "finalize",
   "check_before_save",

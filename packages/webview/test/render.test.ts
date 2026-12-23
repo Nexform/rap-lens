@@ -522,6 +522,32 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
     expect(root.querySelector(".none")).toBeNull();
   });
 
+  it("maps an interface like a projection", () => {
+    const released = fixture("interface/z_i_rl_travel.bdef.asbdef");
+    const view = fixture("interface/z_i_rl_travel.ddls.asddls");
+    renderFlowMap(
+      root,
+      analyze(released, (type) => (type === "DDLS" ? [view] : [bdef])),
+      post,
+    );
+    expect([...root.querySelectorAll(".top > .chip")].map((chip) => chip.textContent)).toEqual([
+      "interface",
+      "draft",
+    ]);
+    expect(root.querySelector(".base")?.textContent).toBe(
+      "Interface ofZ_R_RL_TRAVELNot exposed:action rejectTravel",
+    );
+    expect(root.querySelectorAll(".lane")).toHaveLength(2);
+    renderFlowMap(
+      root,
+      analyze(released, () => []),
+      post,
+    );
+    expect(root.querySelector(".hint")?.textContent).toBe(
+      "Open the data definition Z_I_RL_TRAVEL to compare this interface with its base.",
+    );
+  });
+
   it("says what to open when the base of a projection is not known", () => {
     const projection = fixture("projection/z_c_rl_travel.bdef.asbdef");
     const view = fixture("projection/z_c_rl_travel.ddls.asddls");
@@ -544,12 +570,6 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
   });
 
   it("explains unsupported and empty behavior definitions", () => {
-    renderFlowMap(
-      root,
-      analyze({ uri: "x", text: "interface;\ndefine behavior for Z_I { use create; }" }, () => []),
-      post,
-    );
-    expect(root.textContent).toContain("of type interface");
     renderFlowMap(
       root,
       analyze({ uri: "x", text: "abstract;\ndefine behavior for Z_D { }" }, () => []),

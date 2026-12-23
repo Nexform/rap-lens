@@ -59,7 +59,7 @@ export interface FlowNode {
   handler?: FlowHandler;
   /** Events only: the methods that raise the event, each located at its RAISE ENTITY EVENT statement. */
   raisedIn?: FlowHandler[];
-  /** Projections only: the declaration in the base BDEF of what the node exposes. */
+  /** Projections and interfaces only: the declaration in the base BDEF of what the node exposes. */
   base?: FlowLocation;
 }
 
@@ -93,11 +93,11 @@ export interface FlowField {
   writtenBy: string[];
 }
 
-/** Projections: the base entity of a projection entity and what the projection leaves out of it. */
+/** Projections and interfaces: the base entity of an entity and what is left out of it. */
 export interface FlowBase {
   name: string;
   location: FlowLocation;
-  /** Operations and actions that the base offers and the projection does not expose. */
+  /** Operations and actions that the base offers and that are not exposed. */
   notExposed: { label: string; location: FlowLocation }[];
 }
 
@@ -135,7 +135,7 @@ export interface FlowEntity {
   entityHandlers: FlowEntityHandler[];
   /** Redefined methods of the saver class, in the order of the save sequence. */
   saverMethods: FlowHandler[];
-  /** Projections only, and only if the projection view of the entity and the base BDEF are available. */
+  /** Projections and interfaces only, if the projection view of the entity and the base BDEF are available. */
   base?: FlowBase;
   sideEffects: FlowSideEffect[];
 }
@@ -149,9 +149,9 @@ export interface FlowGraph {
   strict: boolean;
   /** The number of `strict ( 2 )`, if the BDEF names one. */
   strictMode?: number;
-  /** False for BDEF types without a flow of their own: interface, extension and abstract BDEFs. */
+  /** False for BDEF types without a flow of their own: extension and abstract BDEFs. */
   supported: boolean;
-  /** Projections only: whether the root projection view and the base BDEF were available. */
+  /** Projections and interfaces only: whether the root projection view and the base BDEF were available. */
   projection?: { viewFound: boolean; base?: string; baseFound: boolean };
   entities: FlowEntity[];
   edges: FlowEdge[];

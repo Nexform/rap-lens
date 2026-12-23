@@ -273,6 +273,85 @@ define behavior for Z_R_X alias X
   });
 });
 
+describe("analyze on an interface BDEF", () => {
+  const released = fixture("interface/z_i_rl_travel.bdef.asbdef");
+  const view = fixture("interface/z_i_rl_travel.ddls.asddls");
+
+  it("maps it like a projection: what it exposes, and what it leaves out of its base", () => {
+    const { graph, findings } = analyze(released, (type) => (type === "DDLS" ? [view] : [bdef]));
+    expect(findings).toEqual([]);
+    expect(graph).toMatchObject({
+      supported: true,
+      implementationType: "interface",
+      draft: true,
+      projection: { viewFound: true, base: "Z_R_RL_TRAVEL", baseFound: true },
+      edges: [],
+    });
+    const [travel] = graph.entities;
+    expect(travel).toMatchObject({
+      poolState: "none",
+      base: { name: "Z_R_RL_TRAVEL", notExposed: [{ label: "action rejectTravel" }] },
+    });
+    expect(travel?.nodes.map((node) => [node.kind, node.name]).slice(2, 6)).toEqual([
+      ["operation", "delete"],
+      ["action", "acceptTravel"],
+      ["determineAction", "checkDates"],
+      ["draftAction", "Edit"],
+    ]);
+  });
+
+  it("is the base of a projection that is built on it", () => {
+    const projection = {
+      uri: "z_c_x.bdef.asbdef",
+      text: `projection;
+use draft;
+define behavior for Z_C_X alias X
+{
+  use create;
+  use action confirm;
+  use action Edit;
+  use association _Item { create; with draft; }
+}`,
+    };
+    const base = {
+      uri: "z_i_x.bdef.asbdef",
+      text: `interface;
+use draft;
+define behavior for Z_I_X alias X
+{
+  use create;
+  use update;
+  use action accept as confirm;
+  use action reject as decline;
+  use action Edit;
+  use function getTotal;
+  use event Released;
+  use association _Item { create; with draft; }
+  use association _Text { create; with draft; }
+  use association _Parent { with draft; }
+}`,
+    };
+    const text = "define root view entity Z_C_X as projection on Z_I_X { key Id }";
+    const { graph } = analyze(projection, (type) =>
+      type === "DDLS" ? [{ uri: "z_c_x.ddls.asddls", text }] : type === "BDEF" ? [base] : [],
+    );
+    const [entity] = graph.entities;
+    expect(entity?.nodes).toMatchObject([
+      { kind: "operation", name: "create", base: { uri: base.uri } },
+      // The interface has given it this name.
+      { kind: "action", name: "confirm", base: { uri: base.uri, range: { start: { line: 6 } } } },
+      { kind: "draftAction", name: "Edit" },
+      { kind: "association", name: "_Item", base: { uri: base.uri } },
+    ]);
+    expect(entity?.base?.notExposed.map(({ label }) => label)).toEqual([
+      "update",
+      "action decline",
+      "function getTotal",
+      "create by _Text",
+    ]);
+  });
+});
+
 describe("analyze on entity characteristics and fields", () => {
   const { graph } = analyze(bdef, () => [pool]);
   const travel = graph.entities[0];
@@ -613,17 +692,17 @@ ENDCLASS.`;
     ]);
   });
 
-  it("does not map interface, extension and abstract BDEFs", () => {
+  it("does not map extension and abstract BDEFs", () => {
     const { graph } = analyze(
-      { uri: "z_i_x.bdef.asbdef", text: "interface;\ndefine behavior for Z_I_X { use create; }" },
-      () => [],
-    );
-    expect(graph).toMatchObject({ supported: false, entities: [], edges: [] });
-    expect(parseBdef("interface;").implementationType).toBe("interface");
-    const extension = analyze(
       { uri: "z_x_ext.bdef.asbdef", text: "extension using interface z_i_x;\nextend behavior for X { }" },
       () => [],
     );
-    expect(extension.graph).toMatchObject({ supported: false, implementationType: "extension" });
+    expect(graph).toMatchObject({
+      supported: false,
+      implementationType: "extension",
+      entities: [],
+      edges: [],
+    });
+    expect(parseBdef("abstract;").implementationType).toBe("abstract");
   });
 });

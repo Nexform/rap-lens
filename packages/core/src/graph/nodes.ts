@@ -29,7 +29,7 @@ export function toHandler(handler: HandlerMethod): FlowHandler {
   };
 }
 
-/** Projections: the base BDEF and the base entity of the entity, as far as they are known. */
+/** Projections and interfaces: the base BDEF and the base entity of the entity, as far as they are known. */
 export interface BaseContext {
   uri: string;
   entity: Entity | undefined;
@@ -82,7 +82,7 @@ function kindOf(element: Exclude<Named, Use>): FlowNodeKind {
 /** The kind of what a `use` statement exposes: from the base if it is known, else from the statement. */
 function kindOfUse(use: Use, exposed: Exposable | undefined): FlowNodeKind {
   if (exposed) {
-    return kindOf(exposed);
+    return exposed.kind === "use" ? kindOfUse(exposed, undefined) : kindOf(exposed);
   }
   switch (use.target) {
     case "create":
