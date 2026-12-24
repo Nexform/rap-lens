@@ -11,11 +11,11 @@ const TARGETS = {
     [SERVER, "clients/eclipse/plugin/server"],
     [WEB, "clients/eclipse/plugin/web"],
   ],
-  // vsce packages the extension folder; Marketplace and Open VSX show its LICENSE.
+  // vsce packages the extension folder; Marketplace and Open VSX show its LICENSE and its changelog.
   vscode: [
     [SERVER, "clients/vscode/dist/server"],
     [WEB, "clients/vscode/dist/web"],
-    [["LICENSE"], "clients/vscode"],
+    [["LICENSE", "CHANGELOG.md"], "clients/vscode"],
   ],
 };
 

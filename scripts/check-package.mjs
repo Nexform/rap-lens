@@ -10,6 +10,7 @@ const VSIX = [
   "extension.vsixmanifest",
   "extension/package.json",
   "extension/readme.md",
+  "extension/changelog.md",
   "extension/LICENSE.txt",
   "extension/images/icon.png",
   "extension/dist/extension.js",
