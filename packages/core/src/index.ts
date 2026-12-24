@@ -2,7 +2,9 @@ export * from "./text";
 export * from "./source";
 export type * from "./bdef/ast";
 export { parseBdef } from "./bdef/parser";
+export type * from "./abap/eml";
 export type * from "./abap/pool";
+export type * from "./abap/statement";
 export { parsePool } from "./abap/pool";
 export {
   implementationClasses,

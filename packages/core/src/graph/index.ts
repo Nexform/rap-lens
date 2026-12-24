@@ -1,7 +1,8 @@
 import type { HandlerMethod } from "../abap/pool";
 import type { Element, Entity, ImplementationType, SideEffectItem } from "../bdef/ast";
+import { writesOf, type Write } from "../effects";
 import { pick, type BusinessObject } from "../model";
-import { edgesOf, writesOf, type IdOf, type Write } from "./edges";
+import { edgesOf, type IdOf } from "./edges";
 import { fieldsOf } from "./fields";
 import { isNode, nodeId, nodeOf, toHandler, type BaseContext } from "./nodes";
 import { baseOf } from "./projection";

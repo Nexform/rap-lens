@@ -74,7 +74,7 @@ changes touch these places:
   `packages/webview/src/card.ts`. The hover text of the language server in
   `packages/server/src/hover.ts` reads the same graph.
 - **A handler declaration or an EML statement that is not recognized**:
-  `abap/pool.ts`, with a test in `pool.test.ts`.
+  `abap/pool.ts` or `abap/eml.ts`, with a test in `pool.test.ts`.
 - **A control of the map**: its own module next to `filter.ts` and
   `collapse.ts`; what it must remember across renders goes into
   `state.ts`.

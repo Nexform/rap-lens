@@ -18,7 +18,7 @@ describe("analyze on the travel BO", () => {
 
   it("has no findings and a resolved pool", () => {
     expect(findings).toEqual([]);
-    expect(implementationClasses(bo.document)).toEqual(["z_bp_rl_travel"]);
+    expect([...implementationClasses(bo.document).keys()]).toEqual(["z_bp_rl_travel"]);
     expect(entity).toMatchObject({ name: "Z_R_RL_TRAVEL", alias: "Travel", poolState: "resolved" });
     expect(graph).toMatchObject({
       schemaVersion: 1,

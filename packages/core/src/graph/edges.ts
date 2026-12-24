@@ -1,46 +1,10 @@
-import type { EmlModify } from "../abap/pool";
-import type { Action, Determination, Element, Entity } from "../bdef/ast";
+import type { Element, Entity } from "../bdef/ast";
+import { effectsOf, reactive, type Write } from "../effects";
 import { pick, refersTo, sameName, type BusinessObject } from "../model";
 import type { FlowEdge } from "./types";
 
 /** Gives the node id of an element that is on the map. */
 export type IdOf = (element: Element) => string;
-
-/** One `ENTITY ...` part of an EML MODIFY in the handler of `element`, changing `written` of the same BO. */
-export interface Write {
-  entity: Entity;
-  element: Determination | Action;
-  modify: EmlModify;
-  written: Entity;
-}
-
-/** What reacts to changes of an entity: its determinations and validations. */
-const reactive = (entity: Entity) => [...pick(entity, "determination"), ...pick(entity, "validation")];
-
-/**
- * The EML MODIFY statements in the handlers of determinations and actions, as
- * far as they change this business object. Statements on other business
- * objects and dynamic EML are left out.
- */
-export function writesOf(bo: BusinessObject): Write[] {
-  const { entities } = bo.document;
-  const root = entities[0];
-  const writtenBy = (modify: EmlModify): Entity | undefined => {
-    const name = modify.entity;
-    if (!name || !root || (modify.root !== undefined && !sameName(modify.root, root.name.text))) {
-      return undefined;
-    }
-    return entities.find((candidate) => refersTo(candidate, name));
-  };
-  return entities.flatMap((entity) =>
-    [...pick(entity, "determination"), ...pick(entity, "action")].flatMap((element) =>
-      (bo.handlerFor(entity, element)?.modifies ?? []).flatMap((modify) => {
-        const written = writtenBy(modify);
-        return written ? [{ entity, element, modify, written }] : [];
-      }),
-    ),
-  );
-}
 
 export function edgesOf(bo: BusinessObject, writes: Write[], idOf: IdOf): FlowEdge[] {
   const { entities } = bo.document;
@@ -89,21 +53,18 @@ function executionEdges(entities: Entity[], entity: Entity, idOf: IdOf): FlowEdg
   );
 }
 
-/** What a handler changes with EML triggers determinations and validations of the changed entity. */
-function writeEdges({ element, modify, written }: Write, idOf: IdOf): FlowEdge[] {
-  const triggered = reactive(written).flatMap((target): FlowEdge[] => {
-    const fields = modify.fields.filter((field) =>
-      target.triggers.fields.some((trigger) => sameName(trigger.text, field)),
-    );
-    const operation = modify.operations.find((candidate) => target.triggers[candidate]);
-    const label = fields.length > 0 ? `writes ${fields.join(", ")}` : operation ? `on ${operation}` : "";
-    return label ? [{ from: idOf(element), to: idOf(target), kind: "writes", label }] : [];
+/** What a handler changes with EML triggers determinations and validations, and executes actions. */
+function writeEdges(write: Write, idOf: IdOf): FlowEdge[] {
+  const from = idOf(write.element);
+  return effectsOf(write).map((effect) => {
+    const to = idOf(effect.target);
+    if (effect.kind === "executes") {
+      return { from, to, kind: "executes", label: "executes" };
+    }
+    const { fields, operation } = effect;
+    const label = fields.length > 0 ? `writes ${fields.join(", ")}` : `on ${operation}`;
+    return { from, to, kind: "writes", label };
   });
-  const executed = modify.actions.flatMap((action): FlowEdge[] => {
-    const target = pick(written, "action").find((candidate) => sameName(candidate.name.text, action));
-    return target ? [{ from: idOf(element), to: idOf(target), kind: "executes", label: "executes" }] : [];
-  });
-  return [...triggered, ...executed];
 }
 
 function dedupe(edges: FlowEdge[]): FlowEdge[] {

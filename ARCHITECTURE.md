@@ -98,10 +98,12 @@ Rule fixtures live next to the tests in
   statements; core extracts the classes that inherit from the RAP handler
   and saver classes and their method declarations (FOR DETERMINE, FOR
   VALIDATE, FOR MODIFY ... ACTION | CREATE | UPDATE | DELETE, FOR INSTANCE
-  FEATURES, FOR NUMBERING, FOR LOCK, FOR READ, ...), the EML MODIFY
-  statements inside handler methods and the RAISE ENTITY EVENT statements
-  of every class in the include. Test methods and event handlers are
-  declared with FOR as well and are not handlers. Checked with 2.120.145 on
+  FEATURES, FOR NUMBERING, FOR LOCK, FOR READ, ...), the statements of
+  every method of these classes with the EML READ and MODIFY statements
+  among them, and the RAISE ENTITY EVENT statements of every class in the
+  include. A rule reads a statement as text without its literals, so a
+  word in a message is not taken for code. Test methods and event handlers
+  are declared with FOR as well and are not handlers. Checked with 2.120.145 on
   a synthetic pool: these declarations parse with no unknown statements.
   The last result per include is kept, because parsing ABAP is the slowest
   step and most analyses follow an edit of the BDEF only.
@@ -125,8 +127,10 @@ Where things are in `packages/core/src`, in the order the data flows:
 | `bdef/lexer.ts`, `bdef/statements.ts` | Text to tokens to generic statements (`head ;` or `head { ... }`), with recovery. |
 | `bdef/elements.ts` | One small parser function per kind of statement in an entity body. |
 | `bdef/parser.ts`, `bdef/ast.ts` | Header and entities; the syntax tree. |
-| `abap/pool.ts` | Handler and saver methods, EML MODIFY and RAISE ENTITY EVENT of a behavior pool include. |
+| `abap/pool.ts`, `abap/statement.ts` | Handler, saver and helper methods of a behavior pool include with their statements, and its RAISE ENTITY EVENT. |
+| `abap/eml.ts` | EML READ and MODIFY statements: entity, operations, fields, actions, IN LOCAL MODE. |
 | `model.ts` | The business object: the BDEF linked to its pools, and for a projection to its base. |
+| `effects.ts` | What the EML MODIFY statements of handlers set off: determinations, validations, actions. |
 | `rules/` | One file per rule; `index.ts` runs them and applies suppression comments. |
 | `graph/nodes.ts`, `edges.ts`, `fields.ts`, `projection.ts` | What the flow map shows: cards, relations, the field list, what a projection leaves out. |
 | `graph/index.ts`, `graph/types.ts` | The assembly, and the `FlowGraph` that server, CLI and UI share. |

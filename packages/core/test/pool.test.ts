@@ -93,6 +93,128 @@ ENDCLASS.`;
     ]);
     expect(run?.modifies[2]).not.toHaveProperty("root");
     expect(run?.modifies[4]).not.toHaveProperty("entity");
+    expect(run?.modifies.map((modify) => modify.access)).toEqual([
+      "local",
+      "local",
+      "local",
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("splits an EML READ statement into its entities, with association, fields and access", () => {
+    const text = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+  PRIVATE SECTION.
+    METHODS check FOR VALIDATE ON SAVE IMPORTING keys FOR X~check.
+ENDCLASS.
+CLASS lhc_x IMPLEMENTATION.
+  METHOD check.
+    READ ENTITIES OF z_x IN LOCAL MODE
+      ENTITY X FIELDS ( Status Total ) WITH CORRESPONDING #( keys ) RESULT DATA(headers)
+      ENTITY X BY \\_Item ALL FIELDS WITH CORRESPONDING #( keys ) RESULT DATA(items).
+    READ ENTITIES OF z_y PRIVILEGED ENTITY Y FROM VALUE #( ( id = 1 ) ) RESULT DATA(others).
+    READ ENTITY z_x FIELDS ( Status ) WITH CORRESPONDING #( keys ) RESULT DATA(rows).
+    READ TABLE rows INTO DATA(row) INDEX 1.
+  ENDMETHOD.
+ENDCLASS.`;
+    const [check] = parsePool({ uri: "x", text }).handlers;
+    expect(check?.reads).toMatchObject([
+      { root: "z_x", entity: "X", access: "local", fields: ["Status", "Total"] },
+      { root: "z_x", entity: "X", access: "local", association: "_Item", fields: [] },
+      { root: "z_y", entity: "Y", access: "privileged", fields: [] },
+      { entity: "z_x", fields: ["Status"] },
+    ]);
+    expect(check?.reads[0]).not.toHaveProperty("association");
+    expect(check?.reads[3]).not.toHaveProperty("access");
+    expect(check?.modifies).toEqual([]);
+  });
+
+  it("keeps the statements of every method of the handler and saver classes", () => {
+    const text = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+  PRIVATE SECTION.
+    METHODS run FOR MODIFY IMPORTING keys FOR ACTION X~run.
+    METHODS helper IMPORTING text TYPE string.
+ENDCLASS.
+CLASS lhc_x IMPLEMENTATION.
+  METHOD run.
+    " COMMIT WORK in a comment
+    DATA(a) = 'COMMIT WORK'.
+    DATA(b) = |ROLLBACK { a }|.
+    helper( b ).
+  ENDMETHOD.
+  METHOD helper.
+    CLEAR me->last.
+  ENDMETHOD.
+ENDCLASS.
+CLASS lsc_x DEFINITION INHERITING FROM cl_abap_behavior_saver.
+  PROTECTED SECTION.
+    METHODS save_modified REDEFINITION.
+ENDCLASS.
+CLASS lsc_x IMPLEMENTATION.
+  METHOD save_modified.
+    INSERT z_x FROM TABLE @rows.
+  ENDMETHOD.
+ENDCLASS.
+CLASS lcl_other DEFINITION.
+  PUBLIC SECTION.
+    METHODS help.
+ENDCLASS.
+CLASS lcl_other IMPLEMENTATION.
+  METHOD help.
+    CLEAR me->last.
+  ENDMETHOD.
+ENDCLASS.`;
+    const result = parsePool({ uri: "x", text });
+    const [run] = result.handlers;
+    expect(run?.body.map((statement) => statement.text)).toEqual([
+      "DATA(a) = 'COMMIT WORK'.",
+      "DATA(b) = |ROLLBACK { a }|.",
+      "helper( b ).",
+    ]);
+    expect(run?.body.map((statement) => statement.code).join()).not.toMatch(/COMMIT|ROLLBACK/);
+    expect(run?.body[2]?.range.start).toEqual({ line: 10, character: 4 });
+    expect(result.helperMethods).toMatchObject([
+      { className: "lhc_x", method: { text: "helper" }, body: [{ text: "CLEAR me->last." }] },
+    ]);
+    expect(result.saverMethods).toMatchObject([
+      { className: "lsc_x", method: { text: "save_modified" }, body: [{ inLoop: false }] },
+    ]);
+  });
+
+  it("knows which statements stand inside a LOOP AT or a SELECT loop", () => {
+    const text = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+  PRIVATE SECTION.
+    METHODS run FOR MODIFY IMPORTING keys FOR ACTION X~run.
+    METHODS other FOR MODIFY IMPORTING keys FOR ACTION X~other.
+ENDCLASS.
+CLASS lhc_x IMPLEMENTATION.
+  METHOD run.
+    a = 0.
+    LOOP AT keys INTO DATA(key).
+      a = 1.
+      SELECT id FROM z_x INTO @DATA(id).
+        a = 2.
+      ENDSELECT.
+      SELECT id FROM z_x INTO TABLE @DATA(ids).
+      a = 1.
+    ENDLOOP.
+    a = 0.
+  ENDMETHOD.
+  METHOD other.
+    a = 0.
+  ENDMETHOD.
+ENDCLASS.`;
+    const assignments = parsePool({ uri: "x", text })
+      .handlers.flatMap((handler) => handler.body)
+      .filter((statement) => statement.code.startsWith("a ="));
+    expect(assignments.map((statement) => [statement.code, statement.inLoop])).toEqual([
+      ["a = 0.", false],
+      ["a = 1.", true],
+      ["a = 2.", true],
+      ["a = 1.", true],
+      ["a = 0.", false],
+      ["a = 0.", false],
+    ]);
   });
 
   it("counts only classes that inherit from the RAP handler or saver class", () => {
@@ -134,6 +256,7 @@ ENDCLASS.`;
       behaviorClasses: [],
       handlers: [],
       saverMethods: [],
+      helperMethods: [],
       eventRaises: [],
     });
   });

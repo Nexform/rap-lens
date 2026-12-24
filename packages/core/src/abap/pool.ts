@@ -1,7 +1,9 @@
-import { ABAPObject, Comment, MemoryFile, Registry } from "@abaplint/core";
+import { ABAPObject, Comment, MemoryFile, Registry, Statements } from "@abaplint/core";
 import type { Name } from "../bdef/ast";
 import type { SourceFile } from "../source";
 import type { Range } from "../text";
+import { readEml, type EmlModify, type EmlRead } from "./eml";
+import type { BodyStatement } from "./statement";
 
 export type HandlerKind =
   | "determination"
@@ -25,25 +27,23 @@ export interface HandlerTarget {
   name: string;
 }
 
-/** One `ENTITY ...` part of an EML MODIFY statement inside a handler method. */
-export interface EmlModify {
-  /** Range of the whole statement. */
-  range: Range;
-  /** Root entity of `MODIFY ENTITIES OF <root>`; undefined for the short form `MODIFY ENTITY`. */
-  root?: string;
-  /** Undefined if the statement names no entity, as in the dynamic form. */
-  entity?: string;
-  /** Standard operations on the entity itself; a create by association is not listed. */
-  operations: ("create" | "update" | "delete")[];
-  /** Fields of `UPDATE FIELDS ( ... )`. Empty if the statement does not list them. */
-  fields: string[];
-  actions: string[];
-}
-
-export interface HandlerMethod {
+/** A method of a local handler or saver class. */
+export interface PoolMethod {
   uri: string;
   className: string;
   method: Name;
+  /** The `METHOD <name>.` statement, if the implementation was found. */
+  implementation?: Range;
+  /** The statements of the implementation. */
+  body: BodyStatement[];
+  /** The EML READ statements among them, one entry per entity. */
+  reads: EmlRead[];
+  /** The EML MODIFY statements among them, one entry per entity. */
+  modifies: EmlModify[];
+}
+
+/** A method that is declared with `FOR ...`: it implements a part of the behavior definition. */
+export interface HandlerMethod extends PoolMethod {
   kind: HandlerKind;
   /** `instance` or `global` for feature control and authorization handlers. */
   scope?: "instance" | "global";
@@ -54,17 +54,6 @@ export interface HandlerMethod {
   /** Operations of a precheck handler. */
   operations: string[];
   targets: HandlerTarget[];
-  /** The `METHOD <name>.` statement, if the implementation was found. */
-  implementation?: Range;
-  modifies: EmlModify[];
-}
-
-export interface SaverMethod {
-  uri: string;
-  className: string;
-  method: Name;
-  /** The `METHOD <name>.` statement, if the implementation was found. */
-  implementation?: Range;
 }
 
 /** A `RAISE ENTITY EVENT <entity>~<event>` statement inside a method. */
@@ -82,7 +71,10 @@ export interface BehaviorPool {
   /** Local classes that inherit from the RAP handler or saver class, in lower case. */
   behaviorClasses: string[];
   handlers: HandlerMethod[];
-  saverMethods: SaverMethod[];
+  /** Redefined methods of the saver class. */
+  saverMethods: PoolMethod[];
+  /** The other methods of the handler and saver classes: what those above call. */
+  helperMethods: PoolMethod[];
   /** Raised events of every class in the include: a helper or the global class may raise them too. */
   eventRaises: EventRaise[];
 }
@@ -94,7 +86,8 @@ const CLASS_DEFINITION =
 const CLASS_IMPLEMENTATION = /^CLASS\s+([\w/]+)\s+IMPLEMENTATION\b/i;
 const METHODS = /^(?:CLASS-)?METHODS\s+([\w/]+)\s+(.*)$/is;
 const METHOD = /^METHOD\s+([\w/~]+)\s*\./i;
-const EML_MODIFY = /^MODIFY\s+(?:ENTITIES|ENTITY)\b/i;
+const LOOP = /^LOOP\b/i;
+const END_LOOP = /^(?:ENDLOOP|ENDSELECT)\b/i;
 const RAISE_EVENT = /^RAISE\s+ENTITY\s+EVENT\s+([\w/]+)~([\w/]+)/i;
 /**
  * The last result per include. Most analyses follow an edit of the BDEF, with
@@ -128,10 +121,12 @@ export function parsePool(source: SourceFile): BehaviorPool {
 }
 
 function readPool(source: SourceFile): BehaviorPool {
+  const { uri } = source;
   const handlers: HandlerMethod[] = [];
-  const saverMethods: SaverMethod[] = [];
+  const saverMethods: PoolMethod[] = [];
+  const helperMethods: PoolMethod[] = [];
   const eventRaises: EventRaise[] = [];
-  const declared = new Map<string, HandlerMethod | SaverMethod>();
+  const declared = new Map<string, PoolMethod>();
   const superClasses = new Map<string, string>();
   /** Follows the superclasses that this include defines itself. */
   const inherits = (className: string, base: string): boolean => {
@@ -146,9 +141,10 @@ function readPool(source: SourceFile): BehaviorPool {
   };
   let definitionOf = "";
   let implementationOf = "";
-  let current: HandlerMethod | undefined;
-  /** Name of the method whose implementation is being read, whatever its class. */
-  let methodName: string | undefined;
+  /** The method whose implementation is being read, whatever its class. */
+  let current: PoolMethod | undefined;
+  /** How many LOOP AT and SELECT loops are open in it. */
+  let loops = 0;
 
   for (const statement of statementsOf(source.text)) {
     if (statement.get() instanceof Comment) {
@@ -156,6 +152,12 @@ function readPool(source: SourceFile): BehaviorPool {
     }
     const text = statement.concatTokens();
     const range = toRange(statement.getStart(), statement.getEnd());
+    const nameOf = (name: string): Name => {
+      const token = statement
+        .getTokens()
+        .find((candidate) => candidate.getStr().toLowerCase() === name.toLowerCase());
+      return { text: name, range: token ? toRange(token.getStart(), token.getEnd()) : range };
+    };
     let match: RegExpExecArray | null;
     if ((match = CLASS_DEFINITION.exec(text))) {
       definitionOf = (match[1] as string).toLowerCase();
@@ -163,55 +165,70 @@ function readPool(source: SourceFile): BehaviorPool {
     } else if ((match = CLASS_IMPLEMENTATION.exec(text))) {
       implementationOf = (match[1] as string).toLowerCase();
     } else if ((match = METHODS.exec(text))) {
-      const nameToken = statement
-        .getTokens()
-        .find((token) => token.getStr().toLowerCase() === match?.[1]?.toLowerCase());
-      const method: Name = {
-        text: match[1] as string,
-        range: nameToken ? toRange(nameToken.getStart(), nameToken.getEnd()) : range,
-      };
+      const method = methodAt(uri, definitionOf, nameOf(match[1] as string));
       const declaration = match[2] as string;
-      const key = `${definitionOf}~${method.text.toLowerCase()}`;
+      const key = `${definitionOf}~${method.method.text.toLowerCase()}`;
       if (/^FOR\b/i.test(declaration)) {
-        const handler = toHandler(source.uri, definitionOf, method, declaration);
+        const handler = toHandler(method, declaration);
         handlers.push(handler);
         declared.set(key, handler);
       } else if (/^REDEFINITION\b/i.test(declaration)) {
-        const saver: SaverMethod = { uri: source.uri, className: definitionOf, method };
-        saverMethods.push(saver);
-        declared.set(key, saver);
+        saverMethods.push(method);
+        declared.set(key, method);
       }
     } else if ((match = METHOD.exec(text))) {
-      const method = declared.get(`${implementationOf}~${(match[1] as string).toLowerCase()}`);
-      if (method) {
-        method.implementation = range;
+      const name = match[1] as string;
+      current = declared.get(`${implementationOf}~${name.toLowerCase()}`);
+      if (!current) {
+        current = methodAt(uri, implementationOf, nameOf(name));
+        helperMethods.push(current);
       }
-      current = method && "modifies" in method ? method : undefined;
-      methodName = match[1];
+      current.implementation = range;
+      loops = 0;
     } else if (/^ENDMETHOD\b/i.test(text)) {
       current = undefined;
-      methodName = undefined;
-    } else if (current && EML_MODIFY.test(text)) {
-      current.modifies.push(...toModifies(text, range));
-    } else if (methodName !== undefined && (match = RAISE_EVENT.exec(text))) {
-      eventRaises.push({
-        uri: source.uri,
-        className: implementationOf,
-        method: methodName,
-        entity: match[1] as string,
-        event: match[2] as string,
-        range,
-      });
+    } else if (current) {
+      const code = statement.concatTokensWithoutStringsAndComments();
+      addToBody(current, { text, code, range, inLoop: loops > 0 });
+      if ((match = RAISE_EVENT.exec(code))) {
+        eventRaises.push({
+          uri,
+          className: implementationOf,
+          method: current.method.text,
+          entity: match[1] as string,
+          event: match[2] as string,
+          range,
+        });
+      }
+      if (LOOP.test(code) || statement.get() instanceof Statements.SelectLoop) {
+        loops++;
+      } else if (END_LOOP.test(code)) {
+        loops = Math.max(0, loops - 1);
+      }
     }
   }
+  const isHandler = ({ className }: PoolMethod): boolean => inherits(className, HANDLER_CLASS);
+  const isSaver = ({ className }: PoolMethod): boolean => inherits(className, SAVER_CLASS);
   return {
     behaviorClasses: [...superClasses.keys()].filter(
       (name) => inherits(name, HANDLER_CLASS) || inherits(name, SAVER_CLASS),
     ),
-    handlers: handlers.filter((handler) => inherits(handler.className, HANDLER_CLASS)),
-    saverMethods: saverMethods.filter((saver) => inherits(saver.className, SAVER_CLASS)),
+    handlers: handlers.filter(isHandler),
+    saverMethods: saverMethods.filter(isSaver),
+    helperMethods: helperMethods.filter((method) => isHandler(method) || isSaver(method)),
     eventRaises,
   };
+}
+
+function methodAt(uri: string, className: string, method: Name): PoolMethod {
+  return { uri, className, method, body: [], reads: [], modifies: [] };
+}
+
+function addToBody(method: PoolMethod, statement: BodyStatement): void {
+  const { reads, modifies } = readEml(statement);
+  method.body.push(statement);
+  method.reads.push(...reads);
+  method.modifies.push(...modifies);
 }
 
 function statementsOf(text: string) {
@@ -235,16 +252,8 @@ const OPERATION_TARGET = new RegExp(String.raw`\bFOR\s+(CREATE|UPDATE|DELETE)\s+
 const READ_TARGET = new RegExp(String.raw`\bFOR\s+READ\s+${OPERAND}`, "i");
 const LOCK_TARGET = /\bFOR\s+LOCK\s+([\w/]+)/i;
 
-function toHandler(uri: string, className: string, method: Name, declaration: string): HandlerMethod {
-  const handler: HandlerMethod = {
-    uri,
-    className,
-    method,
-    kind: "other",
-    operations: [],
-    targets: [],
-    modifies: [],
-  };
+function toHandler(method: PoolMethod, declaration: string): HandlerMethod {
+  const handler: HandlerMethod = { ...method, kind: "other", operations: [], targets: [] };
   // `FOR MODIFY IMPORTING ...`: the first two words name the kind, the rest names what is handled.
   const [, kind = "", rest = ""] =
     /^FOR\s+((?:\w+\s+ON\s+\w+|INSTANCE\s+\w+|GLOBAL\s+\w+|\w+))\b(.*)$/is.exec(declaration) ?? [];
@@ -300,34 +309,6 @@ function assign(handler: HandlerMethod, key: "entity" | "association", value: st
   if (value) {
     handler[key] = value;
   }
-}
-
-const ENTITY_PART = /\bENTITY\s+(?:IN\s+LOCAL\s+MODE\s+)?([\w/]+)/gi;
-const EML_OPERATIONS = [
-  ["create", /(?:^|\s)CREATE\s+(?:FIELDS|SET|FROM|AUTO)\b/i],
-  ["update", /(?:^|\s)UPDATE\s+(?:FIELDS|SET|FROM)\b/i],
-  ["delete", /(?:^|\s)DELETE\s+FROM\b/i],
-] as const;
-
-/** Splits an EML MODIFY statement into its `ENTITY ...` parts. */
-function toModifies(text: string, range: Range): EmlModify[] {
-  const root = /^MODIFY\s+ENTITIES\s+OF\s+([\w/]+)/i.exec(text)?.[1];
-  const parts = [...text.matchAll(ENTITY_PART)];
-  const describe = (entity: string | undefined, body: string): EmlModify => ({
-    range,
-    ...(root ? { root } : {}),
-    ...(entity ? { entity } : {}),
-    operations: EML_OPERATIONS.filter(([, pattern]) => pattern.test(body)).map(([operation]) => operation),
-    fields: [...body.matchAll(/\bUPDATE\s+FIELDS\s*\(([^)]*)\)/gi)].flatMap((fields) =>
-      (fields[1] as string).split(/\s+/).filter(Boolean),
-    ),
-    actions: [...body.matchAll(/\bEXECUTE\s+([\w/]+)/gi)].map((action) => action[1] as string),
-  });
-  return parts.length === 0
-    ? [describe(undefined, text)]
-    : parts.map((part, index) =>
-        describe(part[1], text.slice(part.index + part[0].length, parts[index + 1]?.index)),
-      );
 }
 
 interface AbaplintPosition {
