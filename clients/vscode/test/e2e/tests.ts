@@ -57,7 +57,9 @@ const rulesAt = (uri: vscode.Uri): string[] =>
 const tabOf = (matches: (input: unknown) => boolean): vscode.Tab | undefined =>
   vscode.window.tabGroups.all.flatMap(({ tabs }) => tabs).find(({ input }) => matches(input));
 
-const tests: Record<string, (system: System) => Promise<void>> = {
+type Tests = Record<string, (system: System) => Promise<void>>;
+
+const tests: Tests = {
   "links the handlers of a behavior pool in another package": async (system) => {
     const editor = await open(system.file("z_r_rl_travel.bdef.abdl"));
     assert.equal(editor.document.languageId, "plaintext");
@@ -115,16 +117,20 @@ const tests: Record<string, (system: System) => Promise<void>> = {
     await until("no problem after undo", () => rulesAt(document.uri).length === 0);
   },
 
-  "shows the flow map beside the editor, and links that open in tabs of their own": async (system) => {
-    const { document, viewColumn } = await open(system.file("z_r_rl_travel.bdef.abdl"));
+  "shows the flow map beside the editor": async (system) => {
+    const { viewColumn } = await open(system.file("z_r_rl_travel.bdef.abdl"));
     await vscode.commands.executeCommand("rapLens.showFlowMap");
     const map = await until("the tab of the flow map", () =>
       tabOf((input) => input instanceof vscode.TabInputWebview && input.viewType.endsWith("rapLens.flowMap")),
     );
     assert.notEqual(map.group.viewColumn, viewColumn);
-    if (!canSeePages) {
-      return;
-    }
+  },
+};
+
+const pageTests: Tests = {
+  "opens a link of the flow map in a tab of its own": async (system) => {
+    const { document } = await open(system.file("z_r_rl_travel.bdef.abdl"));
+    await vscode.commands.executeCommand("rapLens.showFlowMap");
     await until("the card of a determination", () =>
       inFlowMap((page) => page.querySelector(".kind-determination") !== null),
     );
@@ -147,9 +153,6 @@ const tests: Record<string, (system: System) => Promise<void>> = {
   },
 
   "follows the behavior definition in the editor": async (system) => {
-    if (!canSeePages) {
-      return;
-    }
     await open(system.file("z_r_rl_travel.bdef.abdl"));
     await vscode.commands.executeCommand("rapLens.showFlowMap");
     await open(system.file("z_c_rl_travel.bdef.abdl"));
@@ -160,11 +163,14 @@ const tests: Record<string, (system: System) => Promise<void>> = {
     const view = system.file("z_c_rl_travel.ddls.acds");
     await until("the data definition", () => isOpen(vscode.window.activeTextEditor, view));
   },
+};
 
-  "writes nothing to the system": (system) => {
-    const reading = /^(stat|readDirectory|readFile) /;
+/** After all of them: what RAP Lens must never do. */
+const lastTest: Tests = {
+  "wrote nothing to the system": (system) => {
+    const isRead = (request: string) => /^(stat|readDirectory|readFile) /.test(request);
     assert.deepEqual(
-      system.requests.filter((request) => !reading.test(request)),
+      system.requests.filter((request) => !isRead(request)),
       [],
     );
     return Promise.resolve();
@@ -175,8 +181,13 @@ const tests: Record<string, (system: System) => Promise<void>> = {
 export async function run(): Promise<void> {
   const system = await vscode.extensions.getExtension<System>("nexform-consulting.rap-lens-e2e")?.activate();
   assert.ok(system, "the stand-in for ADT is missing");
+  console.log(`VS Code ${vscode.version}, Node ${process.version}`);
   let failed = 0;
-  for (const [name, test] of Object.entries(tests)) {
+  for (const [name, test] of Object.entries({ ...tests, ...pageTests, ...lastTest })) {
+    if (name in pageTests && !canSeePages) {
+      console.log(`skipped ${name}`);
+      continue;
+    }
     const started = Date.now();
     try {
       await test(system);
@@ -187,6 +198,5 @@ export async function run(): Promise<void> {
     }
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
   }
-  console.log(`VS Code ${vscode.version}, Node ${process.version}, ${failed} failed`);
-  assert.equal(failed, 0);
+  assert.equal(failed, 0, `${failed} failed`);
 }
