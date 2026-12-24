@@ -6,6 +6,9 @@ and both IDE clients.
 
 ## Unreleased
 
+- Flow map for interface behavior definitions: what they expose, and what
+  they leave out of the business object behind them. A projection on an
+  interface is compared with that interface.
 - GitHub Action: `uses: Nexform/rap-lens@v0` checks the behavior definitions
   of an abapGit repository, marks the findings in the pull request, lists
   them in the summary of the run and hands them on as a SARIF file.

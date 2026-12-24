@@ -22,7 +22,7 @@ export function renderFlowMap(root: HTMLElement, result: FlowMapResult, post: Po
   if (!graph.supported) {
     renderMessage(
       root,
-      `Flow maps cover managed, unmanaged and projection behavior definitions. This one is of type ${graph.implementationType}.`,
+      `Flow maps cover managed, unmanaged, projection and interface behavior definitions. This one is of type ${graph.implementationType}.`,
     );
     return;
   }

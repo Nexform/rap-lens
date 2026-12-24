@@ -88,16 +88,16 @@ function foldable(
   return element;
 }
 
-/** Projections: the base entity and what is left out of it, or what to open to find out. */
+/** Projections and interfaces: the base entity and what is left out of it, or what to open to find out. */
 function baseOf(view: View, model: FlowEntity): HTMLElement | false {
   const { link } = view;
-  const projection = view.graph.projection;
+  const { projection, implementationType } = view.graph;
   if (model.base) {
     const { name, location, notExposed } = model.base;
     return h(
       "div",
       "base",
-      h("span", "base-label", "Projection of"),
+      h("span", "base-label", implementationType === "interface" ? "Interface of" : "Projection of"),
       link(name, location, "link base-entity"),
       h("span", "base-label", notExposed.length > 0 ? "Not exposed:" : "Everything it offers is exposed."),
       ...notExposed.map((element) => link(element.label, element.location, "link chip not-exposed")),
@@ -106,10 +106,10 @@ function baseOf(view: View, model: FlowEntity): HTMLElement | false {
   // The base is found through the projection views, then in the base BDEF. Say which one is missing.
   const isRoot = model === view.rootEntity;
   const hint = !projection?.viewFound
-    ? isRoot && `Open the data definition ${model.name} to compare this projection with its base.`
+    ? isRoot && `Open the data definition ${model.name} to compare this ${implementationType} with its base.`
     : !projection.baseFound
       ? isRoot &&
-        `Open the behavior definition ${projection.base} to see what this projection does not expose.`
+        `Open the behavior definition ${projection.base} to see what this ${implementationType} does not expose.`
       : !isRoot && `Open the data definition ${model.name} to compare this entity with its base.`;
   return hint ? h("p", "hint", hint) : false;
 }

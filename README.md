@@ -53,13 +53,13 @@ and [Open VSX](https://open-vsx.org/extension/nexform-consulting/rap-lens).
   definition, with the name it refers to selected; from there the
   navigation of the IDE leads on, in Eclipse F3 to the field or the
   association.
-- **Projections**: what a projection behavior definition exposes with `use`,
-  where it augments, and what it leaves out of its base. The comparison
-  needs the projection view (data definition) and the base behavior
-  definition; if RAP Lens cannot read them, the map says which one to
-  open.
-- Managed and unmanaged business objects and their projections. Interface,
-  extension and abstract behavior definitions are not mapped.
+- **Projections and interfaces**: what a projection or interface behavior
+  definition exposes with `use`, where a projection augments, and what is
+  left out of the base. The comparison needs the projection view (data
+  definition) and the base behavior definition; if RAP Lens cannot read
+  them, the map says which one to open.
+- Managed and unmanaged business objects, their projections and interfaces.
+  Extension and abstract behavior definitions are not mapped.
 
 Working with the map:
 
@@ -110,8 +110,9 @@ behavior definition, a table, a data definition.
 
 ### What RAP Lens reads
 
-- The local types of the behavior pool and, for a projection, its
-  projection views and the base behavior definition. Nothing else.
+- The local types of the behavior pool and, for a projection or an
+  interface, its projection views and the base behavior definition. Nothing
+  else.
 - Through the session of ABAP Development Tools, with your authorizations
   and with read requests only: no lock and no change. RAP Lens has no
   credentials and no connection of its own.
@@ -167,7 +168,8 @@ behavior definition, a table, a data definition.
 ### What RAP Lens reads in VS Code
 
 - The same objects as in Eclipse: the local types of the behavior pool and,
-  for a projection, its projection views and the base behavior definition.
+  for a projection or an interface, its projection views and the base
+  behavior definition.
 - Through the file system of ABAP Development Tools for VS Code, with its
   session and your authorizations: RAP Lens lists the folders of the system
   from the package of the behavior definition, as the Explorer does, and

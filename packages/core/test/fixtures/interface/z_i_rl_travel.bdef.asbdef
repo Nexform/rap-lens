@@ -1,0 +1,21 @@
+interface;
+use draft;
+extensible;
+use side effects;
+
+define behavior for Z_I_RL_TRAVEL alias Travel
+use etag
+{
+  use create;
+  use update;
+  use delete;
+
+  use action acceptTravel;
+  use action checkDates;
+
+  use action Edit;
+  use action Activate;
+  use action Discard;
+  use action Resume;
+  use action Prepare;
+}

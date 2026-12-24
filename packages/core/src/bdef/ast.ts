@@ -173,7 +173,7 @@ export interface BusinessEvent extends ElementBase {
   parameter?: Name;
 }
 
-/** `use ...` in a projection BDEF: behavior of the base BDEF that the projection exposes. */
+/** `use ...` in a projection or interface BDEF: behavior of the base BDEF that it exposes. */
 export interface Use extends ElementBase {
   kind: "use";
   target: "create" | "update" | "delete" | "action" | "function" | "association" | "event";

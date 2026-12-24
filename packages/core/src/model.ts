@@ -14,6 +14,7 @@ import type {
   Element,
   Entity,
   ExecutionRef,
+  ImplementationType,
   Name,
   Validation,
 } from "./bdef/ast";
@@ -51,7 +52,10 @@ export interface BehaviorMethod {
   anchor: Range;
 }
 
-/** Projection BDEFs: the business object behind the projection, as far as its sources are available. */
+/**
+ * Projection and interface BDEFs: the business object behind them, as far as
+ * its sources are available. An interface is defined on projection views too.
+ */
 export interface ProjectionBase {
   /** False if the projection view of the root entity is not available: the base is then unknown. */
   viewFound: boolean;
@@ -77,9 +81,12 @@ export interface BusinessObject {
   entityOf(eml: EmlPart): Entity | undefined;
   /** The `RAISE ENTITY EVENT` statements for an event, in any implementation class of the BDEF. */
   raisesOf(entity: Entity, event: BusinessEvent): EventRaise[];
-  /** Set for projection BDEFs only. */
+  /** Set for projection and interface BDEFs only. */
   base?: ProjectionBase;
 }
+
+/** BDEFs that declare no behavior of their own and expose with `use` what their base has. */
+const EXPOSING: readonly ImplementationType[] = ["projection", "interface"];
 
 /** Kinds of handlers that belong to an entity as a whole, in the order they are listed. */
 const ENTITY_HANDLERS: readonly HandlerMethod["kind"][] = [
@@ -285,7 +292,7 @@ export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): B
   return {
     source,
     document,
-    ...(document.implementationType === "projection" ? { base: resolveBase(document, lookup) } : {}),
+    ...(EXPOSING.includes(document.implementationType) ? { base: resolveBase(document, lookup) } : {}),
     poolFor,
     handlerFor,
     entityHandlersFor,
