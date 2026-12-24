@@ -45,6 +45,14 @@ jobs:
         with:
           name: rap-lens-vscode-vsix
           path: clients/vscode/rap-lens-*.vsix
+      # The VSIX in a real VS Code, beside a stand-in for ADT: the latest one, and on Linux also the
+      # oldest that the extension allows.
+      - run: npm run test:vscode
+        if: runner.os == 'Windows'
+      - run: xvfb-run -a npm run test:vscode
+        if: runner.os == 'Linux'
+      - run: xvfb-run -a npm run test:vscode oldest
+        if: runner.os == 'Linux'
       # The action of this repository, as any other repository runs it. It installs only the command
       # line, which leaves the checkout without the other packages, so these are the last steps.
       - uses: ./

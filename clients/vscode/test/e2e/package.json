@@ -1,0 +1,15 @@
+{
+  "name": "rap-lens-e2e",
+  "displayName": "Stand-in for ABAP Development Tools",
+  "description": "Serves a synthetic system to the end-to-end tests of RAP Lens.",
+  "version": "0.0.0",
+  "publisher": "nexform-consulting",
+  "private": true,
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "activationEvents": [
+    "onFileSystem:abap"
+  ],
+  "main": "./dist/adt.js"
+}
