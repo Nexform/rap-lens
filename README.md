@@ -213,9 +213,9 @@ jobs:
       - uses: Nexform/rap-lens@v0
 ```
 
-It checks every behavior definition with its behavior pool, marks each
-finding at its line of the pull request, and lists all of them in the
-summary of the run.
+It checks every behavior definition with its behavior pool, marks the
+findings at their lines of the pull request, and lists all of them in the
+summary of the run. GitHub shows at most ten marks per severity.
 
 | Input     | Default   | Meaning                                                              |
 | --------- | --------- | -------------------------------------------------------------------- |
