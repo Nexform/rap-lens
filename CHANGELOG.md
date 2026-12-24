@@ -52,13 +52,15 @@ and both IDE clients.
   control or saver method, is shown at the head of its entity, and the count
   in the bar goes there as well. What a rule finds at several places of a
   method is said once, with a link to each place.
-- Flow map: field names in the Fields table no longer break in the middle
-  when the view is narrow.
+- Flow map: field names and characteristics in the Fields table no longer
+  break in the middle when the view is narrow.
 - VS Code: the behavior pool, the projection view and the base of a behavior
   definition are now found in packages with many objects, in packages inside
   the package and in other packages. The search of 0.2.0 gave up after a few
   dozen folders, which a package of ordinary size already has; the map then
   asked to open the behavior pool.
+- VS Code: the flow map is where it was after a restart or a reload of the
+  window, and its tab has an icon.
 
 ## 0.2.0 - 2026-12-19
 

@@ -325,6 +325,8 @@ The decisions below follow from spike A (A1 to A8 in 9).
   active editor and reloads on `rapLens/analyzed` (4.3), which the client
   declares in `initialize`; the diagnostics stay with
   vscode-languageclient. Only the answer to the last request is shown.
+  VS Code reopens the panel with its window and hands it to the extension
+  (`WebviewPanelSerializer`); it then shows the BDEF of a visible editor.
   `reveal` opens with `window.showTextDocument` in the column of the BDEF,
   with a selection and `preview: false`: a BDEF opened with one click sits
   in a preview tab, which the next preview would replace and close (A7). A
