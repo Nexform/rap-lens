@@ -138,7 +138,7 @@ describe("language server", () => {
         },
       ],
     });
-    expect((await pool).diagnostics).toMatchObject([{ code: "RAP003", severity: 2 }]);
+    expect((await pool).diagnostics).toMatchObject([{ code: "RAP003", severity: 1 }]);
     expect((await flowMap())?.findings.map((finding) => finding.ruleId)).toEqual(["RAP001", "RAP003"]);
   });
 
