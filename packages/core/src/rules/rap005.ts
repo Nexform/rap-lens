@@ -1,7 +1,7 @@
 import type { EmlRead } from "../abap/eml";
 import type { BodyStatement } from "../abap/statement";
 import type { Entity } from "../bdef/ast";
-import { sameName, type BehaviorMethod, type BusinessObject } from "../model";
+import { fieldsWith, sameName, type BehaviorMethod, type BusinessObject } from "../model";
 import type { Rule } from "./rule";
 
 /**
@@ -17,8 +17,9 @@ const KINDS: readonly BehaviorMethod["kind"][] = [
   "features",
 ];
 const SOURCES = /\b(?:FROM|JOIN)\s+([\w/]+)/gi;
-/** The rows that the handler works on: `WHERE id = @travel-TravelID`, or a join with an internal table. */
-const BY_ROW = /(?:=|\bEQ\b)\s*@?\(?\s*(?!sy(?:st)?-)<?\w+>?(?:\[[^\]]*\])?-\w|\bJOIN\s+@/i;
+/** A comparison with a field of a row, as `= @order-OrderID` or `= @keys-%key-OrderID`. */
+const ROW_FIELD = /(?:=|\bEQ\b)\s*@?\(?\s*(?!sy(?:st)?-)<?\w+>?(?:\[[^\]]*\])?-(?:%(?:tky|pky|key)-)*(\w+)/gi;
+const ROWS_JOINED = /\bJOIN\s+@/i;
 /** What EML cannot answer: aggregates, and the search for other instances, as in a check for duplicates. */
 const BEYOND_EML = /\b(?:AVG|COUNT|MAX|MIN|STRING_AGG|SUM)\s*\(|<>|\bNE\b/i;
 
@@ -27,15 +28,23 @@ export const rap005: Rule = {
   title: "Handler reads data of its own business object with SELECT",
   severity: "warning",
   check(bo) {
-    const { implementationType } = (bo.document.extension ? bo.base?.document : bo.document) ?? {};
-    if (implementationType !== "managed") {
+    // An extension adds to the entities of another BDEF, which also declares their keys.
+    const declaring = bo.document.extension ? bo.base?.document : bo.document;
+    if (declaring?.implementationType !== "managed") {
       return [];
     }
+    const managedKeys = [declaring, bo.document]
+      .flatMap(({ entities }) => entities)
+      .flatMap((entity) => fieldsWith(entity, /^numbering/));
     return bo
       .methods()
       .filter(needsCurrentState)
       .flatMap(({ method, anchor }) =>
-        method.body.filter(selectsItsRows).flatMap(({ code, range }) => {
+        method.body.flatMap((statement) => {
+          if (!selectsItsRows(statement, managedKeys)) {
+            return [];
+          }
+          const { code, range } = statement;
           const source = [...code.matchAll(SOURCES)]
             .map((match) => match[1] as string)
             .find((name) => {
@@ -65,8 +74,19 @@ function needsCurrentState({ kind, element }: BehaviorMethod): boolean {
   return KINDS.includes(kind) && !isStatic && !onDelete;
 }
 
-const selectsItsRows = ({ code }: BodyStatement): boolean =>
-  /^SELECT\b/i.test(code) && BY_ROW.test(code) && !BEYOND_EML.test(code);
+/**
+ * True for a SELECT of the rows that the handler works on, by their keys. The
+ * BDEF only names keys if their numbering is managed: a comparison with any
+ * other field then looks for other instances, as in the check whether a
+ * document number is taken.
+ */
+function selectsItsRows({ code }: BodyStatement, managedKeys: string[]): boolean {
+  const isKey = (field: string) =>
+    managedKeys.length === 0 || managedKeys.some((key) => sameName(key, field));
+  const isByRow =
+    ROWS_JOINED.test(code) || [...code.matchAll(ROW_FIELD)].some((match) => isKey(match[1] as string));
+  return /^SELECT\b/i.test(code) && isByRow && !BEYOND_EML.test(code);
+}
 
 /** The entity whose view, persistent table or draft table has this name; an extended entity has those of its base. */
 const entityBehind = (bo: BusinessObject, source: string): Entity | undefined =>
