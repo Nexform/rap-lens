@@ -156,6 +156,49 @@ ENDCLASS.`;
     expect(findings.map((finding) => [finding.ruleId, finding.range.start.line])).toEqual([["RAP003", 6]]);
   });
 
+  it("of RAP011 ask the features handler of the implementation group that the element belongs to", () => {
+    const bdef = `managed implementation in class zbp_x unique;
+define behavior for Z_X alias X
+{
+  group basics implementation in class zbp_x unique { action ( features : instance ) accept; }
+  group more implementation in class zbp_x_more unique {
+    action ( features : instance ) reject;
+    action ( features : instance ) cancel;
+  }
+}`;
+    const handler = (
+      group: string,
+      action: string,
+    ) => `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
+  PRIVATE SECTION.
+    METHODS get_${group} FOR INSTANCE FEATURES IMPORTING keys REQUEST requested_features FOR X~${group} RESULT result.
+ENDCLASS.
+CLASS lhc_x IMPLEMENTATION.
+  METHOD get_${group}.
+    result = VALUE #( ( %tky = keys[ 1 ]-%tky %action-${action} = if_abap_behv=>fc-o-disabled ) ).
+  ENDMETHOD.
+ENDCLASS.`;
+    const pools = new Map([
+      ["zbp_x", handler("basics", "accept")],
+      ["zbp_x_more", handler("more", "reject")],
+    ]);
+    const { bo, findings } = analyze({ uri: "z_x.bdef.asbdef", text: bdef }, (_, name) => {
+      const text = pools.get(name);
+      return text ? [{ uri: name, text }] : [];
+    });
+    expect(findings.filter(({ ruleId }) => ruleId === "RAP011")).toMatchObject([
+      {
+        message: expect.stringMatching(/^Action cancel .* get_more never sets/) as string,
+        range: { start: { line: 6 } },
+      },
+    ]);
+    const [entity] = bo.document.entities;
+    expect(entity && bo.entityHandlersFor(entity).map(({ method }) => method.text)).toEqual([
+      "get_basics",
+      "get_more",
+    ]);
+  });
+
   it("are not reported for abstract or projection BDEFs", () => {
     const source =
       "projection; with draft;\ndefine behavior for Z_C_X { use create; validation v on save { create; } }";

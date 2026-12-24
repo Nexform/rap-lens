@@ -30,7 +30,9 @@ and both IDE clients.
   control, authorization, prechecks, `LOCK`, `READ` and functions, and in the
   saver methods after `finalize`.
 - Handlers in the older form `FOR FEATURES` and `FOR AUTHORIZATION` are
-  recognized as those for instance features and instance authorization.
+  recognized as those for instance features and instance authorization, and
+  handlers in the class of an implementation group are shown with their
+  entity.
 - Flow map: a finding that belongs to no card, such as one in a feature
   control or saver method, is shown at the head of its entity, and the count
   in the bar goes there as well. What a rule finds at several places of a

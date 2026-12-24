@@ -247,8 +247,10 @@ export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): B
   };
 
   const entityHandlersFor = (entity: Entity): HandlerMethod[] =>
-    poolFor(entity)
-      .handlers.filter(
+    // An implementation group has a class of its own, with its own feature control and authorization.
+    [...new Set([poolFor(entity), ...entity.elements.map((element) => poolFor(entity, element))])]
+      .flatMap(({ handlers }) => handlers)
+      .filter(
         (handler) =>
           ENTITY_HANDLERS.includes(handler.kind) &&
           handler.entity !== undefined &&
