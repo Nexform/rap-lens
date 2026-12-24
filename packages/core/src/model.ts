@@ -106,6 +106,12 @@ export function pick<K extends Element["kind"]>(entity: Entity, kind: K): Extrac
   return entity.elements.filter((element): element is Extract<Element, { kind: K }> => element.kind === kind);
 }
 
+/** The fields for which the BDEF declares a characteristic, such as `readonly` or `numbering: managed`. */
+export const fieldsWith = (entity: Entity, characteristic: RegExp): string[] =>
+  pick(entity, "field")
+    .filter(({ attributes }) => attributes.some((attribute) => characteristic.test(attribute)))
+    .flatMap(({ fields }) => fields.map((field) => field.text));
+
 /** The determination or validation that a determine action or Prepare of `owner` lists. */
 export function executed(
   { entities }: BdefDocument,
