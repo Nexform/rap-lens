@@ -122,6 +122,13 @@ export function executed(
   return entity && pick(entity, kind).find((element) => sameName(element.name.text, text));
 }
 
+/** The saver methods in which the save can still be rejected. */
+const EARLY_SAVE = ["finalize", "check_before_save"];
+
+/** Whether the method runs before the late save phase. Not known for a helper method, which any other may call. */
+export const runsBeforeTheSave = ({ kind, method }: BehaviorMethod): boolean =>
+  kind === "saver" ? EARLY_SAVE.includes(method.method.text.toLowerCase()) : kind !== "helper";
+
 /** The implementation classes a BDEF refers to: by name in lower case, with the first place that names each. */
 export function implementationClasses(document: BdefDocument): Map<string, Name> {
   const classes = new Map<string, Name>();
@@ -240,8 +247,10 @@ export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): B
   };
 
   const entityHandlersFor = (entity: Entity): HandlerMethod[] =>
-    poolFor(entity)
-      .handlers.filter(
+    // An implementation group has a class of its own, with its own feature control and authorization.
+    [...new Set([poolFor(entity), ...entity.elements.map((element) => poolFor(entity, element))])]
+      .flatMap(({ handlers }) => handlers)
+      .filter(
         (handler) =>
           ENTITY_HANDLERS.includes(handler.kind) &&
           handler.entity !== undefined &&

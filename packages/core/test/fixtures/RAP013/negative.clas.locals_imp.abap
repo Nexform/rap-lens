@@ -38,9 +38,8 @@ ENDCLASS.
 
 CLASS lsc_order IMPLEMENTATION.
   METHOD save_modified.
-    " The place for all of them.
+    " The place for both of them.
     INSERT z_rl_log FROM TABLE @entries.
-    CALL FUNCTION 'Z_RL_POST' IN UPDATE TASK TABLES entries = entries.
     RAISE ENTITY EVENT z_r_rl_order~Released FROM VALUE #( FOR order IN update-order ( OrderID = order-OrderID ) ).
   ENDMETHOD.
 ENDCLASS.
