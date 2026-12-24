@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: cron
+      cronjob: "0 7 1,11,21 * *"
+      timezone: Europe/Athens
+    cooldown:
+      default-days: 5
+    groups:
+      abaplint:
+        patterns:
+          - "@abaplint/*"
+    ignore:
+      - dependency-name: "@types/vscode"
+  - package-ecosystem: maven
+    directory: /clients/eclipse
+    schedule:
+      interval: monthly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
