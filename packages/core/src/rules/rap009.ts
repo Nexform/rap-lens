@@ -1,7 +1,7 @@
 import type { HandlerMethod } from "../abap/pool";
 import type { Entity } from "../bdef/ast";
 import { reactive } from "../effects";
-import { pick, sameName, type BusinessObject } from "../model";
+import { fieldsWith, sameName, type BusinessObject } from "../model";
 import type { Rule } from "./rule";
 
 /** A value that only ends up in the text of a message decides nothing. */
@@ -21,7 +21,7 @@ export const rap009: Rule = {
         if (!handler || !declared) {
           return [];
         }
-        const readonly = [entity, declared].flatMap(readonlyFields);
+        const readonly = [entity, declared].flatMap((owner) => fieldsWith(owner, /^(?:readonly|numbering)/));
         const missing = fieldsUsed(bo, entity, handler, readonly).filter(
           (field) => !triggers.some((trigger) => sameName(trigger.text, field)),
         );
@@ -39,11 +39,6 @@ export const rap009: Rule = {
     );
   },
 };
-
-const readonlyFields = (entity: Entity): string[] =>
-  pick(entity, "field")
-    .filter(({ attributes }) => attributes.some((attribute) => /^(?:readonly|numbering)/.test(attribute)))
-    .flatMap(({ fields }) => fields.map((field) => field.text));
 
 /** Fields of the entity that the handler reads with EML and works with, and that a user can change. */
 function fieldsUsed(
