@@ -46,7 +46,7 @@ export interface BehaviorMethod {
   kind: HandlerKind | "saver" | "helper";
   entity?: Entity;
   /** The element that the method implements. Not set for a method that serves its entity, such as feature control. */
-  element?: Element;
+  element?: Named;
   /** The name of the element, else of the entity, else of the class in the BDEF. */
   anchor: Range;
 }
@@ -121,6 +121,13 @@ export function executed(
   const entity = name === undefined ? owner : entities.find((candidate) => refersTo(candidate, name));
   return entity && pick(entity, kind).find((element) => sameName(element.name.text, text));
 }
+
+/** The saver methods in which the save can still be rejected. */
+const EARLY_SAVE = ["finalize", "check_before_save"];
+
+/** Whether the method runs before the late save phase. Not known for a helper method, which any other may call. */
+export const runsBeforeTheSave = ({ kind, method }: BehaviorMethod): boolean =>
+  kind === "saver" ? EARLY_SAVE.includes(method.method.text.toLowerCase()) : kind !== "helper";
 
 /** The implementation classes a BDEF refers to: by name in lower case, with the first place that names each. */
 export function implementationClasses(document: BdefDocument): Map<string, Name> {
@@ -240,8 +247,10 @@ export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): B
   };
 
   const entityHandlersFor = (entity: Entity): HandlerMethod[] =>
-    poolFor(entity)
-      .handlers.filter(
+    // An implementation group has a class of its own, with its own feature control and authorization.
+    [...new Set([poolFor(entity), ...entity.elements.map((element) => poolFor(entity, element))])]
+      .flatMap(({ handlers }) => handlers)
+      .filter(
         (handler) =>
           ENTITY_HANDLERS.includes(handler.kind) &&
           handler.entity !== undefined &&
@@ -251,7 +260,7 @@ export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): B
 
   const readMethods = (): BehaviorMethod[] => {
     // A method that implements several elements belongs to the first of them.
-    const owners = new Map<PoolMethod, { entity: Entity; element?: Element; anchor: Range }>();
+    const owners = new Map<PoolMethod, { entity: Entity; element?: Named; anchor: Range }>();
     const own = (handler: HandlerMethod | undefined, entity: Entity, element?: Named): void => {
       if (handler && !owners.has(handler)) {
         const anchor = (element ?? entity).name.range;

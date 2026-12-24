@@ -24,7 +24,7 @@ export const rap007: Rule = {
       .flatMap(({ method, element, anchor }) => {
         const { body } = method;
         const isUsed = (response: Response): boolean => body.some((statement) => uses(statement, response));
-        const name = element && "name" in element ? element.name.text : method.method.text;
+        const { text: name } = element?.name ?? method.method;
         const finding = (statement: BodyStatement | undefined, text: string) =>
           statement
             ? [{ message: `Validation ${name} ${text}`, uri: method.uri, range: statement.range, anchor }]

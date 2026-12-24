@@ -1,0 +1,15 @@
+managed with additional save and cleanup implementation in class zbp_rl_order unique;
+strict ( 2 );
+
+define behavior for Z_R_RL_ORDER alias Order
+persistent table z_rl_order
+lock master unmanaged
+authorization master ( instance )
+{
+  create;
+  update ( features : instance, precheck );
+
+  action release;
+  function getTotal result [1] Z_A_RL_TOTAL;
+  determination setDefaults on save { create; }
+}

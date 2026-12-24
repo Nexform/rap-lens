@@ -1,4 +1,5 @@
 import type { EmlModify } from "./abap/eml";
+import type { HandlerMethod } from "./abap/pool";
 import type { Action, Determination, Entity, Validation } from "./bdef/ast";
 import { pick, sameName, type BusinessObject } from "./model";
 
@@ -6,6 +7,7 @@ import { pick, sameName, type BusinessObject } from "./model";
 export interface Write {
   entity: Entity;
   element: Determination | Action;
+  handler: HandlerMethod;
   modify: EmlModify;
   written: Entity;
 }
@@ -34,12 +36,13 @@ export const reactive = (entity: Entity): (Determination | Validation)[] => [
  */
 export function writesOf(bo: BusinessObject): Write[] {
   return bo.document.entities.flatMap((entity) =>
-    [...pick(entity, "determination"), ...pick(entity, "action")].flatMap((element) =>
-      (bo.handlerFor(entity, element)?.modifies ?? []).flatMap((modify) => {
+    [...pick(entity, "determination"), ...pick(entity, "action")].flatMap((element) => {
+      const handler = bo.handlerFor(entity, element);
+      return (handler?.modifies ?? []).flatMap((modify) => {
         const written = bo.entityOf(modify);
-        return written ? [{ entity, element, modify, written }] : [];
-      }),
-    ),
+        return handler && written ? [{ entity, element, handler, modify, written }] : [];
+      });
+    }),
   );
 }
 

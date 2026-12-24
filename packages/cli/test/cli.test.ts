@@ -17,8 +17,8 @@ const POOL = `CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler.
 ENDCLASS.
 CLASS lhc_x IMPLEMENTATION.
   METHOD check.
-    MODIFY ENTITIES OF z_x IN LOCAL MODE
-      ENTITY X UPDATE FIELDS ( Status ) WITH VALUE #( ( %tky = keys[ 1 ]-%tky Status = 'E' ) ).
+    INSERT z_x_log
+      FROM @( VALUE #( id = keys[ 1 ]-Id ) ).
   ENDMETHOD.
 ENDCLASS.`;
 
@@ -47,8 +47,9 @@ describe("rap-lens cli", () => {
     const result = cli(folder);
     expect(result.out).toBe(
       "src/z_x.bdef.asbdef:5:17 info RAP002 Determination init has no handler method in ZBP_X.\n" +
-        "src/zbp_x.clas.locals_imp.abap:7:5 warning RAP003 The handler of validation check changes data " +
-        "with EML MODIFY. Validations run in the save sequence and must not modify instances.\n" +
+        "src/zbp_x.clas.locals_imp.abap:7:5 warning RAP013 INSERT on the database in check, before the save " +
+        "phase: it can become effective although the instance is never saved. It belongs in the saver method " +
+        "save_modified or save.\n" +
         "2 finding(s) in 1 behavior definition(s)\n",
     );
     expect(result.code).toBe(1);
@@ -66,7 +67,7 @@ describe("rap-lens cli", () => {
       behaviorDefinitions: 1,
       findings: [
         { ruleId: "RAP002", severity: "info" },
-        { ruleId: "RAP003", severity: "warning" },
+        { ruleId: "RAP013", severity: "warning" },
       ],
     });
   });

@@ -206,13 +206,17 @@ SARIF 2.1.0 for code scanning.
 | ----------------------------- | ------- | ------------------------------------------------------------ |
 | [RAP001](docs/rules/RAP001.md) | info    | Validation is not part of the draft determine action Prepare |
 | [RAP002](docs/rules/RAP002.md) | info    | Declared behavior has no handler method                      |
-| [RAP003](docs/rules/RAP003.md) | warning | Validation handler changes data with EML MODIFY              |
+| [RAP003](docs/rules/RAP003.md) | error   | EML MODIFY in a method that must not change data             |
 | [RAP004](docs/rules/RAP004.md) | warning | EML statement inside a loop                                  |
 | [RAP005](docs/rules/RAP005.md) | warning | Handler reads data of its own business object with SELECT    |
 | [RAP006](docs/rules/RAP006.md) | info    | EML on the own business object without IN LOCAL MODE         |
 | [RAP007](docs/rules/RAP007.md) | warning | Validation fills only one of failed and reported             |
 | [RAP008](docs/rules/RAP008.md) | info    | Draft validation reports messages without a state area       |
 | [RAP009](docs/rules/RAP009.md) | info    | Handler depends on a field that does not trigger it          |
+| [RAP010](docs/rules/RAP010.md) | warning | Determination triggers itself                                |
+| [RAP011](docs/rules/RAP011.md) | warning | Instance feature control is declared but never set           |
+| [RAP012](docs/rules/RAP012.md) | error   | COMMIT, ROLLBACK or early update task in a behavior pool     |
+| [RAP013](docs/rules/RAP013.md) | warning | Database change or event before the save                     |
 
 A rule ships only with positive and negative fixtures and without a known
 false positive on the public SAP samples it is tested against.

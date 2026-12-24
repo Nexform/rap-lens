@@ -1,0 +1,30 @@
+managed implementation in class zbp_rl_order unique;
+strict ( 2 );
+
+define behavior for Z_R_RL_ORDER alias Order
+persistent table z_rl_order
+lock master
+authorization master ( instance )
+{
+  create;
+  update;
+  association _Item { create; }
+
+  determination setStatus on modify { create; update; }
+  determination setCurrency on modify { field Currency; }
+  determination calculateNet on modify { field Gross; }
+  determination calculateGross on modify { field Net; }
+  determination calculateTotal on modify { create; field Quantity, Price; }
+  determination copyItems on modify { update; }
+  validation checkTotal on save { create; field Total; }
+}
+
+define behavior for Z_R_RL_ORDERITEM alias Item
+persistent table z_rl_orderitem
+lock dependent by _Order
+authorization dependent by _Order
+{
+  update;
+  association _Order;
+  determination setPosition on modify { create; }
+}
