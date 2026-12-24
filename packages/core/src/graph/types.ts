@@ -111,6 +111,14 @@ export interface FlowCharacteristic {
   location: FlowLocation;
 }
 
+/** An association that is part of the structure of an abstract BDEF. Its target is in the CDS view. */
+export interface FlowAssociation {
+  name: string;
+  /** For example `mandatory: execute`. */
+  attributes: string[];
+  location: FlowLocation;
+}
+
 export interface FlowSideEffect {
   when: string;
   then: string;
@@ -140,10 +148,13 @@ export interface FlowEntity {
   /** Set if the entity has a base, and all sources on the way to it are available. */
   base?: FlowBase;
   sideEffects: FlowSideEffect[];
+  /** Abstract BDEFs only: the nodes below this one in the structure that the BDEF describes. */
+  associations?: FlowAssociation[];
 }
 
 export interface FlowGraph {
-  schemaVersion: 1;
+  /** 2: no `supported` anymore, because every type of BDEF is mapped. */
+  schemaVersion: 2;
   uri: string;
   implementationType: ImplementationType;
   draft: boolean;
@@ -151,8 +162,8 @@ export interface FlowGraph {
   strict: boolean;
   /** The number of `strict ( 2 )`, if the BDEF names one. */
   strictMode?: number;
-  /** False for abstract BDEFs: they have no flow of their own. */
-  supported: boolean;
+  /** Abstract BDEFs only: `with hierarchy`, one deep structure of all entities. */
+  hierarchy?: boolean;
   /** Projections and interfaces only: whether the root projection view and the base BDEF were available. */
   projection?: { viewFound: boolean; base?: string; baseFound: boolean };
   /** Extensions only. */

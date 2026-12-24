@@ -217,6 +217,31 @@ persistent table /dmo/x_text
     expect(parseBdef("managed;").extension).toBeUndefined();
   });
 
+  it("reads the structure that an abstract BDEF describes", () => {
+    const { hierarchy, entities, issues } = parseBdef(`abstract;
+with hierarchy;
+define behavior for Z_D_X alias X with control
+{
+  association ( mandatory : execute ) _Child with hierarchy;
+  association _Text;
+  field ( mandatory : execute ) Id;
+}
+scalar entity Z_D_TEXT field Text;`);
+    expect(issues).toEqual([]);
+    expect(hierarchy).toBe(true);
+    expect(
+      entities.map((entity) => [entity.name.text, entity.characteristics.map(({ text }) => text)]),
+    ).toEqual([
+      ["Z_D_X", ["with control"]],
+      ["Z_D_TEXT", ["scalar field Text"]],
+    ]);
+    expect(entities[0]?.elements).toMatchObject([
+      { kind: "association", name: { text: "_Child" }, attributes: ["mandatory: execute"], create: false },
+      { kind: "association", name: { text: "_Text" }, attributes: [] },
+      { kind: "field", attributes: ["mandatory: execute"] },
+    ]);
+  });
+
   it("recovers at the next entity of an extension", () => {
     const { entities } = parseBdef(
       "extension; extend behavior for A { validation v on save { create; extend behavior for B { update; }",

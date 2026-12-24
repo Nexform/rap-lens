@@ -1,5 +1,5 @@
 import type { HandlerMethod } from "../abap/pool";
-import type { Element, Entity, ImplementationType, SideEffectItem } from "../bdef/ast";
+import type { BdefDocument, Element, Entity, SideEffectItem } from "../bdef/ast";
 import { writesOf, type Write } from "../effects";
 import { pick, type BusinessObject } from "../model";
 import { edgesOf, type IdOf } from "./edges";
@@ -10,8 +10,6 @@ import type { FlowEntity, FlowGraph } from "./types";
 
 export type * from "./types";
 
-/** BDEF types without a flow of their own. */
-const UNSUPPORTED: readonly ImplementationType[] = ["abstract"];
 const SAVE_SEQUENCE = [
   "finalize",
   "check_before_save",
@@ -22,10 +20,13 @@ const SAVE_SEQUENCE = [
   "cleanup_finalize",
 ];
 
+/** An abstract BDEF describes the structure of a parameter or a result: it has no flow. */
+const isStructure = ({ implementationType, extension }: BdefDocument): boolean =>
+  implementationType === "abstract" || extension?.of === "abstract";
+
 /** Turns a business object into what the flow map shows: nodes per entity, and the edges between them. */
 export function buildGraph(bo: BusinessObject): FlowGraph {
   const { document, source } = bo;
-  const supported = !UNSUPPORTED.includes(document.implementationType);
   const ids = new Map<Element, string>();
   document.entities.forEach((entity, index) =>
     entity.elements.filter(isNode).forEach((element) => ids.set(element, nodeId(index, element))),
@@ -34,17 +35,17 @@ export function buildGraph(bo: BusinessObject): FlowGraph {
   const idOf: IdOf = (element) => ids.get(element) as string;
   const writes = writesOf(bo);
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     uri: source.uri,
     implementationType: document.implementationType,
     draft: bo.draft,
     collaborativeDraft: document.collaborativeDraft,
     strict: document.strict,
     ...(document.strictMode === undefined ? {} : { strictMode: document.strictMode }),
-    supported,
+    ...(isStructure(document) ? { hierarchy: document.hierarchy } : {}),
     ...describeBase(bo),
-    entities: supported ? document.entities.map((entity) => toEntity(bo, entity, writes, idOf)) : [],
-    edges: supported ? edgesOf(bo, writes, idOf) : [],
+    entities: document.entities.map((entity) => toEntity(bo, entity, writes, idOf)),
+    edges: edgesOf(bo, writes, idOf),
   };
 }
 
@@ -131,6 +132,15 @@ function toEntity(bo: BusinessObject, entity: Entity, writes: Write[], idOf: IdO
         location: { uri: source.uri, range: effect.range },
       })),
     ),
+    ...(isStructure(document)
+      ? {
+          associations: pick(entity, "association").map(({ name, attributes }) => ({
+            name: name.text,
+            attributes,
+            location: { uri: source.uri, range: name.range },
+          })),
+        }
+      : {}),
   };
 }
 

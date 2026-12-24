@@ -32,10 +32,11 @@ Constraints behind every decision below:
 - No client code or system data in this repository. Fixtures are synthetic
   or public SAP samples with their license noted.
 
-Not in scope: writing to SAP, auto-fixes. Not mapped yet: abstract BDEFs.
-Projection and interface BDEFs are mapped: what they expose, and what they
-leave out of their base. Of an extension the map shows what it adds; it
-does not merge that with what it extends.
+Not in scope: writing to SAP, auto-fixes. Every type of BDEF is mapped. Of
+a projection or an interface the map shows what it exposes, and what it
+leaves out of its base. Of an extension it shows what is added, and does
+not merge that with what is extended. An abstract BDEF has no flow: the map
+shows the structure that it describes.
 
 ## 2. Overview
 

@@ -41,13 +41,12 @@ describe("host bridge", () => {
       result: {
         findings: [],
         graph: {
-          schemaVersion: 1,
+          schemaVersion: 2,
           uri: "z_x.bdef.asbdef",
           implementationType: "managed",
           draft: false,
           collaborativeDraft: false,
           strict: true,
-          supported: true,
           entities: [],
           edges: [],
         },

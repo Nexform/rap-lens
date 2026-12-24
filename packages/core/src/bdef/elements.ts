@@ -172,7 +172,7 @@ function field({ cursor, base }: Context): Element[] | undefined {
   return [
     {
       kind: "field",
-      attributes: [...attributes].map(([key, value]) => (value ? `${key}: ${value}` : key)),
+      attributes: asWritten(attributes),
       ...featuresOnly(attributes),
       fields,
       ...base,
@@ -232,6 +232,7 @@ function association({ cursor, block, base }: Context): Element[] | undefined {
   if (!cursor.accept("association")) {
     return undefined;
   }
+  const attributes = asWritten(cursor.attributes());
   const name = cursor.word();
   // `[internal] create [( features : instance )];` inside the block.
   const create = block
@@ -250,6 +251,7 @@ function association({ cursor, block, base }: Context): Element[] | undefined {
     {
       kind: "association",
       name,
+      attributes,
       create: create !== undefined,
       internal: create?.internal ?? false,
       ...(create?.features ? { features: create.features } : {}),
@@ -344,6 +346,9 @@ function defaultFunctionOf(block: Statement[] | undefined): { defaultFunction?: 
   }
   return {};
 }
+
+const asWritten = (attributes: Map<string, string>): string[] =>
+  [...attributes].map(([key, value]) => (value ? `${key}: ${value}` : key));
 
 function featuresOnly(attributes: Map<string, string>): { features?: FeatureControl } {
   const { features } = controlOf(attributes);

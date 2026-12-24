@@ -1,4 +1,4 @@
-import type { FlowEntity, FlowObject } from "@rap-lens/core";
+import type { FlowAssociation, FlowEntity, FlowObject } from "@rap-lens/core";
 import { findingLinks } from "./card";
 import { button, h, type Child } from "./dom";
 import { exposes, lanes } from "./lanes";
@@ -50,7 +50,7 @@ export function entitySection(view: View, model: FlowEntity, index: number): HTM
       findings.length > 0 && h("div", "entity-findings", ...findings),
       view.graph.projection !== undefined && baseOf(view, model),
       model.extended && extendedBase(view, model),
-      lanes(view, model),
+      model.associations ? structure(view, model, model.associations) : lanes(view, model),
       exposes(view.graph) && h("p", "lane-note", "The save sequence runs in the base business object."),
       model.fields.length > 0 && fieldTable(view, model, index),
       model.sideEffects.length > 0 &&
@@ -115,6 +115,33 @@ function baseOf(view: View, model: FlowEntity): HTMLElement | false {
   return hint ? h("p", "hint", hint) : false;
 }
 
+/** Abstract BDEFs: what is below the entity in the structure, instead of a flow. That there is none is said once. */
+function structure(view: View, model: FlowEntity, associations: FlowAssociation[]): HTMLElement {
+  return h(
+    "div",
+    "",
+    model === view.rootEntity &&
+      h(
+        "p",
+        "lane-note",
+        "An abstract behavior definition describes the structure of a parameter or a result. Nothing runs here.",
+      ),
+    associations.length > 0 &&
+      h(
+        "div",
+        "base",
+        h("span", "base-label", "Consists of"),
+        ...associations.map(({ name, attributes, location }) =>
+          view.link(
+            attributes.length > 0 ? `${name} (${attributes.join(", ")})` : name,
+            location,
+            "link chip",
+          ),
+        ),
+      ),
+  );
+}
+
 const SOURCES: Record<FlowObject["type"], string> = {
   BDEF: "behavior definition",
   DDLS: "data definition",
@@ -150,12 +177,15 @@ function fieldTable(view: View, model: FlowEntity, index: number): HTMLElement {
       ),
     );
   const cell = (...children: Child[]): HTMLElement => h("td", "", ...children);
+  // Nothing runs in an abstract BDEF, so there is nothing to say about triggers and handlers.
+  const columns = model.associations ? 2 : 4;
   return foldable(
     view,
     `fields:${index}`,
     "fields",
     `Fields (${model.fields.length})`,
-    h("p", "lane-note", "Fields that the behavior definition or a handler method names."),
+    !model.associations &&
+      h("p", "lane-note", "Fields that the behavior definition or a handler method names."),
     h(
       "table",
       "",
@@ -165,7 +195,9 @@ function fieldTable(view: View, model: FlowEntity, index: number): HTMLElement {
         h(
           "tr",
           "",
-          ...["Field", "Characteristics", "Triggers", "Written by"].map((title) => h("th", "", title)),
+          ...["Field", "Characteristics", "Triggers", "Written by"]
+            .slice(0, columns)
+            .map((title) => h("th", "", title)),
         ),
       ),
       h(
@@ -175,10 +207,12 @@ function fieldTable(view: View, model: FlowEntity, index: number): HTMLElement {
           h(
             "tr",
             "",
-            cell(field.location ? view.link(field.name, field.location, "link field-name") : field.name),
-            cell(...field.characteristics.map((characteristic) => h("span", "chip badge", characteristic))),
-            cell(...references(field.triggers)),
-            cell(...references(field.writtenBy)),
+            ...[
+              cell(field.location ? view.link(field.name, field.location, "link field-name") : field.name),
+              cell(...field.characteristics.map((characteristic) => h("span", "chip badge", characteristic))),
+              cell(...references(field.triggers)),
+              cell(...references(field.writtenBy)),
+            ].slice(0, columns),
           ),
         ),
       ),

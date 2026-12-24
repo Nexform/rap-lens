@@ -13,6 +13,8 @@ and both IDE clients.
   extension adds to the entities of a business object, with links to its
   handlers and to what it extends, and its new entities in full. Extensions
   of projections are mapped too.
+- Abstract behavior definitions are shown as the structure that they
+  describe: their entities, associations and fields.
 - Flow map: a managed event names the event it is raised with, and is no
   longer said to lack a `RAISE ENTITY EVENT`.
 - GitHub Action: `uses: Nexform/rap-lens@v0` checks the behavior definitions

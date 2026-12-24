@@ -79,6 +79,8 @@ export interface FieldAttributes extends ElementBase {
 export interface Association extends ElementBase {
   kind: "association";
   name: Name;
+  /** In front of the name, as written and in lower case: `mandatory: execute` in an abstract BDEF. */
+  attributes: string[];
   /** `{ create; }`: instances of the child entity can be created through the association. */
   create: boolean;
   /** `internal create`. */
@@ -267,6 +269,8 @@ export interface BdefDocument {
   draft: boolean;
   /** `with collaborative draft`. */
   collaborativeDraft: boolean;
+  /** `with hierarchy` in an abstract BDEF: its entities make up one deep structure. */
+  hierarchy: boolean;
   entities: Entity[];
   comments: Comment[];
   issues: ParseIssue[];

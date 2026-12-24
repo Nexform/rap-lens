@@ -59,6 +59,7 @@ export function topBar(
     ),
     graph.draft && h("span", "chip", graph.collaborativeDraft ? "collaborative draft" : "draft"),
     graph.strict && h("span", "chip", graph.strictMode ? `strict(${graph.strictMode})` : "strict"),
+    graph.hierarchy && h("span", "chip", "with hierarchy"),
     graph.entities.length > 1 &&
       h(
         "nav",
