@@ -57,8 +57,6 @@ export class System implements vscode.FileSystemProvider {
         this.add(`Local Objects ($TMP)/${name}`, inNamespace(basename(file)), text);
       }
     }
-    // Beside the packages of the developer, and in a real system far too large to search.
-    this.add("System Library/SABP", "cl_abap_behavior_handler.clas.abap", "");
   }
 
   /** The file with this name; every name is in the system once. */

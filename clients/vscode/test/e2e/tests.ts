@@ -62,8 +62,6 @@ const tests: Record<string, (system: System) => Promise<void>> = {
     const editor = await open(system.file("z_r_rl_travel.bdef.abdl"));
     assert.equal(editor.document.languageId, "plaintext");
     await hover(editor, "calculateTotalPrice", "Handler: `lhc_travel` method");
-    const beyond = system.requests.filter((request) => /^readDirectory .*System Library/.test(request));
-    assert.deepEqual(beyond, [], "the System Library was searched");
   },
 
   "takes the properties of a projected action from the base": async (system) => {

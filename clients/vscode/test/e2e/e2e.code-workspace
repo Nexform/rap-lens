@@ -7,5 +7,7 @@
     // The Explorer must not list the folders that RAP Lens has to list by itself.
     "explorer.autoReveal": false,
     "files.autoSave": "off",
+    // Its agents fill the log of a run.
+    "chat.disableAIFeatures": true,
   },
 }
