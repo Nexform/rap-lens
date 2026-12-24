@@ -97,6 +97,12 @@ export function pick<K extends Element["kind"]>(entity: Entity, kind: K): Extrac
   return entity.elements.filter((element): element is Extract<Element, { kind: K }> => element.kind === kind);
 }
 
+/** The fields for which the BDEF declares a characteristic, such as `readonly` or `numbering: managed`. */
+export const fieldsWith = (entity: Entity, characteristic: RegExp): string[] =>
+  pick(entity, "field")
+    .filter(({ attributes }) => attributes.some((attribute) => characteristic.test(attribute)))
+    .flatMap(({ fields }) => fields.map((field) => field.text));
+
 /** The implementation classes a BDEF refers to: by name in lower case, with the first place that names each. */
 export function implementationClasses(document: BdefDocument): Map<string, Name> {
   const classes = new Map<string, Name>();
