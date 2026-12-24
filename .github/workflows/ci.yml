@@ -45,6 +45,14 @@ jobs:
         with:
           name: rap-lens-vscode-vsix
           path: clients/vscode/rap-lens-*.vsix
+      # The action of this repository, as any other repository runs it. It installs only the command
+      # line, which leaves the checkout without the other packages, so these are the last steps.
+      - uses: ./
+        id: rap-lens
+        with:
+          path: packages/core/test/fixtures/RAP001
+      - name: Check what the action found
+        run: node scripts/check-action.mjs "${{ steps.rap-lens.outputs.sarif }}"
 
   eclipse:
     runs-on: ubuntu-latest

@@ -6,6 +6,14 @@ and both IDE clients.
 
 ## Unreleased
 
+- GitHub Action: `uses: Nexform/rap-lens@v0` checks the behavior definitions
+  of an abapGit repository, marks the findings in the pull request, lists
+  them in the summary of the run and hands them on as a SARIF file.
+- Command line: `--format github` for annotations of GitHub Actions, and
+  `--sarif` and `--summary` to write the findings also to files. Files are
+  named relative to the working directory if the folder is inside it, so
+  that GitHub and editors find them, and SARIF names the files of
+  namespaced objects as valid URIs.
 - Three new rules on what handler and saver methods do:
   [RAP004](docs/rules/RAP004.md) for EML inside a loop,
   [RAP005](docs/rules/RAP005.md) for `SELECT` on the tables and views of the

@@ -1,0 +1,48 @@
+name: RAP Lens
+description: Checks the RAP business objects of an abapGit repository with RAP-specific rules
+author: Nexform Consulting
+branding:
+  icon: git-merge
+  color: blue
+
+inputs:
+  path:
+    description: Folder with the ABAP sources, by default the whole repository
+    default: .
+  fail-on:
+    description: "Lowest severity that fails the job: error, warning, info or never"
+    default: warning
+
+outputs:
+  sarif:
+    description: File with the findings as SARIF 2.1.0, for example for github/codeql-action/upload-sarif
+    value: ${{ steps.check.outputs.sarif }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: "22"
+        package-manager-cache: false
+
+    # Only the command line and what it needs, from the lockfile and without install scripts.
+    - name: Build RAP Lens
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        npm ci --workspace packages/cli --ignore-scripts --no-audit --no-fund
+        npm run build --workspace packages/cli
+
+    - name: Check the RAP business objects
+      id: check
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        sarif="$RUNNER_TEMP/rap-lens.sarif"
+        echo "sarif=$sarif" >> "$GITHUB_OUTPUT"
+        node "$GITHUB_ACTION_PATH/packages/cli/dist/rap-lens.cjs" --format github --fail-on "$INPUT_FAIL_ON" \
+          --sarif "$sarif" --summary "$GITHUB_STEP_SUMMARY" -- "$INPUT_PATH"
