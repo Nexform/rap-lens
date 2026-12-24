@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { HostMessage } from "../src/messages";
 
 /** The bridge to the IDE: what main.ts sends to the host and what it does with the host's messages. */
@@ -35,23 +35,48 @@ describe("host bridge", () => {
     expect(document.getElementById("app")?.textContent).toBe("The language server did not start.");
   });
 
-  it("renders what the host sends as a flow map", () => {
-    receive({
-      type: "flowMap",
-      result: {
-        findings: [],
-        graph: {
-          schemaVersion: 2,
-          uri: "z_x.bdef.asbdef",
-          implementationType: "managed",
-          draft: false,
-          collaborativeDraft: false,
-          strict: true,
-          entities: [],
-          edges: [],
-        },
+  const flowMap = (uri: string) => ({
+    type: "flowMap",
+    result: {
+      findings: [],
+      graph: {
+        schemaVersion: 2,
+        uri,
+        implementationType: "managed",
+        draft: false,
+        collaborativeDraft: false,
+        strict: true,
+        entities: [],
+        edges: [],
       },
-    });
+    },
+  });
+
+  it("renders what the host sends as a flow map", () => {
+    receive(flowMap("z_x.bdef.asbdef"));
     expect(document.getElementById("app")?.textContent).toContain("No entity found yet");
+  });
+
+  it("says that it is reading, unless the answer is quick or the map is already there", () => {
+    vi.useFakeTimers();
+    const text = () => document.getElementById("app")?.textContent;
+    receive(flowMap("z_x.bdef.asbdef"));
+    receive({ type: "loading", uri: "z_x.bdef.asbdef" });
+    vi.advanceTimersByTime(1000);
+    expect(text()).toContain("No entity found yet");
+
+    receive({ type: "loading", uri: "z_y.bdef.asbdef" });
+    vi.advanceTimersByTime(100);
+    expect(text()).toContain("No entity found yet");
+    vi.advanceTimersByTime(1000);
+    expect(text()).toContain("Reading the behavior definition");
+    receive(flowMap("z_y.bdef.asbdef"));
+    expect(text()).toContain("No entity found yet");
+
+    receive({ type: "loading", uri: "z_x.bdef.asbdef" });
+    receive(flowMap("z_x.bdef.asbdef"));
+    vi.advanceTimersByTime(1000);
+    expect(text()).toContain("No entity found yet");
+    vi.useRealTimers();
   });
 });

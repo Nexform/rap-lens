@@ -47,6 +47,11 @@ export function topBar(
   });
   helpButton.setAttribute("aria-expanded", String(state.help));
   help.hidden = !state.help;
+  // The next result renders the bar anew, with the button as it was.
+  const refreshButton = button("refresh", "Refresh", "Analyze again and read the behavior pool again", () => {
+    refreshButton.textContent = "Reading ...";
+    refresh();
+  });
 
   const element = h(
     "header",
@@ -81,7 +86,7 @@ export function topBar(
         : h("span", "summary", count),
       graph.entities.length > 1 && collapsing.allButton(),
       helpButton,
-      button("refresh", "Refresh", "Analyze again and read the behavior pool again", refresh),
+      refreshButton,
     ),
   );
   return {

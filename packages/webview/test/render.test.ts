@@ -69,6 +69,10 @@ describe("renderFlowMap", () => {
       { type: "reveal", location: { uri: pool.uri } },
       { type: "refresh" },
     ]);
+    // The next result brings the button back.
+    expect(root.querySelector(".refresh")?.textContent).toBe("Reading ...");
+    renderFlowMap(root, { graph, findings }, post);
+    expect(root.querySelector(".refresh")?.textContent).toBe("Refresh");
   });
 
   it("highlights related cards on hover and keeps a pinned card", () => {

@@ -245,7 +245,10 @@ the path, so it does not depend on the names of the include files.
 - One bundle (script and style) loaded by both IDEs, no network access:
   the page sets a strict Content Security Policy with no remote sources.
 - Small host bridge, the only host-specific seam in the UI:
-  - host to view: `flowMap { result }`, `empty { text? }`, `theme { dark }`
+  - host to view: `loading { uri }`, `flowMap { result }`,
+    `empty { text? }`, `theme { dark }`. `loading` precedes every answer:
+    the page says that it is reading if the answer takes a moment and the
+    map of another BDEF, or none, is on it.
   - view to host: `ready`, `refresh`, `reveal { location }`. A location
     is `{ uri, range, object? }`. `object` is `{ type, name }` with the
     type `CLAS`, `DDLS`, `BDEF` or `TABL`, and is set if the text at that

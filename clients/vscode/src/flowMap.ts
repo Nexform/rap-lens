@@ -144,6 +144,7 @@ export class FlowMapPanel implements vscode.WebviewPanelSerializer, vscode.Dispo
     }
     // Only the answer to the last request is shown: an earlier one may be for another BDEF.
     const request = ++this.requests;
+    this.post({ type: "loading", uri });
     let message: HostMessage;
     try {
       const result = await this.host.flowMap(uri, refresh);
