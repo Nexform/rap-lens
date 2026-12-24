@@ -1,7 +1,7 @@
 import type { HandlerMethod } from "../abap/pool";
 import type { Entity } from "../bdef/ast";
 import { reactive } from "../effects";
-import { pick, sameName, type BusinessObject } from "../model";
+import { fieldsWith, sameName, type BusinessObject } from "../model";
 import type { Rule } from "./rule";
 
 /** A value that only ends up in the text of a message decides nothing. */
@@ -43,9 +43,7 @@ function fieldsUsed(bo: BusinessObject, entity: Entity, { reads, modifies, body 
     .filter((part) => part.association === undefined && bo.entityOf(part) === entity)
     .flatMap((part) => part.fields);
   const own = [
-    ...pick(entity, "field")
-      .filter(({ attributes }) => attributes.some((attribute) => /^(?:readonly|numbering)/.test(attribute)))
-      .flatMap(({ fields }) => fields.map((field) => field.text)),
+    ...fieldsWith(entity, /^(?:readonly|numbering)/),
     // A field that the handler fills itself, such as a default, does not have to call it again.
     ...modifies.flatMap((part) => part.fields),
   ];

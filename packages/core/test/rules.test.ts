@@ -20,6 +20,7 @@ const expected: Record<string, string[]> = {
     "Z_R_RL_ORDERITEM in validateitems",
     "Z_RL_ORDER_D in release",
   ],
+  "RAP005/positive_managed_keys": ["Z_RL_ORDER in checkstatus"],
   "RAP006/positive": ["EML READ", "EML MODIFY"],
   "RAP007/positive": [
     "checkCustomer fills failed but not reported",
