@@ -10,8 +10,8 @@ export interface Filter {
 }
 
 /** What the filter can hide, and the containers that go with it when nothing in them is left. */
-const ITEMS = ".card, .fields tbody tr, .side-effect";
-const CONTAINERS = ".group, .fields, .side-effects, .entity";
+const ITEMS = ".card, .entity-findings .finding, .fields tbody tr, .side-effect";
+const CONTAINERS = ".group, .entity-findings, .fields, .side-effects, .entity";
 
 /**
  * Shows only what contains every word of the filter text: in its name, its

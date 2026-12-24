@@ -1,4 +1,4 @@
-import type { FlowEdge, FlowEntity, FlowNode } from "@rap-lens/core";
+import type { Finding, FlowEdge, FlowEntity, FlowNode } from "@rap-lens/core";
 import { button, h } from "./dom";
 import type { View } from "./view";
 
@@ -72,18 +72,47 @@ export function card(view: View, node: FlowNode, owner: FlowEntity): HTMLElement
     node.raisedIn?.length === 0 &&
       owner.poolState === "resolved" &&
       h("div", "not-raised", "No RAISE ENTITY EVENT found in the sources read"),
-    ...view
-      .findingsOf(node)
-      .map((finding) =>
-        link(
-          `${finding.ruleId}: ${finding.message}`,
-          { uri: finding.uri, range: finding.range },
-          `link finding severity-${finding.severity}`,
-        ),
-      ),
+    ...findingLinks(view, view.findingsOf(node)),
   );
   view.selection.attach(node.id, element);
   return element;
+}
+
+/**
+ * Findings as links to what they report. What a rule finds at several places of one source, as the
+ * statements of a loop, is said once, with a link to each of the other places.
+ */
+export function findingLinks(view: View, findings: Finding[]): HTMLElement[] {
+  const groups = new Map<string, [Finding, ...Finding[]]>();
+  for (const finding of findings) {
+    const key = [finding.ruleId, finding.message, finding.uri].join("\n");
+    const group = groups.get(key);
+    if (group) {
+      group.push(finding);
+    } else {
+      groups.set(key, [finding]);
+    }
+  }
+  return [...groups.values()].map(([first, ...others]) => findingBlock(view, first, others));
+}
+
+function findingBlock(view: View, first: Finding, others: Finding[]): HTMLElement {
+  const place = (text: string, { uri, range }: Finding) => view.link(text, { uri, range });
+  return h(
+    "div",
+    `finding severity-${first.severity}`,
+    place(`${first.ruleId}: ${first.message}`, first),
+    others.length > 0 &&
+      h(
+        "div",
+        "finding-places",
+        others.length === 1 ? "Also in line " : "Also in lines ",
+        ...others.flatMap((other, index) => [
+          index > 0 && ", ",
+          place(String(other.range.start.line + 1), other),
+        ]),
+      ),
+  );
 }
 
 /** A trigger condition. Operations are marked, so the card can show which one made it light up. */

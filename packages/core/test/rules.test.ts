@@ -9,6 +9,19 @@ const expected: Record<string, string[]> = {
   "RAP001/positive": ["validateStatus", "validateProduct"],
   "RAP002/positive": ["Action cancel", "Determination setNumber"],
   "RAP003/positive": ["validateStatus"],
+  "RAP004/positive": [
+    "EML READ inside a loop of calculatetotal",
+    "EML READ inside a loop of save_modified",
+    "EML MODIFY inside a loop of set_status",
+  ],
+  "RAP005/positive": [
+    "Z_RL_ORDER in get_instance_features",
+    "Z_RL_ORDERITEM in calculatetotal",
+    "Z_R_RL_ORDERITEM in validateitems",
+    "Z_RL_ORDER_D in release",
+  ],
+  "RAP005/positive_managed_keys": ["Z_RL_ORDER in checkstatus"],
+  "RAP006/positive": ["EML READ", "EML MODIFY"],
 };
 
 function run(rule: string, name: string) {

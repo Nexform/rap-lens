@@ -21,14 +21,15 @@ export interface View {
   nodeOf: (id: string) => FlowNode | undefined;
   /** The name of a node as the BDEF writes it from another entity: `Child~name`. */
   nameFrom: (id: string, from: FlowEntity) => string;
+  /** The findings to show on the card of a node: those anchored at its declaration. */
   findingsOf: (node: FlowNode) => Finding[];
-  /** The node whose declaration starts at this position of the BDEF: findings are anchored there. */
-  nodeAt: (anchor: Finding["anchor"]) => FlowNode | undefined;
+  /** The findings that belong to no card: on the entity as a whole, or on its implementation class. */
+  findingsBeside: (entity: FlowEntity) => Finding[];
 }
 
-const isAt = (node: FlowNode, anchor: Finding["anchor"]): boolean =>
-  anchor.start.line === node.location.range.start.line &&
-  anchor.start.character === node.location.range.start.character;
+/** Negative if the position is before the declaration, zero if the declaration starts there. */
+const compare = ({ start }: Finding["anchor"], { range }: FlowLocation): number =>
+  start.line - range.start.line || start.character - range.start.character;
 
 export function createView(
   { graph, findings }: FlowMapResult,
@@ -39,6 +40,11 @@ export function createView(
   const owners = new Map(
     graph.entities.flatMap((entity) => entity.nodes.map((node) => [node.id, { entity, node }] as const)),
   );
+  const onCard = ({ anchor }: Finding): boolean =>
+    [...owners.values()].some(({ node }) => compare(anchor, node.location) === 0);
+  /** What stands before the first entity, as the implementation class of the header does, goes to the root. */
+  const entityAt = (anchor: Finding["anchor"]): FlowEntity =>
+    [...graph.entities].reverse().find((entity) => compare(anchor, entity.location) >= 0) ?? rootEntity;
   return {
     graph,
     rootEntity,
@@ -63,7 +69,8 @@ export function createView(
         ? target.node.name
         : `${target.entity.alias ?? target.entity.name}~${target.node.name}`;
     },
-    findingsOf: (node) => findings.filter((finding) => isAt(node, finding.anchor)),
-    nodeAt: (anchor) => [...owners.values()].find(({ node }) => isAt(node, anchor))?.node,
+    findingsOf: (node) => findings.filter((finding) => compare(finding.anchor, node.location) === 0),
+    findingsBeside: (entity) =>
+      findings.filter((finding) => !onCard(finding) && entityAt(finding.anchor) === entity),
   };
 }

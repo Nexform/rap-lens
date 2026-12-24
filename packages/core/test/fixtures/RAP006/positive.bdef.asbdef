@@ -1,0 +1,24 @@
+managed implementation in class zbp_rl_order unique;
+strict ( 2 );
+
+define behavior for Z_R_RL_ORDER alias Order
+persistent table z_rl_order
+lock master
+authorization master ( instance )
+{
+  create;
+  update;
+  association _Item { create; }
+
+  action release;
+  determination setStatus on modify { create; }
+}
+
+define behavior for Z_R_RL_ORDERITEM alias Item
+persistent table z_rl_orderitem
+lock dependent by _Order
+authorization dependent by _Order
+{
+  update;
+  association _Order;
+}

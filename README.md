@@ -207,13 +207,24 @@ SARIF 2.1.0 for code scanning.
 | [RAP001](docs/rules/RAP001.md) | info    | Validation is not part of the draft determine action Prepare |
 | [RAP002](docs/rules/RAP002.md) | info    | Declared behavior has no handler method                      |
 | [RAP003](docs/rules/RAP003.md) | warning | Validation handler changes data with EML MODIFY              |
+| [RAP004](docs/rules/RAP004.md) | warning | EML statement inside a loop                                  |
+| [RAP005](docs/rules/RAP005.md) | warning | Handler reads data of its own business object with SELECT    |
+| [RAP006](docs/rules/RAP006.md) | info    | EML on the own business object without IN LOCAL MODE         |
 
 A rule ships only with positive and negative fixtures and without a known
 false positive on the public SAP samples it is tested against.
 
-A comment in the behavior definition switches a rule off:
-`// rap-lens-disable-next-line RAP001` for the next line, or
-`// rap-lens-disable RAP001` for the whole behavior definition.
+### Switching a rule off
+
+A comment in the behavior definition switches rules off, also for findings
+in the behavior pool:
+
+- `// rap-lens-disable RAP001, RAP004` for the whole behavior definition;
+- `// rap-lens-disable-next-line RAP001` for the next line only. That is
+  the line with the name of what the finding is about: the element that a
+  handler method implements, the entity for a method that serves the whole
+  entity, such as feature control, or the implementation class for a saver
+  method or a method without `FOR ...` in its declaration.
 
 ## Development
 

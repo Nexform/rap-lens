@@ -608,9 +608,20 @@ summary {
 }
 
 .finding {
-  display: block;
   margin-top: 4px;
   font-size: 12px;
+}
+
+.finding-places {
+  color: var(--muted);
+}
+
+.finding-places .link {
+  color: var(--link);
+}
+
+.entity-findings {
+  margin-bottom: 8px;
 }
 
 .severity-info {

@@ -23,14 +23,21 @@ export function topBar(
 ): TopBar {
   const { graph, rootEntity, selection, collapsing, state } = view;
   const pinned = button("chip pinned", "", "Let go of the selected card", () => selection.clear());
-  // Each click goes on to the next card with a finding.
+  // Each click goes on to the next place with findings: a card, or the head of an entity.
   let nextFinding = 0;
   const count = `${findings.length} finding${findings.length === 1 ? "" : "s"}`;
   const toFinding = (): void => {
-    const ids = [...new Set(findings.flatMap((finding) => view.nodeAt(finding.anchor)?.id ?? []))];
-    const id = ids[nextFinding++ % Math.max(ids.length, 1)];
-    if (id !== undefined) {
-      selection.select(id);
+    const places = sections.flatMap((section) => [
+      ...section.querySelectorAll<HTMLElement>(".card, .entity-findings"),
+    ]);
+    const withFindings = places.filter((place) => place.querySelector(".finding"));
+    const place = withFindings[nextFinding++ % withFindings.length];
+    if (place?.dataset.id !== undefined) {
+      selection.select(place.dataset.id);
+    } else if (place) {
+      filter.clear();
+      collapsing.expand(place.closest(".entity"));
+      scrollTo(place);
     }
   };
   const helpButton = button("link help-toggle", "Help", "How to read the map", () => {

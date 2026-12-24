@@ -1,0 +1,30 @@
+managed implementation in class zbp_rl_order unique;
+strict ( 2 );
+
+define behavior for Z_R_RL_ORDER alias Order
+persistent table z_rl_order
+lock master
+authorization master ( instance )
+{
+  create;
+  update;
+  delete;
+  association _Item { create; }
+
+  static action releaseAll parameter Z_A_RL_CUSTOMER;
+  action release;
+  determination setNumber on save { create; }
+  determination setPrice on modify { create; field ProductID; }
+  validation checkDuplicate on save { create; field Reference; }
+  validation checkDelete on save { delete; }
+  validation checkStatus on save { create; update; }
+}
+
+define behavior for Z_R_RL_ORDERITEM alias Item
+persistent table z_rl_orderitem
+lock dependent by _Order
+authorization dependent by _Order
+{
+  update;
+  association _Order;
+}
