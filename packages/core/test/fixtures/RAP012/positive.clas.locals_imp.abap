@@ -10,6 +10,7 @@ CLASS lhc_order IMPLEMENTATION.
     post_document( ).
     MODIFY ENTITIES OF z_r_rl_delivery ENTITY Delivery CREATE FROM deliveries.
     COMMIT ENTITIES.
+    CALL FUNCTION 'Z_RL_POST' IN UPDATE TASK TABLES entries = entries.
   ENDMETHOD.
 
   METHOD setnumber.
@@ -26,10 +27,23 @@ ENDCLASS.
 
 CLASS lsc_order DEFINITION INHERITING FROM cl_abap_behavior_saver.
   PROTECTED SECTION.
+    METHODS finalize REDEFINITION.
+    METHODS check_before_save REDEFINITION.
     METHODS save_modified REDEFINITION.
 ENDCLASS.
 
 CLASS lsc_order IMPLEMENTATION.
+  METHOD finalize.
+    CALL FUNCTION 'Z_RL_NOTIFY' IN BACKGROUND TASK DESTINATION 'NONE' EXPORTING order_id = order_id.
+  ENDMETHOD.
+
+  METHOD check_before_save.
+    CALL FUNCTION 'Z_RL_NOTIFY'
+      IN BACKGROUND UNIT unit
+      EXPORTING
+        order_id = order_id.
+  ENDMETHOD.
+
   METHOD save_modified.
     INSERT z_rl_log FROM TABLE @entries.
     COMMIT WORK AND WAIT.

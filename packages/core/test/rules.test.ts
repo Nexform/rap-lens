@@ -12,9 +12,12 @@ const expected: Record<string, string[]> = {
   "RAP003/positive_reading_and_late_save": [
     "features handler get_instance_features",
     "authorization handler get_instance_authorizations",
+    "precheck handler precheck_update",
+    "lock handler lock",
     "function handler gettotal",
     "saver method check_before_save",
     "saver method save_modified",
+    "saver method cleanup",
   ],
   "RAP004/positive": [
     "EML READ inside a loop of calculatetotal",
@@ -54,7 +57,10 @@ const expected: Record<string, string[]> = {
   ],
   "RAP012/positive": [
     "COMMIT ENTITIES in release",
+    "CALL FUNCTION IN UPDATE TASK in release",
     "ROLLBACK ENTITIES in setnumber",
+    "CALL FUNCTION IN BACKGROUND TASK in finalize",
+    "CALL FUNCTION IN BACKGROUND UNIT in check_before_save",
     "COMMIT WORK in save_modified",
     "BAPI_TRANSACTION_COMMIT in post_document",
   ],
@@ -66,7 +72,6 @@ const expected: Record<string, string[]> = {
     "DELETE on the database in release",
     "DELETE on the database in release",
     "MODIFY on the database in release",
-    "CALL FUNCTION IN UPDATE TASK in release",
     "RAISE ENTITY EVENT in release",
     "UPDATE on the database in setnumber",
     "INSERT on the database in check_before_save",
@@ -123,7 +128,7 @@ describe("findings", () => {
 
   it("of RAP003 point at the MODIFY statement in the pool and anchor at the validation", () => {
     const [finding] = run("RAP003", "positive");
-    expect(finding).toMatchObject({ severity: "warning", uri: "positive.clas.locals_imp.abap" });
+    expect(finding).toMatchObject({ severity: "error", uri: "positive.clas.locals_imp.abap" });
     expect(finding?.range.start).toEqual({ line: 27, character: 4 });
     expect(finding?.anchor.start.line).toBe(13);
   });
