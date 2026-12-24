@@ -7,23 +7,26 @@ export const rap011: Rule = {
   severity: "warning",
   check(bo) {
     return bo.document.entities.flatMap((entity) => {
-      const handlers = bo
+      const features = bo
         .entityHandlersFor(entity)
         .filter(({ kind, scope }) => kind === "features" && scope === "instance");
-      const code = handlers.flatMap(({ body }) => body.map((statement) => statement.code)).join("\n");
-      // An empty handler, or one that leaves the work to others, says nothing about a single element.
-      if (!SETS_FEATURES.test(code) || /\bASSIGN\s+COMPONENT\b/i.test(code)) {
-        return [];
-      }
-      return entity.elements
-        .flatMap(controlled)
-        .filter(({ component }) => !new RegExp(String.raw`%${component}(?![\w/])`, "i").test(code))
-        .map(({ name, label }) => ({
-          message: `${label} is declared with features : instance, but ${handlers.map(({ method }) => method.text).join(", ")} never sets its feature control: it is always enabled.`,
-          uri: bo.source.uri,
-          range: name.range,
-          anchor: name.range,
-        }));
+      return entity.elements.flatMap((element) => {
+        const pool = bo.poolFor(entity, element);
+        const handlers = features.filter((handler) => pool.handlers.includes(handler));
+        const code = handlers.flatMap(({ body }) => body.map((statement) => statement.code)).join("\n");
+        // An empty handler, or one that leaves the work to others, says nothing about a single element.
+        if (!SETS_FEATURES.test(code) || /\bASSIGN\s+COMPONENT\b/i.test(code)) {
+          return [];
+        }
+        return controlled(element)
+          .filter(({ component }) => !new RegExp(String.raw`%${component}(?![\w/])`, "i").test(code))
+          .map(({ name, label }) => ({
+            message: `${label} is declared with features : instance, but ${handlers.map(({ method }) => method.text).join(", ")} never sets its feature control: it is always enabled.`,
+            uri: bo.source.uri,
+            range: name.range,
+            anchor: name.range,
+          }));
+      });
     });
   },
 };
