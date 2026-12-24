@@ -331,6 +331,16 @@ The decisions below follow from spike A (A1 to A8 in 9).
   tests run without VS Code. Which files hold the local types of a class is
   naming of 4.2 and lives in core (`isLocalTypesInclude`). ADT for VS Code
   is young (first release June 2026) and may change its folders.
+- End-to-end tests (`test/e2e`, `npm run test:vscode`) run in the extension
+  host of a real VS Code, with the packaged VSIX installed as a user
+  installs it. ADT for VS Code cannot be part of them, so an extension
+  stands in for it: `adt.ts` serves fixtures of core as the file system
+  `abap`, with the folders, the file names and the manners that the spike
+  saw (A1, A3 and "Also seen" in 9). The tests read diagnostics, hover and
+  tabs through the API of VS Code, and the page of the flow map through
+  the DevTools port of the VS Code they started. They show that the client
+  works with an ADT that behaves as recorded in 9, not that ADT still
+  does: that stays a check of the maintainer before each release.
 
 ### 4.7 clients/eclipse
 
@@ -407,7 +417,9 @@ The decisions below follow from spike A (A1 to A8 in 9).
   artifact. The same job that builds the packages stages the server into
   `clients/vscode` and packages the VSIX with @vscode/vsce, on Linux and
   Windows; the Linux run checks what the VSIX contains and keeps it as a
-  workflow artifact. `scripts/stage.mjs` stages for both clients, and
+  workflow artifact. Both run the end-to-end tests of 4.6 with it in the
+  latest VS Code, the Linux run also in the oldest that the extension
+  allows. `scripts/stage.mjs` stages for both clients, and
   `scripts/check-package.mjs` checks what the VSIX and the update site
   contain, in CI and in the release.
 - One SemVer version for all packages and both clients, and one
@@ -441,7 +453,8 @@ The decisions below follow from spike A (A1 to A8 in 9).
   packages/server (`fs`, `node:fs`, `net`, `http`, `https`, `dns`,
   `child_process`).
 - Read-only: no edit requests, so no `workspace/applyEdit` and no code
-  actions in v1.
+  actions in v1. An end-to-end test of the VS Code client fails if a write
+  reaches the system (4.6).
 - No telemetry: no telemetry dependency, and every new dependency is
   justified in one line in its pull request.
 - Nothing of SAP is redistributed: CI fails if the update site contains a
@@ -1019,9 +1032,13 @@ with the client of #50 to #52 and only the behavior definition open:
   change between the light and the dark theme, and can be closed and
   opened again.
 
-Not covered yet in VS Code: a namespaced object, a projection, and a
-behavior pool in another package. A release repeats these checks with the
-VSIX of the draft release.
+Not seen yet in ADT for VS Code: a namespaced object, a projection, an
+interface or an extension with its base, and a behavior pool in another
+package. The end-to-end tests cover them with the stand-in for ADT (4.6).
+It names the file of a namespaced object as the ABAP file formats do,
+`(nxf)r_rl_order.bdef.abdl`; that ADT does so too is an assumption. A
+release repeats the checks above, and these, with the VSIX of the draft
+release.
 
 ## 10. References
 

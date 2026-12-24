@@ -23,12 +23,14 @@
     "format": "prettier --write .",
     "check": "node scripts/check-repo.mjs",
     "smoke": "node scripts/smoke-server.mjs",
+    "test:vscode": "node scripts/test-vscode.mjs",
     "stage:eclipse": "node scripts/stage.mjs eclipse",
     "stage:vscode": "node scripts/stage.mjs vscode"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
     "@types/node": "^22.0.0",
+    "@vscode/test-electron": "^3.1.0",
     "esbuild": "^0.28.2",
     "eslint": "^9.0.0",
     "jsdom": "^31.3.0",

@@ -49,6 +49,15 @@ exactly the files it should, with
 `node scripts/check-package.mjs vsix <file>`; a new file in the extension
 goes into `.vscodeignore` and into that script.
 
+The end-to-end tests run that VSIX in a real VS Code, which they download,
+beside a stand-in for ADT. With `oldest` they take the oldest VS Code that
+the extension allows; without a display, put `xvfb-run -a` in front:
+
+```
+npm run test:vscode
+npm run test:vscode oldest
+```
+
 ## Where a change belongs
 
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the design. In short:
