@@ -46,7 +46,8 @@
     "static analysis"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:rapLens.flowMap"
   ],
   "main": "./dist/extension.js",
   "capabilities": {

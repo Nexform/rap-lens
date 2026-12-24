@@ -16,8 +16,10 @@ export interface FlowMapHost {
   log(line: string): void;
 }
 
+export const FLOW_MAP_VIEW = "rapLens.flowMap";
+
 /** Shows the flow map of the behavior definition in the active editor, in one panel beside the editors. */
-export class FlowMapPanel implements vscode.Disposable {
+export class FlowMapPanel implements vscode.WebviewPanelSerializer, vscode.Disposable {
   private panel: vscode.WebviewPanel | undefined;
   private pageReady = false;
   /** The behavior definition on the map, and the column of its editor, where links open. */
@@ -37,14 +39,31 @@ export class FlowMapPanel implements vscode.Disposable {
       return;
     }
     // Kept alive while hidden, so that the map keeps its filter and pins, as the view in Eclipse does.
-    const panel = vscode.window.createWebviewPanel(
-      "rapLens.flowMap",
-      "RAP Flow Map",
-      { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
-      { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
+    await this.fill(
+      vscode.window.createWebviewPanel(
+        FLOW_MAP_VIEW,
+        "RAP Flow Map",
+        { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+        { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
+      ),
     );
+  }
+
+  /** VS Code has reopened its window, with the panel and its options as they were. */
+  async deserializeWebviewPanel(panel: vscode.WebviewPanel): Promise<void> {
+    if (this.panel) {
+      panel.dispose();
+      return;
+    }
+    await this.fill(panel);
+  }
+
+  private async fill(panel: vscode.WebviewPanel): Promise<void> {
     this.panel = panel;
     this.pageReady = false;
+    if (!this.target) {
+      vscode.window.visibleTextEditors.forEach((editor) => this.follow(editor));
+    }
     const subscriptions = vscode.Disposable.from(
       panel.webview.onDidReceiveMessage((message: ViewMessage | undefined) => this.receive(message)),
       vscode.window.onDidChangeActiveTextEditor((editor) => this.follow(editor)),
@@ -55,6 +74,7 @@ export class FlowMapPanel implements vscode.Disposable {
       this.panel = undefined;
       this.pageReady = false;
     });
+    panel.iconPath = vscode.Uri.joinPath(this.extensionUri, "images", "icon.png");
     panel.webview.html = await this.page();
   }
 

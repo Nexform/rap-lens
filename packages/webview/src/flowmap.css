@@ -445,10 +445,17 @@ summary {
   font-weight: 600;
 }
 
-/* A field name stays on one line; the other columns of the table give way. */
-.fields .field-name {
+/* A field name and a characteristic stay on one line; the other columns of the table give way. */
+.fields .field-name,
+.fields .chip {
   overflow-wrap: normal;
   white-space: nowrap;
+}
+
+/* Two characteristics can still go below each other. */
+.fields .chip {
+  display: inline-block;
+  margin-bottom: 2px;
 }
 
 .field-ref {

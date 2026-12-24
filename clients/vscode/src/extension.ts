@@ -22,7 +22,7 @@ import {
   type ServerOptions,
   type StaticFeature,
 } from "vscode-languageclient/node";
-import { FlowMapPanel } from "./flowMap";
+import { FLOW_MAP_VIEW, FlowMapPanel } from "./flowMap";
 import { holdsSource, ObjectFinder, type FileTree } from "./objects";
 
 /** ADT for VS Code serves a system as the `abap` file system; abapGit folders are plain files. */
@@ -76,6 +76,7 @@ export function activate(context: vscode.ExtensionContext): void {
     output,
     flowMap,
     vscode.commands.registerCommand("rapLens.showFlowMap", () => flowMap.show()),
+    vscode.window.registerWebviewPanelSerializer(FLOW_MAP_VIEW, flowMap),
     vscode.workspace.onDidOpenTextDocument(startFor),
   );
   vscode.workspace.textDocuments.forEach(startFor);
