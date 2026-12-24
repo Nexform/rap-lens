@@ -2,6 +2,8 @@ import type { FlowLocation, FlowMapResult } from "@rap-lens/core";
 
 /** Host to view. Both IDEs send the same messages through their own bridge. */
 export type HostMessage =
+  /** The host has asked for the map of a behavior definition: its answer follows. */
+  | { type: "loading"; uri: string }
   | { type: "flowMap"; result: FlowMapResult }
   | { type: "empty"; text?: string }
   | { type: "theme"; dark: boolean };

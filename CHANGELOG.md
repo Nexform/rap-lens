@@ -61,6 +61,9 @@ and both IDE clients.
   asked to open the behavior pool.
 - VS Code: the flow map is where it was after a restart or a reload of the
   window, and its tab has an icon.
+- Flow map: it says when it is reading a behavior definition and its objects,
+  also on the Refresh button. Before, it asked to open a behavior definition
+  until everything was read.
 
 ## 0.2.0 - 2026-12-19
 

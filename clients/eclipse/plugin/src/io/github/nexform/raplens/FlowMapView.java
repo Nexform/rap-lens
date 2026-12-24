@@ -178,6 +178,10 @@ public final class FlowMapView extends ViewPart {
             return;
         }
         int request = ++requests;
+        JsonObject loading = new JsonObject();
+        loading.addProperty("type", "loading");
+        loading.addProperty("uri", uri);
+        send(loading);
         rapLens.flowMap(uri, refresh).whenComplete((result, error) ->
             onUiThread(() -> {
                 if (request != requests) {
