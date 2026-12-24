@@ -111,9 +111,9 @@ describe("rap-lens cli", () => {
       "::notice file=src/z_x.bdef.asbdef,line=5,endLine=5,col=17,endColumn=21,title=RAP002::" +
         "Determination init has no handler method in ZBP_X.",
       // The statement spans two lines, so it has no columns.
-      "::warning file=src/zbp_x.clas.locals_imp.abap,line=7,endLine=8,title=RAP003::" +
-        "The handler of validation check changes data with EML MODIFY. " +
-        "Validations run in the save sequence and must not modify instances.",
+      "::warning file=src/zbp_x.clas.locals_imp.abap,line=7,endLine=8,title=RAP013::" +
+        "INSERT on the database in check, before the save phase: it can become effective although the " +
+        "instance is never saved. It belongs in the saver method save_modified or save.",
       "2 finding(s) in 1 behavior definition(s)",
       "",
     ]);
@@ -152,7 +152,7 @@ describe("rap-lens cli", () => {
     expect(text).toMatch(/^What another step has written\n## RAP Lens\n\n2 finding\(s\) in 1 /);
     // The most severe finding comes first.
     expect(text.split("\n").filter((line) => /^\| (?:warning|info)/.test(line))).toEqual([
-      expect.stringMatching(/^\| warning \| \[RAP003\]\(.*RAP003\.md\) \| .* \| `src\/zbp_x.*:7` \|$/),
+      expect.stringMatching(/^\| warning \| \[RAP013\]\(.*RAP013\.md\) \| .* \| `src\/zbp_x.*:7` \|$/),
       expect.stringMatching(/^\| info \| \[RAP002\]/),
     ]);
   });
