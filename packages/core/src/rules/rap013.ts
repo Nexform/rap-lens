@@ -1,9 +1,7 @@
 import type { BodyStatement } from "../abap/statement";
-import type { BehaviorMethod } from "../model";
+import { runsBeforeTheSave } from "../model";
 import type { Rule } from "./rule";
 
-/** The saver methods in which the save can still be rejected. */
-const EARLY_SAVE = ["finalize", "check_before_save"];
 /**
  * Changes of the database, told from the statements for internal tables that
  * begin with the same words. The older `MODIFY x FROM y` without `@` can be
@@ -17,7 +15,6 @@ const DATABASE_CHANGES = [
   // A name in parentheses is only possible for a database table.
   /^(?:MODIFY|DELETE)\s+\(/i,
 ];
-const REGISTERED = /^CALL\s+FUNCTION\b.*\bIN\s+(UPDATE\s+TASK|BACKGROUND\s+UNIT)\b/is;
 const EVENT = /^RAISE\s+ENTITY\s+EVENT\b/i;
 
 export const rap013: Rule = {
@@ -46,18 +43,11 @@ export const rap013: Rule = {
   },
 };
 
-const runsBeforeTheSave = ({ kind, method }: BehaviorMethod): boolean =>
-  kind === "saver" ? EARLY_SAVE.includes(method.method.text.toLowerCase()) : kind !== "helper";
-
 /** What the statement does outside the transactional buffer; undefined if it does nothing of the kind. */
 function effectOf({ code }: BodyStatement): string | undefined {
   // A secondary connection is a transaction of its own, for example for a log.
   if (DATABASE_CHANGES.some((change) => change.test(code)) && !/\bCONNECTION\b/i.test(code)) {
     return `${/^\w+/.exec(code)?.[0].toUpperCase()} on the database`;
-  }
-  const registered = REGISTERED.exec(code)?.[1];
-  if (registered) {
-    return `CALL FUNCTION IN ${registered.replace(/\s+/g, " ").toUpperCase()}`;
   }
   return EVENT.test(code) ? "RAISE ENTITY EVENT" : undefined;
 }
