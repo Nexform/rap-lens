@@ -1,0 +1,31 @@
+managed implementation in class zbp_rl_order unique;
+strict ( 2 );
+
+define behavior for Z_R_RL_ORDER alias Order
+persistent table z_rl_order
+lock master
+authorization master ( instance )
+{
+  create;
+  update;
+  association _Item { create; }
+
+  field ( readonly ) OrderNo, Status;
+  field ( readonly : update ) Plant;
+
+  determination setCurrency on modify { create; field Country; }
+  determination setDefaults on modify { create; }
+  validation checkCustomer on save { create; field CustomerID; }
+  validation checkDates on save { create; field OrderDate, DeliveryDate; }
+  validation checkPrice on save { create; update; field Price; }
+  validation checkItems on save { create; field Priority; }
+}
+
+define behavior for Z_R_RL_ORDERITEM alias Item
+persistent table z_rl_orderitem
+lock dependent by _Order
+authorization dependent by _Order
+{
+  update;
+  association _Order;
+}

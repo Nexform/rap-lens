@@ -210,6 +210,9 @@ SARIF 2.1.0 for code scanning.
 | [RAP004](docs/rules/RAP004.md) | warning | EML statement inside a loop                                  |
 | [RAP005](docs/rules/RAP005.md) | warning | Handler reads data of its own business object with SELECT    |
 | [RAP006](docs/rules/RAP006.md) | info    | EML on the own business object without IN LOCAL MODE         |
+| [RAP007](docs/rules/RAP007.md) | warning | Validation fills only one of failed and reported             |
+| [RAP008](docs/rules/RAP008.md) | info    | Draft validation reports messages without a state area       |
+| [RAP009](docs/rules/RAP009.md) | info    | Handler depends on a field that does not trigger it          |
 
 A rule ships only with positive and negative fixtures and without a known
 false positive on the public SAP samples it is tested against.

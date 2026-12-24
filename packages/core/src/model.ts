@@ -7,7 +7,16 @@ import {
   type HandlerTarget,
   type PoolMethod,
 } from "./abap/pool";
-import type { BdefDocument, BusinessEvent, Element, Entity, Name } from "./bdef/ast";
+import type {
+  BdefDocument,
+  BusinessEvent,
+  Determination,
+  Element,
+  Entity,
+  ExecutionRef,
+  Name,
+  Validation,
+} from "./bdef/ast";
 import { parseBdef } from "./bdef/parser";
 import type { SourceFile, SourceLookup } from "./source";
 import type { Range } from "./text";
@@ -102,6 +111,16 @@ export const fieldsWith = (entity: Entity, characteristic: RegExp): string[] =>
   pick(entity, "field")
     .filter(({ attributes }) => attributes.some((attribute) => characteristic.test(attribute)))
     .flatMap(({ fields }) => fields.map((field) => field.text));
+
+/** The determination or validation that a determine action or Prepare of `owner` lists. */
+export function executed(
+  { entities }: BdefDocument,
+  owner: Entity,
+  { kind, entity: name, name: { text } }: ExecutionRef,
+): Determination | Validation | undefined {
+  const entity = name === undefined ? owner : entities.find((candidate) => refersTo(candidate, name));
+  return entity && pick(entity, kind).find((element) => sameName(element.name.text, text));
+}
 
 /** The implementation classes a BDEF refers to: by name in lower case, with the first place that names each. */
 export function implementationClasses(document: BdefDocument): Map<string, Name> {

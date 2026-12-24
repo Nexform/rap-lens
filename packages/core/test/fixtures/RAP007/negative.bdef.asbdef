@@ -1,0 +1,18 @@
+managed implementation in class zbp_rl_order unique;
+strict ( 2 );
+
+define behavior for Z_R_RL_ORDER alias Order
+persistent table z_rl_order
+lock master
+authorization master ( instance )
+{
+  create;
+  update;
+
+  action release;
+  validation checkCustomer on save { create; field CustomerID; }
+  validation checkAmount on save { create; field Amount; }
+  validation checkDate on save { create; field DeliveryDate; }
+  validation checkItems on save { create; }
+  validation checkStatus on save { create; }
+}

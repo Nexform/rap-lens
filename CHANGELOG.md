@@ -11,6 +11,12 @@ and both IDE clients.
   [RAP005](docs/rules/RAP005.md) for `SELECT` on the tables and views of the
   own business object, and [RAP006](docs/rules/RAP006.md) for EML on the own
   business object without `IN LOCAL MODE`.
+- Three new rules on validations and trigger conditions:
+  [RAP007](docs/rules/RAP007.md) for a validation that rejects without a
+  message or reports an error without rejecting,
+  [RAP008](docs/rules/RAP008.md) for messages on a draft without a state
+  area, and [RAP009](docs/rules/RAP009.md) for a handler that depends on a
+  field that does not trigger it.
 - Flow map: a finding that belongs to no card, such as one in a feature
   control or saver method, is shown at the head of its entity, and the count
   in the bar goes there as well. What a rule finds at several places of a

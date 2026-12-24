@@ -22,6 +22,16 @@ const expected: Record<string, string[]> = {
   ],
   "RAP005/positive_managed_keys": ["Z_RL_ORDER in checkstatus"],
   "RAP006/positive": ["EML READ", "EML MODIFY"],
+  "RAP007/positive": [
+    "checkCustomer fills failed but not reported",
+    "checkAmount reports an error but does not fill failed",
+    "checkDate reports an error but does not fill failed",
+  ],
+  "RAP008/positive": ["checkCustomer", "checkDate", "checkQuantity"],
+  "RAP009/positive": [
+    "calculateTotal also depends on Price, Discount",
+    "checkDates also depends on DeliveryDate",
+  ],
 };
 
 function run(rule: string, name: string) {
