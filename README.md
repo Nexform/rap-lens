@@ -275,7 +275,7 @@ node packages/cli/dist/rap-lens.cjs [options] <abapGit folder>
 | ----------------------------- | ------- | ------------------------------------------------------------ |
 | [RAP001](docs/rules/RAP001.md) | info    | Validation is not part of the draft determine action Prepare |
 | [RAP002](docs/rules/RAP002.md) | info    | Declared behavior has no handler method                      |
-| [RAP003](docs/rules/RAP003.md) | warning | EML MODIFY in a method that must not change data             |
+| [RAP003](docs/rules/RAP003.md) | error   | EML MODIFY in a method that must not change data             |
 | [RAP004](docs/rules/RAP004.md) | warning | EML statement inside a loop                                  |
 | [RAP005](docs/rules/RAP005.md) | warning | Handler reads data of its own business object with SELECT    |
 | [RAP006](docs/rules/RAP006.md) | info    | EML on the own business object without IN LOCAL MODE         |
@@ -284,7 +284,7 @@ node packages/cli/dist/rap-lens.cjs [options] <abapGit folder>
 | [RAP009](docs/rules/RAP009.md) | info    | Handler depends on a field that does not trigger it          |
 | [RAP010](docs/rules/RAP010.md) | warning | Determination triggers itself                                |
 | [RAP011](docs/rules/RAP011.md) | warning | Instance feature control is declared but never set           |
-| [RAP012](docs/rules/RAP012.md) | error   | COMMIT or ROLLBACK in a behavior pool                        |
+| [RAP012](docs/rules/RAP012.md) | error   | COMMIT, ROLLBACK or early update task in a behavior pool     |
 | [RAP013](docs/rules/RAP013.md) | warning | Database change or event before the save                     |
 
 The rules check managed and unmanaged business objects and extensions of

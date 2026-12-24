@@ -4,6 +4,8 @@ CLASS lhc_order DEFINITION INHERITING FROM cl_abap_behavior_handler.
       IMPORTING keys REQUEST requested_features FOR Order RESULT result.
     METHODS get_instance_authorizations FOR INSTANCE AUTHORIZATION
       IMPORTING keys REQUEST requested_authorizations FOR Order RESULT result.
+    METHODS precheck_update FOR PRECHECK IMPORTING entities FOR UPDATE Order.
+    METHODS lock FOR LOCK IMPORTING keys FOR LOCK Order.
     METHODS gettotal FOR READ IMPORTING keys FOR FUNCTION Order~getTotal RESULT result.
     METHODS release FOR MODIFY IMPORTING keys FOR ACTION Order~release.
     METHODS setdefaults FOR DETERMINE ON SAVE IMPORTING keys FOR Order~setDefaults.
@@ -16,6 +18,14 @@ CLASS lhc_order IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD get_instance_authorizations.
+    MODIFY ENTITIES OF z_r_rl_order IN LOCAL MODE ENTITY Order UPDATE FIELDS ( Status ) WITH updates.
+  ENDMETHOD.
+
+  METHOD precheck_update.
+    MODIFY ENTITIES OF z_r_rl_order IN LOCAL MODE ENTITY Order UPDATE FIELDS ( Status ) WITH updates.
+  ENDMETHOD.
+
+  METHOD lock.
     MODIFY ENTITIES OF z_r_rl_order IN LOCAL MODE ENTITY Order UPDATE FIELDS ( Status ) WITH updates.
   ENDMETHOD.
 
@@ -42,6 +52,7 @@ CLASS lsc_order DEFINITION INHERITING FROM cl_abap_behavior_saver.
     METHODS finalize REDEFINITION.
     METHODS check_before_save REDEFINITION.
     METHODS save_modified REDEFINITION.
+    METHODS cleanup REDEFINITION.
 ENDCLASS.
 
 CLASS lsc_order IMPLEMENTATION.
@@ -56,5 +67,9 @@ CLASS lsc_order IMPLEMENTATION.
 
   METHOD save_modified.
     MODIFY ENTITIES OF z_r_rl_delivery ENTITY Delivery CREATE FROM deliveries.
+  ENDMETHOD.
+
+  METHOD cleanup.
+    MODIFY ENTITIES OF z_r_rl_order IN LOCAL MODE ENTITY Order UPDATE FIELDS ( Status ) WITH updates.
   ENDMETHOD.
 ENDCLASS.

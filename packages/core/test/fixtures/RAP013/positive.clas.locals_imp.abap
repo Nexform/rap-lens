@@ -13,7 +13,6 @@ CLASS lhc_order IMPLEMENTATION.
     DELETE FROM z_rl_queue WHERE order_id = @( keys[ 1 ]-OrderID ).
     DELETE z_rl_queue FROM TABLE @entries.
     MODIFY (table_name) FROM TABLE @entries.
-    CALL FUNCTION 'Z_RL_POST' IN UPDATE TASK TABLES entries = entries.
     RAISE ENTITY EVENT z_r_rl_order~Released FROM VALUE #( FOR key IN keys ( OrderID = key-OrderID ) ).
   ENDMETHOD.
 
