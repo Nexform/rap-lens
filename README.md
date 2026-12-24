@@ -19,10 +19,9 @@ session; see [What RAP Lens reads](#what-rap-lens-reads) for Eclipse and
 [for VS Code](#what-rap-lens-reads-in-vs-code). RAP Lens is an open-source
 project by Nexform Consulting and is not affiliated with SAP.
 
-Status: the Eclipse client is released and listed on the
-[Eclipse Marketplace](https://marketplace.eclipse.org/content/rap-lens). The
-client for ABAP Development Tools for VS Code is a preview from version
-0.2.0 on, on the
+Status: released for both IDEs. The Eclipse client is on the
+[Eclipse Marketplace](https://marketplace.eclipse.org/content/rap-lens), the
+client for ABAP Development Tools for VS Code on the
 [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=nexform-consulting.rap-lens)
 and [Open VSX](https://open-vsx.org/extension/nexform-consulting/rap-lens).
 
