@@ -1,6 +1,7 @@
 // RAP Lens for ABAP Development Tools for VS Code and local abapGit folders (ARCHITECTURE.md 4.6): starts
 // the language server on the extension host's Node, reads for it the objects that are not open and shows
 // the flow map.
+import { posix } from "node:path";
 import type { FlowObject } from "@rap-lens/core";
 import { identifyDocument, opensObject, type SourceFile } from "@rap-lens/core/source";
 import {
@@ -122,6 +123,7 @@ function workspaceTree(output: vscode.OutputChannel): FileTree<vscode.Uri> {
     },
     child: (folder, name) => vscode.Uri.joinPath(folder, name),
     parent: (location) => vscode.Uri.joinPath(location, ".."),
+    name: (location) => posix.basename(location.path),
     // A workspace folder can come with a trailing slash; the folders above a file come without.
     key: (location) => location.toString().replace(/\/$/, ""),
   };
@@ -145,7 +147,7 @@ async function readObject(
   const started = Date.now();
   const from = vscode.Uri.parse(near);
   const root = vscode.workspace.getWorkspaceFolder(from)?.uri;
-  const found = await finder.find(from, root, (fileName) => holdsSource(fileName, type, name));
+  const found = await finder.find(from, root, { type, name }, (file) => holdsSource(file, type, name));
   const open = new Set(vscode.workspace.textDocuments.map((document) => document.uri.toString()));
   const decoder = new TextDecoder();
   const reads = await Promise.allSettled(
@@ -174,10 +176,11 @@ async function readObject(
 /** The file that opens an object named on the flow map, found as `rapLens/readObject` finds sources. */
 async function findObject(
   finder: ObjectFinder<vscode.Uri>,
-  { type, name }: FlowObject,
+  object: FlowObject,
   near: string,
 ): Promise<vscode.Uri | undefined> {
   const from = vscode.Uri.parse(near);
   const root = vscode.workspace.getWorkspaceFolder(from)?.uri;
-  return (await finder.find(from, root, (fileName) => opensObject(fileName, type, name))).files[0];
+  const found = await finder.find(from, root, object, (file) => opensObject(file, object.type, object.name));
+  return found.files[0];
 }

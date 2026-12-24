@@ -300,12 +300,18 @@ The decisions below follow from spike A (A1 to A8 in 9).
   from the workspace folder that holds `near` down to the folder of
   `near`, as the Explorer does: ADT for VS Code took 25 s to fail on the
   folder of a BDEF that it had reopened before any folder above it was
-  listed (9). Then it searches from the folder of `near` upwards, level by
-  level, breadth-first below each level and within a time limit that
-  starts after the walk down, up to the workspace folder, so the package
-  comes before the System Library and no other system is searched. It
-  reads only the local definitions and implementations of a class, in
-  parallel, leaves out what is open, and keeps folder listings for a short
+  listed (9). Then it lists one folder after the other, within a time limit
+  that starts after the walk down: first a folder with the name of the
+  object, then the folders in which ADT keeps the objects of its type
+  (`Source Code Library/Classes`, ...), then the rest from the folder of
+  `near` upwards, and last the folders for other types and other objects.
+  So a package costs three listings, however many objects it holds, the
+  package comes before other packages and the System Library, and no other
+  system is searched. The names of ADT's folders only set the order: with
+  others the search needs more listings, and still leaves the folders of
+  other objects to the end once it has seen one of them. It reads only the
+  local definitions and implementations of a class, in parallel, leaves
+  out what is open, and keeps folder listings for a short
   time. Each request leaves one line in the output RAP Lens, with its time
   and folder listings. The setting `rapLens.readObjects` switches reading
   off, as the preference in Eclipse does (4.7); the server then sees
@@ -1012,6 +1018,14 @@ until the BDEF closes. The same BDEF opened from the Explorer found its
 pool. So the client lists the folders from the workspace folder down
 before it searches (4.6). With that (#51), the same reload found the pool
 in 1.7 s: 13 folders listed, the slowest in 259 ms.
+
+Seen later without a system, by counting listings on a simulated tree at
+150 ms each: the search of 0.2.0 went breadth-first through the folder of
+every object on its way, so its limit of 5 s ended after 34 folders. In a
+package with 10 BDEFs and 20 classes it did not find the behavior pool.
+The search of 4.6 finds it after 9 folders in a package of any size, 6 of
+them the walk down, and needs 3 more for every other package that it has
+to try.
 
 ### End-to-end test of the VS Code client
 
