@@ -1,4 +1,12 @@
-import type { BdefDocument, Entity, ImplementationType, Name, ParseIssue, SaveOption } from "./ast";
+import type {
+  BdefDocument,
+  Entity,
+  Extension,
+  ImplementationType,
+  Name,
+  ParseIssue,
+  SaveOption,
+} from "./ast";
 import { parseElement } from "./elements";
 import { lex, type Token } from "./lexer";
 import { Cursor, lower, readStatements, startsEntity, toName, type Statement } from "./statements";
@@ -48,6 +56,9 @@ function applyHeader(statement: Statement, document: BdefDocument): void {
   const words = statement.head.map(lower);
   if (document.implementationType === "unknown") {
     document.implementationType = IMPLEMENTATION_TYPES.find((type) => words.includes(type)) ?? "unknown";
+    if (document.implementationType === "extension") {
+      document.extension = extensionOf(statement);
+    }
   }
   const classAt = words.findIndex(
     (word, at) => word === "implementation" && words[at + 1] === "in" && words[at + 2] === "class",
@@ -74,6 +85,20 @@ function applyHeader(statement: Statement, document: BdefDocument): void {
   }
 }
 
+/** Reads `extension using interface <name>`, `extension for projection` and `extension for abstract`. */
+function extensionOf({ head }: Statement): Extension {
+  const cursor = new Cursor(head);
+  cursor.accept("extension");
+  if (cursor.accept("for", "projection")) {
+    return { of: "projection" };
+  }
+  if (cursor.accept("for", "abstract")) {
+    return { of: "abstract" };
+  }
+  const name = cursor.accept("using", "interface") ? cursor.word() : undefined;
+  return name ? { interface: name } : {};
+}
+
 /** Reads `with additional save` or `with unmanaged save` at the given word. */
 function saveOptionAt(words: string[], at: number): SaveOption | undefined {
   const option = words[at + 1];
@@ -93,6 +118,7 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
   }
   const entity: Entity = {
     name,
+    extends: lower(statement.head[0]) === "extend",
     authorizationMaster: [],
     characteristics: [],
     elements: [],
@@ -100,12 +126,12 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
   };
   // Set at each word of the header: where the characteristic that is being read begins.
   let first: Token | undefined;
-  const note = (text: string, value?: Name, names?: "table"): void => {
+  const note = (text: string, value?: Name, type?: "TABL" | "DDLS"): void => {
     const start = first?.range.start ?? name.range.start;
     entity.characteristics.push({
       text: value ? `${text} ${value.text}` : text,
       range: value?.range ?? { start, end: cursor.previous()?.range.end ?? start },
-      ...(value && names === "table" ? { table: value.text } : {}),
+      ...(value && type ? { object: { type, name: value.text } } : {}),
     });
   };
   while ((first = cursor.peek())) {
@@ -118,14 +144,17 @@ function parseEntity(statement: Statement, issues: ParseIssue[]): Entity | undef
     }
     if (cursor.accept("alias")) {
       assign(entity, "alias", cursor.word());
+    } else if (cursor.accept("using")) {
+      // A new entity of an extension: the view that stands for it in the interface.
+      note("interface view", cursor.word(), "DDLS");
     } else if (cursor.accept("implementation", "in", "class")) {
       assign(entity, "implementationClass", cursor.word());
     } else if (cursor.accept("persistent", "table")) {
       assign(entity, "persistentTable", cursor.word());
-      note("persistent table", entity.persistentTable, "table");
+      note("persistent table", entity.persistentTable, "TABL");
     } else if (cursor.accept("draft", "table")) {
       assign(entity, "draftTable", cursor.word());
-      note("draft table", entity.draftTable, "table");
+      note("draft table", entity.draftTable, "TABL");
     } else if (cursor.accept("authorization", "master")) {
       entity.authorizationMaster = [...cursor.attributes().keys()];
       note(`authorization master (${entity.authorizationMaster.join(", ")})`);

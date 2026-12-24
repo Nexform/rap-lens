@@ -1,0 +1,43 @@
+extension using interface Z_I_RL_TRAVEL
+implementation in class z_bp_x_rl_travel unique;
+
+extend behavior for Travel
+{
+  field ( readonly ) ZZRating;
+
+  action ( features : instance ) zzRate result [1] $self;
+  determination zzSetRegion on modify { field CurrencyCode; }
+  validation zzCheckRegion on save { create; field ZZRegion; }
+
+  event zzRated;
+  managed event zzRatedNotification on zzRated parameter Z_A_RL_RATED;
+
+  association ZZ_Note { create; with draft; }
+
+  extend draft determine action Prepare
+  {
+    validation zzCheckRegion;
+    validation Note~zzCheckText;
+  }
+
+  extend mapping for z_rl_travel corresponding
+  {
+    ZZRegion = zz_region;
+  }
+}
+
+define behavior for Z_R_RL_TRAVELNOTE alias Note using Z_I_RL_TRAVELNOTE
+persistent table z_rl_note
+draft table z_rl_note_d
+lock dependent
+authorization dependent
+{
+  update;
+  delete;
+
+  field ( readonly ) TravelUUID;
+
+  validation zzCheckText on save { create; field Text; }
+
+  association _Travel { with draft; }
+}

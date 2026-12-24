@@ -19,8 +19,8 @@ interface Context {
   /** `internal`, `static` and the other words that can precede an element keyword. */
   modifiers: Set<string>;
   block: Statement[];
-  /** What every element carries: its range and the group around it. */
-  base: { range: Range; group?: Group };
+  /** What every element carries: its range, the group around it, and whether it extends another. */
+  base: { range: Range; group?: Group; extend?: true };
 }
 
 /**
@@ -32,7 +32,7 @@ interface Context {
 type ElementParser = (context: Context) => Element[] | undefined;
 
 const UNREADABLE: Element[] = [];
-const MODIFIERS = new Set(["internal", "static", "factory", "repeatable", "default"]);
+const MODIFIERS = new Set(["internal", "static", "factory", "repeatable", "default", "extend"]);
 const USE_TARGETS = ["create", "update", "delete", "action", "function", "association", "event"] as const;
 
 /** Tried in this order: `draft determine action` before `draft action`, both before `determine action`. */
@@ -56,7 +56,11 @@ export function parseElement(statement: Statement, group: Group | undefined): El
   const cursor = new Cursor(statement.head);
   const modifiers = readModifiers(cursor);
   const block = statement.block ?? [];
-  const base = { range: statement.range, ...(group ? { group } : {}) };
+  const base: Context["base"] = {
+    range: statement.range,
+    ...(group ? { group } : {}),
+    ...(modifiers.has("extend") ? { extend: true } : {}),
+  };
   if (cursor.accept("group")) {
     const name = cursor.word();
     const implementationClass = cursor.accept("implementation", "in", "class") ? cursor.word() : undefined;
@@ -217,8 +221,11 @@ function event({ cursor, base }: Context): Element[] | undefined {
     return undefined;
   }
   const name = cursor.word();
+  const on = cursor.accept("on") ? cursor.word() : undefined;
   const parameter = cursor.accept("parameter") ? cursor.word() : undefined;
-  return name ? [{ kind: "event", name, managed, ...(parameter ? { parameter } : {}), ...base }] : UNREADABLE;
+  return name
+    ? [{ kind: "event", name, managed, ...(on ? { on } : {}), ...(parameter ? { parameter } : {}), ...base }]
+    : UNREADABLE;
 }
 
 function association({ cursor, block, base }: Context): Element[] | undefined {

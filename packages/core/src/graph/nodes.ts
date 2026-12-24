@@ -1,11 +1,11 @@
 import type { HandlerMethod } from "../abap/pool";
 import type { Element, Entity, Triggers, Use } from "../bdef/ast";
 import { isNamed, type BusinessObject, type Named } from "../model";
-import { baseElementOf, type Exposable } from "./projection";
+import { baseElementOf, extendedElementOf, type Exposable } from "./projection";
 import type { FlowHandler, FlowLane, FlowNode, FlowNodeKind } from "./types";
 
 /** Boolean properties of elements that are shown as a badge of the same name. */
-const FLAGS = ["internal", "static", "factory", "repeatable", "precheck", "optimized"];
+const FLAGS = ["extend", "internal", "static", "factory", "repeatable", "precheck", "optimized"];
 /** The names of the draft actions are fixed, so a projection can be read without its base. */
 const DRAFT_ACTIONS = ["edit", "activate", "discard", "resume"];
 
@@ -29,7 +29,7 @@ export function toHandler(handler: HandlerMethod): FlowHandler {
   };
 }
 
-/** Projections and interfaces: the base BDEF and the base entity of the entity, as far as they are known. */
+/** The base BDEF and the base entity of an entity, as far as it has one and it is known. */
 export interface BaseContext {
   uri: string;
   entity: Entity | undefined;
@@ -51,6 +51,8 @@ export function nodeOf(
     (element.kind === "use" && element.augment);
   const state = bo.poolFor(entity, element).state;
   const exposed = element.kind === "use" && base.entity ? baseElementOf(base.entity, element) : undefined;
+  const extended = element.extend && base.entity ? extendedElementOf(base.entity, element) : undefined;
+  const inBase = exposed ?? extended;
   const kind = element.kind === "use" ? kindOfUse(element, exposed) : kindOf(element);
   return {
     id,
@@ -58,12 +60,13 @@ export function nodeOf(
     name: element.name.text,
     lane: laneOf(element, kind),
     triggers: "triggers" in element ? describeTriggers(element.triggers) : [],
-    badges: [...new Set([...badgesOf(element), ...(exposed ? badgesOf(exposed) : [])])],
+    badges: [...new Set([...badgesOf(element), ...(inBase ? badgesOf(inBase) : [])])],
     location: { uri: bo.source.uri, range: element.name.range },
-    ...(exposed ? { base: { uri: base.uri, range: exposed.name.range } } : {}),
+    ...(inBase ? { base: { uri: base.uri, range: inBase.name.range } } : {}),
     handlerState: handler ? "found" : !expected ? "none" : state === "resolved" ? "missing" : "unknown",
     ...(handler ? { handler: toHandler(handler) } : {}),
-    ...(element.kind === "event"
+    // A managed event is raised by the framework, together with the event it is declared on.
+    ...(element.kind === "event" && !element.on
       ? {
           raisedIn: bo.raisesOf(entity, element).map((raise) => ({
             className: raise.className,
@@ -155,6 +158,7 @@ function badgesOf(element: Named): string[] {
   if (element.kind === "event") {
     badges.push(
       ...(element.managed ? ["managed"] : []),
+      ...(element.on ? [`on ${element.on.text}`] : []),
       ...(element.parameter ? [`parameter ${element.parameter.text}`] : []),
     );
   }

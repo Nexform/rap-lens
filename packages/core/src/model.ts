@@ -14,12 +14,11 @@ import type {
   Element,
   Entity,
   ExecutionRef,
-  ImplementationType,
   Name,
   Validation,
 } from "./bdef/ast";
 import { parseBdef } from "./bdef/parser";
-import type { SourceFile, SourceLookup } from "./source";
+import type { LookupType, SourceFile, SourceLookup } from "./source";
 import type { Range } from "./text";
 
 /**
@@ -53,17 +52,18 @@ export interface BehaviorMethod {
 }
 
 /**
- * Projection and interface BDEFs: the business object behind them, as far as
- * its sources are available. An interface is defined on projection views too.
+ * What a BDEF is based on, as far as its sources are available: the business
+ * object behind a projection or an interface, or the one that an extension
+ * adds to.
  */
-export interface ProjectionBase {
-  /** False if the projection view of the root entity is not available: the base is then unknown. */
-  viewFound: boolean;
-  /** Name of the base BDEF, from `as projection on` in the projection view of the root entity. */
+export interface BaseObject {
+  /** Name of the base BDEF, once the way to it is known. */
   name?: string;
   source?: SourceFile;
   document?: BdefDocument;
-  /** The base entity of a projection entity; undefined if its projection view or the base BDEF is missing. */
+  /** The first object on the way to the base BDEF that is not available. */
+  missing?: { type: LookupType; name: string };
+  /** The base entity of an entity; undefined for a new entity of an extension, and if a source is missing. */
   entityOf(entity: Entity): Entity | undefined;
 }
 
@@ -81,12 +81,11 @@ export interface BusinessObject {
   entityOf(eml: EmlPart): Entity | undefined;
   /** The `RAISE ENTITY EVENT` statements for an event, in any implementation class of the BDEF. */
   raisesOf(entity: Entity, event: BusinessEvent): EventRaise[];
-  /** Set for projection and interface BDEFs only. */
-  base?: ProjectionBase;
+  /** With draft, or for an extension: what it extends has a draft. */
+  draft: boolean;
+  /** Set for projections, interfaces and extensions only. */
+  base?: BaseObject;
 }
-
-/** BDEFs that declare no behavior of their own and expose with `use` what their base has. */
-const EXPOSING: readonly ImplementationType[] = ["projection", "interface"];
 
 /** Kinds of handlers that belong to an entity as a whole, in the order they are listed. */
 const ENTITY_HANDLERS: readonly HandlerMethod["kind"][] = [
@@ -182,30 +181,76 @@ function targetOf(element: Element): Pick<HandlerTarget, "kind" | "name"> | unde
 
 const PROJECTION_ON = /\bas\s+projection\s+on\s+([\w/]+)/i;
 
+/** Finds what the BDEF is based on; undefined for a BDEF that stands on its own. */
+function resolveBase(document: BdefDocument, lookup: SourceLookup): BaseObject | undefined {
+  switch (document.implementationType) {
+    case "projection":
+    case "interface":
+      return behindViews(document, lookup);
+    case "extension":
+      return extended(document, lookup);
+    default:
+      return undefined;
+  }
+}
+
 /** Follows `as projection on` in the projection views to the base BDEF and its entities. */
-function resolveBase(document: BdefDocument, lookup: SourceLookup): ProjectionBase {
+function behindViews({ entities }: BdefDocument, lookup: SourceLookup): BaseObject {
   // A data definition names its base; other sources of the same name, such as metadata extensions, do not.
-  const baseOf = (entity: Entity | undefined): string | undefined =>
-    entity &&
+  const behind = (entity: Entity): string | undefined =>
     lookup("DDLS", entity.name.text.toLowerCase())
       .map((view) => PROJECTION_ON.exec(view.text)?.[1])
-      .find((name) => name !== undefined);
-  const name = baseOf(document.entities[0]);
-  const source = name === undefined ? undefined : lookup("BDEF", name.toLowerCase())[0];
-  const base = source && parseBdef(source.text);
+      .find((target) => target !== undefined);
+  const [root] = entities;
+  const name = root && behind(root);
+  if (name === undefined) {
+    return {
+      ...(root ? { missing: { type: "DDLS", name: root.name.text } } : {}),
+      entityOf: () => undefined,
+    };
+  }
+  const [source] = lookup("BDEF", name.toLowerCase());
+  if (!source) {
+    return { name, missing: { type: "BDEF", name }, entityOf: () => undefined };
+  }
+  const document = parseBdef(source.text);
   return {
-    viewFound: name !== undefined,
-    ...(name ? { name } : {}),
-    ...(source && base ? { source, document: base } : {}),
+    name,
+    source,
+    document,
     entityOf(entity) {
-      const target = base && baseOf(entity);
-      return target ? base.entities.find((candidate) => sameName(candidate.name.text, target)) : undefined;
+      const target = behind(entity);
+      return target
+        ? document.entities.find((candidate) => sameName(candidate.name.text, target))
+        : undefined;
     },
+  };
+}
+
+/** Follows `using interface` to the interface BDEF, and from there to the BDEF that is extended. */
+function extended({ extension }: BdefDocument, lookup: SourceLookup): BaseObject {
+  const name = extension?.interface?.text;
+  if (name === undefined) {
+    // The source of the extension does not name what it extends.
+    return { entityOf: () => undefined };
+  }
+  const [source] = lookup("BDEF", name.toLowerCase());
+  if (!source) {
+    return { missing: { type: "BDEF", name }, entityOf: () => undefined };
+  }
+  const base = behindViews(parseBdef(source.text), lookup);
+  return {
+    ...base,
+    entityOf: (entity) =>
+      entity.extends
+        ? base.document?.entities.find((candidate) => refersTo(candidate, entity.name.text))
+        : undefined,
   };
 }
 
 export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): BusinessObject {
   const document = parseBdef(source.text);
+  const base = resolveBase(document, lookup);
   const pools = new Map<string, EntityPool>();
 
   const poolOf = (className: string | undefined): EntityPool => {
@@ -289,29 +334,37 @@ export function buildBusinessObject(source: SourceFile, lookup: SourceLookup): B
   };
   let methods: BehaviorMethod[] | undefined;
 
+  /** EML and `RAISE ENTITY EVENT` name the BO by its root entity, in an extension by the interface it uses. */
+  const isOwnRoot = (name: string): boolean => {
+    const [root] = document.entities;
+    const used = document.extension?.interface;
+    return (root !== undefined && refersTo(root, name)) || (used !== undefined && sameName(used.text, name));
+  };
+  // An extension does not say whether what it extends has a draft. Only a draft has a Prepare to extend.
+  const extendsDraft =
+    base?.document?.draft === true || document.entities.some((entity) => pick(entity, "prepare").length > 0);
+
   return {
     source,
     document,
-    ...(EXPOSING.includes(document.implementationType) ? { base: resolveBase(document, lookup) } : {}),
+    draft: document.draft || (document.extension !== undefined && extendsDraft),
+    ...(base ? { base } : {}),
     poolFor,
     handlerFor,
     entityHandlersFor,
     methods: () => (methods ??= readMethods()),
-    entityOf({ root, entity: name }) {
-      const own = document.entities[0];
-      return name !== undefined && own && (root === undefined || sameName(root, own.name.text))
+    entityOf: ({ root, entity: name }) =>
+      name !== undefined && (root === undefined || isOwnRoot(root))
         ? document.entities.find((entity) => refersTo(entity, name))
-        : undefined;
-    },
+        : undefined,
     raisesOf(entity, event) {
-      // The statement names the entity of the event; the root is accepted as well.
-      const root = document.entities[0];
       return [...implementationClasses(document).keys()]
         .flatMap((className) => poolOf(className).eventRaises)
         .filter(
           (raise) =>
             sameName(raise.event, event.name.text) &&
-            (refersTo(entity, raise.entity) || (root !== undefined && refersTo(root, raise.entity))),
+            // The statement names the entity of the event; the root is accepted as well.
+            (refersTo(entity, raise.entity) || isOwnRoot(raise.entity)),
         );
     },
   };

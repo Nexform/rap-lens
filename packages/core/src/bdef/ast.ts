@@ -51,6 +51,8 @@ export interface Group {
 interface ElementBase {
   range: Range;
   group?: Group;
+  /** `extend ...` in an extension: adds to an element that the extended BDEF declares. */
+  extend?: true;
 }
 
 export interface Operation extends ElementBase {
@@ -170,6 +172,8 @@ export interface BusinessEvent extends ElementBase {
   name: Name;
   /** `managed event`. */
   managed: boolean;
+  /** `managed event Notified on Created`: the framework raises it with that event. */
+  on?: Name;
   parameter?: Name;
 }
 
@@ -219,12 +223,15 @@ export interface Characteristic {
    * object. Without a name: the keywords.
    */
   range: Range;
-  /** The database table it names, if it names one. */
-  table?: string;
+  /** The object it names, if it names one: a database table or a data definition. */
+  object?: { type: "TABL" | "DDLS"; name: string };
 }
 
 export interface Entity {
+  /** The CDS entity; for `extend behavior for`, what the extended BDEF calls it: its alias, or its name. */
   name: Name;
+  /** `extend behavior for`: an entity of the extended BDEF that an extension adds to. */
+  extends: boolean;
   alias?: Name;
   implementationClass?: Name;
   persistentTable?: Name;
@@ -238,8 +245,18 @@ export interface Entity {
   range: Range;
 }
 
+/** What the header of an extension says about the BDEF that it extends. */
+export interface Extension {
+  /** `using interface <name>`: the interface BDEF through which the extension uses its business object. */
+  interface?: Name;
+  /** `for projection` or `for abstract`. Without it, a BDEF that declares behavior itself is extended. */
+  of?: "projection" | "abstract";
+}
+
 export interface BdefDocument {
   implementationType: ImplementationType;
+  /** Set for extensions only. */
+  extension?: Extension;
   /** `implementation in class` from the header. */
   implementationClass?: Name;
   /** Save option from the header; it applies to every entity that names none. */

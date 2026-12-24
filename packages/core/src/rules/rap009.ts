@@ -16,10 +16,13 @@ export const rap009: Rule = {
       reactive(entity).flatMap((element) => {
         const { fields: triggers, update } = element.triggers;
         const handler = triggers.length > 0 && !update && bo.handlerFor(entity, element);
-        if (!handler) {
+        // The BDEF that declares the entity says which of its fields a user can change.
+        const declared = entity.extends ? bo.base?.entityOf(entity) : entity;
+        if (!handler || !declared) {
           return [];
         }
-        const missing = fieldsUsed(bo, entity, handler).filter(
+        const readonly = [entity, declared].flatMap((owner) => fieldsWith(owner, /^(?:readonly|numbering)/));
+        const missing = fieldsUsed(bo, entity, handler, readonly).filter(
           (field) => !triggers.some((trigger) => sameName(trigger.text, field)),
         );
         return missing.length > 0
@@ -38,15 +41,17 @@ export const rap009: Rule = {
 };
 
 /** Fields of the entity that the handler reads with EML and works with, and that a user can change. */
-function fieldsUsed(bo: BusinessObject, entity: Entity, { reads, modifies, body }: HandlerMethod): string[] {
+function fieldsUsed(
+  bo: BusinessObject,
+  entity: Entity,
+  { reads, modifies, body }: HandlerMethod,
+  readonly: string[],
+): string[] {
   const read = reads
     .filter((part) => part.association === undefined && bo.entityOf(part) === entity)
     .flatMap((part) => part.fields);
-  const own = [
-    ...fieldsWith(entity, /^(?:readonly|numbering)/),
-    // A field that the handler fills itself, such as a default, does not have to call it again.
-    ...modifies.flatMap((part) => part.fields),
-  ];
+  // A field that the handler fills itself, such as a default, does not have to call it again.
+  const own = [...readonly, ...modifies.flatMap((part) => part.fields)];
   const code = body
     .map((statement) => statement.code)
     .filter((statement) => !MESSAGE.test(statement))

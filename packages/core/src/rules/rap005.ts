@@ -28,10 +28,14 @@ export const rap005: Rule = {
   title: "Handler reads data of its own business object with SELECT",
   severity: "warning",
   check(bo) {
-    if (bo.document.implementationType !== "managed") {
+    // An extension adds to the entities of another BDEF, which also declares their keys.
+    const declaring = bo.document.extension ? bo.base?.document : bo.document;
+    if (declaring?.implementationType !== "managed") {
       return [];
     }
-    const managedKeys = bo.document.entities.flatMap((entity) => fieldsWith(entity, /^numbering/));
+    const managedKeys = [declaring, bo.document]
+      .flatMap(({ entities }) => entities)
+      .flatMap((entity) => fieldsWith(entity, /^numbering/));
     return bo
       .methods()
       .filter(needsCurrentState)
@@ -84,11 +88,14 @@ function selectsItsRows({ code }: BodyStatement, managedKeys: string[]): boolean
   return /^SELECT\b/i.test(code) && isByRow && !BEYOND_EML.test(code);
 }
 
-/** The entity whose view, persistent table or draft table has this name. */
+/** The entity whose view, persistent table or draft table has this name; an extended entity has those of its base. */
 const entityBehind = (bo: BusinessObject, source: string): Entity | undefined =>
-  bo.document.entities.find(({ name, persistentTable, draftTable }) =>
-    [name, persistentTable, draftTable].some((own) => own !== undefined && sameName(own.text, source)),
-  );
+  bo.document.entities.find((entity) => {
+    const declared = entity.extends ? bo.base?.entityOf(entity) : entity;
+    return [declared?.name, declared?.persistentTable, declared?.draftTable].some(
+      (own) => own !== undefined && sameName(own.text, source),
+    );
+  });
 
 /** The BDEF does not name the target of an association, so it may be any of the other entities. */
 function mayRead(bo: BusinessObject, read: EmlRead, entity: Entity): boolean {

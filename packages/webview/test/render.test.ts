@@ -584,6 +584,77 @@ define behavior for Z_X_ITEM alias Item with unmanaged save
     );
   });
 
+  it("maps an extension: only what it adds, and what it extends", () => {
+    const extension = fixture("extension/z_x_rl_travel.bdef.asbdef");
+    const locals = fixture("extension/z_bp_x_rl_travel.clas.locals_imp.abap");
+    const released = fixture("interface/z_i_rl_travel.bdef.asbdef");
+    const view = fixture("interface/z_i_rl_travel.ddls.asddls");
+    renderFlowMap(
+      root,
+      analyze(extension, (type, name) =>
+        type === "CLAS"
+          ? [locals]
+          : type === "DDLS"
+            ? [view]
+            : name === "z_i_rl_travel"
+              ? [released]
+              : [bdef],
+      ),
+      post,
+    );
+    expect([...root.querySelectorAll(".top > .chip")].map((chip) => chip.textContent)).toEqual([
+      "extension",
+      "draft",
+    ]);
+    const [travel, note] = [...root.querySelectorAll<HTMLElement>(".entity")];
+    const groups = (entity: HTMLElement | undefined) =>
+      [...(entity?.querySelectorAll(".lane h4") ?? [])].map((title) => title.textContent);
+    // The entity belongs to the base: its other operations and steps are not said to be missing.
+    expect(travel?.querySelector(".base")?.textContent).toBe("ExtendsZ_R_RL_TRAVEL");
+    expect(travel?.querySelector(".characteristics")).toBeNull();
+    expect(groups(travel)).toEqual([
+      "Operations",
+      "Actions and functions",
+      "Determinations on modify",
+      "Prepare",
+      "Check before save: validations",
+      "Save",
+    ]);
+    expect(travel?.textContent).not.toContain("Managed save");
+    expect(travel?.textContent).not.toContain("None");
+    // A new entity is declared here, so it is shown in full.
+    expect(note?.querySelector(".base")).toBeNull();
+    expect(groups(note).slice(-3)).toEqual([
+      "1. Finalize: determinations on save",
+      "2. Check before save: validations",
+      "3. Save",
+    ]);
+    expect(note?.textContent).toContain("Managed save");
+    expect(note?.textContent).toContain("Draft actions and Prepare are declared on Travel.");
+  });
+
+  it("says why it is not known what an extension extends", () => {
+    const show = (text: string) => {
+      renderFlowMap(
+        root,
+        analyze({ uri: "z_x.bdef.asbdef", text }, () => []),
+        post,
+      );
+      return root.querySelector(".entity")?.textContent;
+    };
+    expect(show("extension using interface Z_I_X;\nextend behavior for X { event Done; }")).toContain(
+      "Open the behavior definition Z_I_X to find what is extended.",
+    );
+    expect(show("extension;\nextend behavior for X { extend mapping for z_x { A = a; } }")).toContain(
+      "The source does not name the behavior definition that it extends." +
+        "The extension adds nothing here that runs.",
+    );
+    const projection = show("extension for projection;\nextend behavior for X { use action accept; }");
+    expect(root.querySelector(".top > .chip")?.textContent).toBe("extension for projection");
+    expect(projection).toContain("The save sequence runs in the base business object.");
+    expect(root.querySelectorAll(".lane")).toHaveLength(1);
+  });
+
   it("says what to open when the base of a projection is not known", () => {
     const projection = fixture("projection/z_c_rl_travel.bdef.asbdef");
     const view = fixture("projection/z_c_rl_travel.ddls.asddls");

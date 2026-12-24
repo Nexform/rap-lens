@@ -205,3 +205,78 @@ ENDCLASS.`;
     expect(analyze({ uri: "z_c_x.bdef.asbdef", text: source }, () => []).findings).toEqual([]);
   });
 });
+
+describe("rules on an extension", () => {
+  const read = (path: string) => ({
+    uri: path,
+    text: readFileSync(new URL(path, fixtures), "utf8"),
+  });
+  const bdef = read("extension/z_x_rl_travel.bdef.asbdef");
+  const pool = read("extension/z_bp_x_rl_travel.clas.locals_imp.abap");
+  const base: Record<string, typeof bdef> = {
+    "BDEF:z_i_rl_travel": read("interface/z_i_rl_travel.bdef.asbdef"),
+    "DDLS:z_i_rl_travel": read("interface/z_i_rl_travel.ddls.asddls"),
+    "BDEF:z_r_rl_travel": read("travel/z_r_rl_travel.bdef.asbdef"),
+  };
+  const check = (change: { bdef?: [string, string]; pool?: [string, string] }, withBase = true) => {
+    const changed = ({ uri, text }: typeof bdef, edit: [string, string] = ["", ""]) => {
+      expect(text).toContain(edit[0]);
+      return { uri, text: text.replace(...edit) };
+    };
+    return analyze(changed(bdef, change.bdef), (type, name) => {
+      const source = type === "CLAS" ? changed(pool, change.pool) : base[`${type}:${name}`];
+      return source && (withBase || type === "CLAS") ? [source] : [];
+    }).findings.map(({ ruleId, message }) => `${ruleId} ${message}`);
+  };
+
+  it("report what the extension adds", () => {
+    expect(check({})).toEqual([]);
+    expect(check({ bdef: ["    validation zzCheckRegion;\n", ""] })).toEqual([
+      expect.stringMatching(/^RAP001 Validation zzCheckRegion is not listed/),
+    ]);
+    expect(check({ pool: ["z_i_rl_travel IN LOCAL MODE", "z_i_rl_travel"] })).toEqual([
+      expect.stringMatching(/^RAP006 EML MODIFY/),
+    ]);
+    expect(check({ pool: ["%action-zzRate", "%action-other"] })).toEqual([
+      expect.stringMatching(/^RAP011 Action zzRate/),
+    ]);
+  });
+
+  it("know the fields and tables of the entity that is extended", () => {
+    // EndDate can change, TravelID cannot: only the BDEF that is extended says so.
+    const dependsOnEndDate: [string, string] = [
+      "FIELDS ( ZZRegion TravelID )",
+      "FIELDS ( ZZRegion EndDate )",
+    ];
+    const usesEndDate = pool.text.replace("travel-TravelID IS", "travel-EndDate IS");
+    expect(usesEndDate).not.toBe(pool.text);
+    const findings = (withBase: boolean) =>
+      analyze(bdef, (type, name) => {
+        const source =
+          type === "CLAS"
+            ? { ...pool, text: usesEndDate.replace(...dependsOnEndDate) }
+            : base[`${type}:${name}`];
+        return source && (withBase || type === "CLAS") ? [source] : [];
+      }).findings.map(({ ruleId, message }) => `${ruleId} ${message}`);
+    expect(findings(true)).toEqual([
+      expect.stringMatching(/^RAP009 .* zzCheckRegion also depends on EndDate/),
+    ]);
+    expect(findings(false)).toEqual([]);
+
+    const select = `METHOD setregion.
+    SELECT region FROM z_rl_travel FOR ALL ENTRIES IN @keys WHERE travel_uuid = @keys-TravelUUID INTO TABLE @DATA(old).`;
+    expect(check({ pool: ["METHOD setregion.", select] })).toEqual([
+      expect.stringMatching(/^RAP005 SELECT from Z_RL_TRAVEL in setregion/),
+    ]);
+    expect(check({ pool: ["METHOD setregion.", select] }, false)).toEqual([]);
+  });
+
+  it("do not run on an extension of a projection", () => {
+    const text =
+      "extension for projection implementation in class z_x unique;\nextend behavior for X { validation v on save { create; } }";
+    const { findings } = analyze({ uri: "z_x.bdef.asbdef", text }, () => [
+      { uri: "z_x", text: "CLASS lhc_x DEFINITION INHERITING FROM cl_abap_behavior_handler. ENDCLASS." },
+    ]);
+    expect(findings).toEqual([]);
+  });
+});

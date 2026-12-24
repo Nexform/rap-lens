@@ -292,6 +292,29 @@ describe("language server", () => {
     });
   });
 
+  it("reads its way from an extension to what it extends", async () => {
+    // A project of its own, so that nothing on the way is open.
+    const uri = "semanticfs:/S01_100_user_en/.adt/wbobj2/bo/bdef/z_x_rl_travel/z_x_rl_travel.asbdef";
+    const sources: Record<string, string> = {
+      "CLAS:z_bp_x_rl_travel": "../extension/z_bp_x_rl_travel.clas.locals_imp.abap",
+      "BDEF:z_i_rl_travel": "../interface/z_i_rl_travel.bdef.asbdef",
+      "DDLS:z_i_rl_travel": "../interface/z_i_rl_travel.ddls.asddls",
+      "BDEF:z_r_rl_travel": "z_r_rl_travel.bdef.asbdef",
+    };
+    answer = ({ type, name }) => {
+      const path = sources[`${type}:${name.toLowerCase()}`];
+      return path ? [{ uri: `adt://${type}/${name}`, text: fixture(path) }] : [];
+    };
+    const published = diagnosticsFor(uri);
+    await open(uri, "bdef", fixture("../extension/z_x_rl_travel.bdef.asbdef"));
+    await published;
+    const result = await client.sendRequest<FlowMapResult | null>(FLOW_MAP, { uri });
+    expect(result?.graph.extension).toEqual({ interface: "Z_I_RL_TRAVEL" });
+    expect(result?.graph.entities[0]?.base?.name).toBe("Z_R_RL_TRAVEL");
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    answer = () => [];
+  });
+
   it("clears diagnostics when the BDEF is closed and answers null for unknown documents", async () => {
     const pool = diagnosticsFor(POOL_URI);
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: BDEF_URI } });

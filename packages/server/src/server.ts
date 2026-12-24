@@ -34,8 +34,12 @@ import {
 const DEBOUNCE_MS = 200;
 /** A client can read from a remote system, several objects one after the other. */
 const READ_OBJECT_TIMEOUT_MS = 20000;
-/** An analysis can learn of further objects from the ones it reads: a projection view names the base BDEF. */
-const MAX_LOOKUP_ROUNDS = 3;
+/**
+ * An analysis can learn of further objects from the ones it reads: a
+ * projection view names the base BDEF. The longest way is that of an
+ * extension: its interface, the view of the interface, the BDEF behind it.
+ */
+const MAX_LOOKUP_ROUNDS = 4;
 const LOOKUP_TYPES: readonly LookupType[] = ["CLAS", "DDLS", "BDEF"];
 const keyOf = (type: LookupType, name: string): string => `${type}:${name.toLowerCase()}`;
 const isSourceFile = (value: unknown): value is SourceFile =>
