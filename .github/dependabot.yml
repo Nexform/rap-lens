@@ -14,6 +14,11 @@ updates:
           - "@abaplint/*"
     ignore:
       - dependency-name: "@types/vscode"
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint 8 does not accept TypeScript 7: remove this entry when it does.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: maven
     directory: /clients/eclipse
     schedule:
