@@ -13,6 +13,6 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@abaplint/core": "^2.120.146"
+    "@abaplint/core": "^2.120.149"
   }
 }
