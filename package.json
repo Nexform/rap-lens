@@ -28,7 +28,7 @@
     "stage:vscode": "node scripts/stage.mjs vscode"
   },
   "devDependencies": {
-    "@eslint/js": "^9.0.0",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.0.0",
     "@vscode/test-electron": "^4.0.0",
     "esbuild": "^0.28.2",
