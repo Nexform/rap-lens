@@ -50,7 +50,7 @@ let client: LanguageClient | undefined;
 
 /** Activated after startup; the server starts with the first BDEF that opens, as in Eclipse. */
 export function activate(context: vscode.ExtensionContext): void {
-  const output = vscode.window.createOutputChannel("RAP Lens");
+  const output = vscode.window.createOutputChannel("RAP Lens", { log: true });
   // One finder for sources and links, so that both use the same folder listings.
   const finder = new ObjectFinder(workspaceTree(output));
   const flowMap = new FlowMapPanel(context.extensionUri, {
@@ -95,7 +95,7 @@ function isBehaviorDefinition(document: vscode.TextDocument): boolean {
 
 function createClient(
   context: vscode.ExtensionContext,
-  output: vscode.OutputChannel,
+  output: vscode.LogOutputChannel,
   finder: ObjectFinder<vscode.Uri>,
   flowMap: FlowMapPanel,
 ): LanguageClient {
