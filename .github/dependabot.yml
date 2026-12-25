@@ -12,6 +12,16 @@ updates:
       abaplint:
         patterns:
           - "@abaplint/*"
+      eslint:
+        patterns:
+          - "eslint"
+          - "@eslint/*"
+          - "typescript-eslint"
+      language-server:
+        patterns:
+          - "vscode-languageclient"
+          - "vscode-languageserver"
+          - "vscode-languageserver-*"
     ignore:
       - dependency-name: "@types/vscode"
       - dependency-name: "@types/node"
