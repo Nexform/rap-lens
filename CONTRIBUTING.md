@@ -12,7 +12,8 @@ or a public SAP sample and name its license.
 
 ## Setup
 
-Node.js 22 or later; for the Eclipse client also Java 21 and Maven.
+Node.js 22 or later, for the end-to-end tests in VS Code 24.5 or later; for
+the Eclipse client also Java 21 and Maven.
 
 ```
 npm ci

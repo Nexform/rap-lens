@@ -53,7 +53,7 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - uses: actions/setup-java@v6
         with:
@@ -266,7 +266,7 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       # vsce and ovsx at the versions of the lockfile. No install scripts run in a job that can get an
       # OIDC token.
