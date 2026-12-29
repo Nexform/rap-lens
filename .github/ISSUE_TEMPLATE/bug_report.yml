@@ -19,6 +19,8 @@ body:
       label: Where
       options:
         - Eclipse with ADT
+        - VS Code with ADT
+        - GitHub Action
         - Command line
     validations:
       required: true
@@ -26,7 +28,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Eclipse release, ADT version and Java version, or the Node.js version for the command line.
+      description: The release of Eclipse or VS Code, the ADT version and, for Eclipse, the Java version. For the command line, the Node.js version.
       placeholder: "Eclipse 2026-12, ADT 3.62.1, Java 25"
   - type: textarea
     id: what
@@ -43,5 +45,6 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: Entries of the Eclipse error log that start with "RAP Lens"
+      label: Log
+      description: "Without system names. Eclipse: the entries of the Error Log that start with RAP Lens. VS Code: View > Output, channel RAP Lens. GitHub Action: the log of the step."
       render: text
