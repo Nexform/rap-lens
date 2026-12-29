@@ -1,10 +1,10 @@
 # RAP Lens architecture
 
 Status: sections 1 to 7 describe the design. Core, server, webview, CLI and
-both clients are built as described; the Eclipse client is released, the
-VS Code client is in preview. Section 8 is the host spike plan and section
-9 records its results: the Eclipse spikes (B1 to B9, C1 to C7), the VS
-Code spike (A1 to A8) and the end-to-end tests of both clients.
+both clients are built as described and released. Section 8 is the host
+spike plan and section 9 records its results: the Eclipse spikes (B1 to B9,
+C1 to C7), the VS Code spike (A1 to A8) and the end-to-end tests of both
+clients.
 
 ## 1. What RAP Lens is
 
