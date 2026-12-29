@@ -152,6 +152,24 @@ const pageTests: Tests = {
     assert.ok(tabOf(isBdef), "the link closed the behavior definition");
   },
 
+  "shows where an object is named if there is no file for it": async (system) => {
+    const { document } = await open(system.file("z_r_rl_travel.bdef.abdl"));
+    await vscode.commands.executeCommand("rapLens.showFlowMap");
+    await until("the click on the persistent table", () =>
+      inFlowMap((page) => {
+        const table = Array.from(page.querySelectorAll<HTMLElement>(".characteristic")).find((link) =>
+          link.textContent.startsWith("persistent table"),
+        );
+        table?.click();
+        return table !== undefined;
+      }),
+    );
+    await until("the name of the table in the behavior definition", () => {
+      const editor = vscode.window.activeTextEditor;
+      return isOpen(editor, document.uri) && document.getText(editor.selection) === "z_rl_travel";
+    });
+  },
+
   "follows the behavior definition in the editor": async (system) => {
     await open(system.file("z_r_rl_travel.bdef.abdl"));
     await vscode.commands.executeCommand("rapLens.showFlowMap");
