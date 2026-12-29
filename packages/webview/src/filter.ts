@@ -11,7 +11,7 @@ export interface Filter {
 
 /** What the filter can hide, and the containers that go with it when nothing in them is left. */
 const ITEMS = ".card, .entity-findings .finding, .fields tbody tr, .side-effect";
-const CONTAINERS = ".group, .entity-findings, .fields, .side-effects, .entity";
+const CONTAINERS = ".group, .lane, .entity-findings, .fields, .side-effects, .entity";
 
 /**
  * Shows only what contains every word of the filter text: in its name, its
@@ -39,14 +39,18 @@ export function createFilter(root: HTMLElement, state: ViewState): Filter {
     for (const item of items) {
       item.hidden = !matches(item);
     }
-    // Containers go from the inside out, so an entity sees which of its parts are left.
-    for (const container of [...root.querySelectorAll<HTMLElement>(CONTAINERS)].reverse()) {
-      const left = [...container.querySelectorAll<HTMLElement>(ITEMS)].some((item) => !item.hidden);
-      container.classList.toggle("is-filtered-out", words.length > 0 && !left);
+    const countOf = (all: HTMLElement[]): string =>
+      `${all.filter((item) => !item.hidden).length} of ${all.length}`;
+    for (const container of root.querySelectorAll<HTMLElement>(CONTAINERS)) {
+      const inside = [...container.querySelectorAll<HTMLElement>(ITEMS)];
+      container.classList.toggle("is-filtered-out", words.length > 0 && inside.every((item) => item.hidden));
+      const foldCount = container.querySelector(":scope > summary > .fold-count");
+      if (foldCount) {
+        foldCount.textContent = `(${words.length > 0 ? countOf(inside) : inside.length})`;
+      }
     }
     root.classList.toggle("has-no-match", items.every((item) => item.hidden) && words.length > 0);
-    count.textContent =
-      words.length > 0 ? `${cards.filter((card) => !card.hidden).length} of ${cards.length}` : "";
+    count.textContent = words.length > 0 ? countOf(cards) : "";
   };
   const set = (text: string): void => {
     state.filter = text;

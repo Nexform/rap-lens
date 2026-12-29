@@ -71,6 +71,10 @@ and both IDE clients.
 - Flow map: it says when it is reading a behavior definition and its objects,
   also on the Refresh button. Before, it asked to open a behavior definition
   until everything was read.
+- Flow map: the filter also hides the lanes in which nothing matches, and
+  says how many of the fields and side effects do. The name of the business
+  object behind a projection, an interface or an extension has the color of
+  a link.
 
 ## 0.2.0 - 2026-12-19
 
