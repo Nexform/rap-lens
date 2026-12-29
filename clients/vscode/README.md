@@ -69,7 +69,6 @@ class, a data definition, a table.
 - Report an issue at
   [github.com/Nexform/rap-lens/issues](https://github.com/Nexform/rap-lens/issues).
 
-This is a preview. Open source (MIT) by Nexform Consulting. Documentation,
-rules and issues:
+Open source (MIT) by Nexform Consulting. Documentation, rules and issues:
 [github.com/Nexform/rap-lens](https://github.com/Nexform/rap-lens). Not
 affiliated with SAP. SAP and ABAP are trademarks of SAP SE.

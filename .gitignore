@@ -5,3 +5,4 @@ target/
 clients/eclipse/plugin/server/
 clients/eclipse/plugin/web/
 clients/vscode/LICENSE
+clients/vscode/CHANGELOG.md

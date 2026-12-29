@@ -8,7 +8,6 @@
   "private": true,
   "license": "MIT",
   "icon": "images/icon.png",
-  "preview": true,
   "pricing": "Free",
   "galleryBanner": {
     "color": "#1e1f22",

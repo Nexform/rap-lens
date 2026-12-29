@@ -207,13 +207,13 @@ Notes for the listing text:
 ## 5. Visual Studio Marketplace and Open VSX listings
 
 The listing page on both is `clients/vscode/README.md`, with the icon
-`clients/vscode/images/icon.png`; its texts follow the Eclipse listing. The
-image of the README is loaded from `main` on GitHub. `package.json` marks
-the extension as a preview (`"preview": true`), turns off the questions
-of the Marketplace (`"qna": false`) in favor of the GitHub issues, and
-names the publisher `nexform-consulting`, whose name on the Marketplace is
-"Nexform Consulting"; on Open VSX the namespace has the same ID. Check per
-release that the README still matches what the release does.
+`clients/vscode/images/icon.png` and CHANGELOG.md of this repository; its
+texts follow the Eclipse listing. The image of the README is loaded from
+`main` on GitHub. `package.json` turns off the questions of the
+Marketplace (`"qna": false`) in favor of the GitHub issues, and names the
+publisher `nexform-consulting`, whose name on the Marketplace is "Nexform
+Consulting"; on Open VSX the namespace has the same ID. Check per release
+that the README still matches what the release does.
 
 ## 6. After the release
 
