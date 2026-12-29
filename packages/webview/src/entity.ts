@@ -58,7 +58,8 @@ export function entitySection(view: View, model: FlowEntity, index: number): HTM
           view,
           `sideEffects:${index}`,
           "side-effects",
-          `Side effects (${model.sideEffects.length})`,
+          "Side effects",
+          model.sideEffects.length,
           ...model.sideEffects.map((effect) =>
             link(`${effect.when} \u2192 ${effect.then}`, effect.location, "link side-effect"),
           ),
@@ -68,16 +69,18 @@ export function entitySection(view: View, model: FlowEntity, index: number): HTM
   return section;
 }
 
-/** A part of an entity that the user can fold away; the view remembers it for this behavior definition. */
+/** A list in an entity that the user can fold away; the view remembers it for this behavior definition. */
 function foldable(
   view: View,
   key: string,
   className: string,
   title: string,
+  count: number,
   ...children: Child[]
 ): HTMLDetailsElement {
   const { collapsed } = view.state;
-  const element = h("details", className, h("summary", "", title), ...children);
+  const summary = h("summary", "", `${title} `, h("span", "fold-count", `(${count})`));
+  const element = h("details", className, summary, ...children);
   element.open = !collapsed.has(key);
   element.addEventListener("toggle", () => {
     if (element.open) {
@@ -183,7 +186,8 @@ function fieldTable(view: View, model: FlowEntity, index: number): HTMLElement {
     view,
     `fields:${index}`,
     "fields",
-    `Fields (${model.fields.length})`,
+    "Fields",
+    model.fields.length,
     !model.associations &&
       h("p", "lane-note", "Fields that the behavior definition or a handler method names."),
     h(

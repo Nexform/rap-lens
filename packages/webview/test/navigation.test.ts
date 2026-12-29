@@ -81,11 +81,23 @@ describe("filter", () => {
     expect(
       [...root.querySelectorAll<HTMLElement>(".fields tbody tr")].filter((row) => !row.hidden),
     ).toHaveLength(1);
+    expect(one("details.fields summary").textContent).toBe("Fields (1 of 8)");
     type("validation dates");
     expect(visibleCards()).toEqual(["validateDates"]);
     type("");
     expect(visibleCards()).toHaveLength(17);
     expect(one(".filter-count").textContent).toBe("");
+    expect(one("details.fields summary").textContent).toBe("Fields (8)");
+  });
+
+  it("hides the lanes that have nothing left", () => {
+    render();
+    const lanes = () =>
+      [...root.querySelectorAll(".lane:not(.is-filtered-out) h3")].map((title) => title.textContent);
+    type("recalcTotalPrice");
+    expect(lanes()).toEqual(["Interaction"]);
+    type("");
+    expect(lanes()).toEqual(["Interaction", "Draft", "Save sequence"]);
   });
 
   it("hides the groups and entities that have nothing left, and says when nothing matches", () => {

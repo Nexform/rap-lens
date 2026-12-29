@@ -58,6 +58,10 @@ and both IDE clients.
   method is said once, with a link to each place.
 - Flow map: field names and characteristics in the Fields table no longer
   break in the middle when the view is narrow.
+- Flow map: the filter also hides the lanes in which nothing matches, and
+  says how many of the fields and side effects do. The name of the business
+  object behind a projection, an interface or an extension has the color of
+  a link.
 - VS Code: the behavior pool, the projection view and the base of a behavior
   definition are now found in packages with many objects, in packages inside
   the package and in other packages. The search of 0.2.0 gave up after a few

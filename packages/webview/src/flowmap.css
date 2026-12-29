@@ -349,6 +349,11 @@ summary:focus-visible {
   grid-template-columns: repeat(2, minmax(0, 528px));
 }
 
+/* The remark on the save sequence of the base. */
+.lanes + .lane-note {
+  margin-top: 8px;
+}
+
 @media (max-width: 899px) {
   .lanes-3 {
     grid-template-columns: minmax(0, 1fr);
@@ -410,6 +415,7 @@ summary {
 }
 
 .base-entity {
+  color: var(--link);
   font-weight: 600;
 }
 
