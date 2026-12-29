@@ -65,6 +65,9 @@ and both IDE clients.
   asked to open the behavior pool.
 - VS Code: the flow map is where it was after a restart or a reload of the
   window, and its tab has an icon.
+- VS Code: a click on the flow map says so if there is no file for the
+  object, and, for a file opened on its own, that only its folder was
+  searched. Before, only the Output view had it.
 - Flow map: it says when it is reading a behavior definition and its objects,
   also on the Refresh button. Before, it asked to open a behavior definition
   until everything was read.

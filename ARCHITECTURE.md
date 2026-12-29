@@ -336,7 +336,7 @@ The decisions below follow from spike A (A1 to A8 in 9).
   link to an object opens its file, found the same way as
   `rapLens/readObject` finds sources; core's `opensObject` names that file
   (4.2). If no file is found, the link shows the place that names the
-  object.
+  object, and a message says so.
 - All host-specific URI and naming logic sits in one module,
   `src/objects.ts`, which works on a small file tree interface so that its
   tests run without VS Code. Which files hold the local types of a class is

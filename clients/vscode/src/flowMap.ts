@@ -169,19 +169,24 @@ export class FlowMapPanel implements vscode.WebviewPanelSerializer, vscode.Dispo
         await vscode.window.showTextDocument(file, options);
         return;
       }
-      if (location.object) {
-        this.host.log(
-          `No file found for ${location.object.type} ${location.object.name}: showing where it is named`,
-        );
-      }
+      const uri = vscode.Uri.parse(location.uri);
       const { start, end } = location.range;
-      await vscode.window.showTextDocument(vscode.Uri.parse(location.uri), {
+      await vscode.window.showTextDocument(uri, {
         ...options,
         selection: new vscode.Range(start.line, start.character, end.line, end.character),
       });
+      if (location.object) {
+        this.warn(notFound(location.object, uri));
+      }
     } catch (error) {
-      this.host.log(`Cannot open ${location.uri}: ${messageOf(error)}`);
+      this.warn(`RAP Lens cannot open ${location.uri}: ${messageOf(error)}`);
     }
+  }
+
+  /** A click did not lead where it points. The log alone would not tell the user. */
+  private warn(message: string): void {
+    this.host.log(message);
+    void vscode.window.showWarningMessage(message);
   }
 
   private postTheme(): void {
@@ -195,6 +200,14 @@ export class FlowMapPanel implements vscode.WebviewPanelSerializer, vscode.Dispo
   private post(message: HostMessage): void {
     void this.panel?.webview.postMessage(message);
   }
+}
+
+/** Outside a workspace folder, the search has no more than the folder of the file that names the object. */
+function notFound({ type, name }: FlowObject, namedIn: vscode.Uri): string {
+  const message = `RAP Lens found no file for ${type} ${name.toUpperCase()}.`;
+  return vscode.workspace.getWorkspaceFolder(namedIn)
+    ? message
+    : `${message} Only the folder of this file was searched: open the folder that holds all objects.`;
 }
 
 function messageOf(error: unknown): string {
